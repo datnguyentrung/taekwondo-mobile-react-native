@@ -39,6 +39,7 @@ export type TenantStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | (string & {});
 export type TenantInfo = {
   tenantId: string;
   code: string;
+  path?: string;
   name: string;
   status: TenantStatus;
 };

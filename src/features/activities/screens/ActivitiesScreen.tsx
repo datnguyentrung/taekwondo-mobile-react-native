@@ -178,6 +178,31 @@ export default function ActivitiesScreen() {
         return;
       }
 
+      if (action.id === "marketing-overview") {
+        router.push("/marketing" as Href);
+        return;
+      }
+
+      if (action.id === "marketing-enrollment") {
+        router.push("/marketing/enrollment" as Href);
+        return;
+      }
+
+      if (action.id === "marketing-content") {
+        router.push("/marketing/content" as Href);
+        return;
+      }
+
+      if (action.id === "marketing-team") {
+        router.push("/marketing/team" as Href);
+        return;
+      }
+
+      if (action.id === "marketing-settings") {
+        router.push("/marketing/settings" as Href);
+        return;
+      }
+
       if (action.id !== "attendance-history") return;
 
       const decision = getAttendanceHistoryNavigationDecision(permissions);

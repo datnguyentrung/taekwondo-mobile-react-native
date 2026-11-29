@@ -8,11 +8,15 @@ import {
   Layers,
   Profile,
   Ranking,
+  Setting,
   ShieldUser,
   SignalStream,
   Teacher,
   Target,
+  TrendUp,
   Users2,
+  VideoPlay,
+  Widget,
 } from "reicon-react-native";
 
 export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
@@ -79,6 +83,36 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         label: "Thiết bị & cảnh báo",
         icon: <SignalStream />,
         requiredPermissions: [Permission.DEVICE_READ],
+      },
+    ],
+  },
+  {
+    title: "Quản lý Marketing",
+    actions: [
+      {
+        id: "marketing-overview",
+        label: "Tổng quan",
+        icon: <Widget />,
+      },
+      {
+        id: "marketing-enrollment",
+        label: "Tuyển sinh",
+        icon: <TrendUp />,
+      },
+      {
+        id: "marketing-content",
+        label: "Nội dung",
+        icon: <VideoPlay />,
+      },
+      {
+        id: "marketing-team",
+        label: "Đội ngũ",
+        icon: <Users2 />,
+      },
+      {
+        id: "marketing-settings",
+        label: "Thông số",
+        icon: <Setting />,
       },
     ],
   },

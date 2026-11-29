@@ -12,6 +12,7 @@ const user: AuthUser = {
 const tenant: TenantInfo = {
   tenantId: 'tenant-1',
   code: 'VAN_QUAN',
+  path: 'van-quan',
   name: 'Taekwondo Văn Quán',
   status: 'ACTIVE',
 };
