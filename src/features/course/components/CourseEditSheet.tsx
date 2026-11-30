@@ -262,7 +262,6 @@ function CourseEditSheetComponent({
     <BottomSheetWindow
       visible={visible}
       title="Chỉnh sửa khóa học"
-      heightRatio={0.78}
       onClose={isSubmitting ? handleCancelSubmit : onClose}
       overlay={
         <CancellableLoadingOverlay

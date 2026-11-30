@@ -1,4 +1,5 @@
 import { javaApi } from '@/infrastructure/http/httpClient';
+import type { PersonBriefResponse } from '@/features/person/api/person.dto';
 import type { PageResponse } from '@/infrastructure/http/pagination.types';
 
 import type {
@@ -11,6 +12,12 @@ import type {
 } from './student-enrollment.dto';
 
 export const studentEnrollmentApi = {
+  async getStudentsByCourse(courseId: string, options?: { signal?: AbortSignal }): Promise<PersonBriefResponse[]> {
+    const response = await javaApi.get<PersonBriefResponse[]>(
+      `/student-enrollments/course/${courseId}/students`, { signal: options?.signal },
+    );
+    return response.data;
+  },
   async list(params?: StudentEnrollmentListParams, options?: { signal?: AbortSignal }): Promise<PageResponse<StudentEnrollmentSimpleResponse>> {
     const response = await javaApi.get<PageResponse<StudentEnrollmentSimpleResponse>>('/student-enrollments', { params, signal: options?.signal });
     return response.data;

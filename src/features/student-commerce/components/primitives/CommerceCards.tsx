@@ -20,20 +20,6 @@ import {
 } from "@/shared/ui/commerce/CommercePrimitives";
 import type { CourseView, WalletTransactionView } from "../../types";
 
-function formatCourseStartingPrice(course: CourseView) {
-  if (course.packages.length === 0) return "Chưa có học phí";
-  const monthlyAmount = Math.min(
-    ...course.packages.map((item) => {
-      const durationMatch = item.durationLabel.match(/\d+/);
-      const durationMonths = durationMatch
-        ? Math.max(Number(durationMatch[0]), 1)
-        : 1;
-      return Math.round(item.amount / durationMonths);
-    }),
-  );
-  return `Từ ${formatVnd(monthlyAmount)}/tháng`;
-}
-
 export function CourseIconBox({ size = 40 }: { size?: number }) {
   return (
     <View style={[styles.iconBox, { width: size, height: size }]}>
@@ -86,15 +72,6 @@ export function CourseCatalogCard({
               color={Colors.light.text}
             />
           </View>
-        </View>
-        <View style={styles.courseDivider} />
-        <View style={styles.coursePriceBlock}>
-          <ThemedText type="bodySmall" style={styles.secondaryText}>
-            Học phí từ
-          </ThemedText>
-          <ThemedText type="heading" style={styles.priceText}>
-            {formatCourseStartingPrice(course).replace(/^Từ\s*/i, "")}
-          </ThemedText>
         </View>
       </SurfaceCard>
     </Pressable>
@@ -310,10 +287,6 @@ const styles = StyleSheet.create({
     height: StyleSheet.hairlineWidth,
     backgroundColor: Colors.light.divider,
     marginTop: 16,
-  },
-  coursePriceBlock: {
-    gap: 3,
-    paddingTop: 12,
   },
   progressTrack: {
     height: 6,

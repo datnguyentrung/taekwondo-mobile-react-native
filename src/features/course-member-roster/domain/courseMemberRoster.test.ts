@@ -1,7 +1,6 @@
 import type { CourseStaffAssignmentSimpleResponse } from "@/features/course-staff-assignment/api/course-staff-assignment.dto";
-import type { StudentEnrollmentSimpleResponse } from "@/features/student-enrollment/api/student-enrollment.dto";
 
-import { groupStaffAssignments, groupStudentEnrollments } from "./courseMemberRoster";
+import { groupStaffAssignments } from "./courseMemberRoster";
 
 const person = (personId: string, fullName: string) => ({
   personId,
@@ -79,17 +78,4 @@ describe("course member roster grouping", () => {
     ]);
   });
 
-  it("groups a student and keeps all enrolled schedules", () => {
-    const enrollments = [{
-      studentEnrollmentId: "e1",
-      studentPerson: person("student-1", "Chi"),
-      coursePurchaseId: "purchase-1",
-      courseSchedules: [schedule("s1"), schedule("s2")],
-      startDate: "2026-01-01",
-      endDate: "2026-12-31",
-      status: "ACTIVE",
-    }] satisfies StudentEnrollmentSimpleResponse[];
-
-    expect(groupStudentEnrollments(enrollments)[0].assignments).toHaveLength(2);
-  });
 });

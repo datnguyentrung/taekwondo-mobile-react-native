@@ -17,7 +17,6 @@ import type {
  */
 export function mapCourseApiToView(
   item: CourseSimpleResponse | CourseResponse,
-  fallbackPackages: CourseView["packages"] = [],
 ): CourseView {
   const apiSchedules = item.courseSchedules ?? [];
   const schedule = apiSchedules[0]?.classSchedule;
@@ -95,6 +94,5 @@ export function mapCourseApiToView(
     schedules,
     coachCount: uniqueCoachIds.size,
     assistantCount: uniqueAssistantIds.size,
-    packages: fallbackPackages,
   };
 }

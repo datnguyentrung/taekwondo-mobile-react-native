@@ -2,7 +2,7 @@ import { featureForPath } from "./featureRoutes";
 
 describe("featureForPath", () => {
   it.each([
-    ["/courses/123/packages/456", undefined, "course-list"],
+    ["/courses/123/schedules", undefined, "course-list"],
     ["/account/courses/123", undefined, "course-list"],
     ["/account/course-registration", undefined, "course-list"],
     ["/history/student", undefined, "attendance-history"],

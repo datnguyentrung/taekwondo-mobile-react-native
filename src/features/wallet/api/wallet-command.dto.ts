@@ -4,14 +4,6 @@ import type {
   WalletTransactionType,
 } from '../constants/wallet.constants';
 
-export interface WalletCoursePurchaseRequest {
-  studentPersonId: string;
-  coursePriceId: string;
-  courseScheduleIds: string[];
-  externalReference: string;
-  note?: string | null;
-}
-
 export interface WalletRecurringScheduleSelection {
   requirementId: string;
   courseScheduleId: string;

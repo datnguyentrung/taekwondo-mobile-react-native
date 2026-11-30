@@ -6,7 +6,8 @@ import { classScheduleApi } from "./class-schedule/api/classScheduleApi";
 import { classSessionApi } from "./class-session/api/classSessionApi";
 import { coachTimesheetApi } from "./coach-timesheet/api/coachTimesheetApi";
 import { enrollmentScheduleChangeRequestApi } from "./enrollment-schedule-change-request/api/enrollmentScheduleChangeRequestApi";
-import { coursePriceApi } from "./course-price/api/coursePriceApi";
+import { trainingPlanApi } from "./training-plan/api/trainingPlanApi";
+import { trainingPlanRegistrationApi } from "./training-plan-registration/api/trainingPlanRegistrationApi";
 import { coursePurchaseApi } from "./course-purchase/api/coursePurchaseApi";
 import { courseStaffAssignmentApi } from "./course-staff-assignment/api/courseStaffAssignmentApi";
 import { courseApi } from "./course/api/courseApi";
@@ -35,6 +36,7 @@ import { walletApi } from "./wallet/api/walletApi";
 import { walletTopUpRequestApi } from "./wallet/api/walletTopUpRequestApi";
 
 const contracts = [
+  [trainingPlanRegistrationApi, ["catalog", "options"]],
   [classScheduleApi, ["list", "getDetail", "create", "update", "remove"]],
   [
     courseApi,
@@ -49,7 +51,7 @@ const contracts = [
       "remove",
     ],
   ],
-  [coursePriceApi, ["list", "get", "create", "update", "remove"]],
+  [trainingPlanApi, ["list", "get", "create", "update", "remove"]],
   [branchApi, ["list", "get", "create", "update", "remove"]],
   [personApi, ["list", "get", "create", "update", "remove"]],
   [positionApi, ["list", "get", "create", "update", "remove"]],
@@ -60,7 +62,7 @@ const contracts = [
     [
       "list",
       "get",
-      "purchaseCourse",
+      "purchaseTrainingPlan",
       "refund",
     ],
   ],
@@ -134,7 +136,7 @@ const contracts = [
   [leaveRequestApi, ["list", "get", "create", "approve", "reject", "cancel"]],
   [sessionAttendanceApi, ["list", "get", "create", "update", "remove"]],
   [studentAttendanceApi, ["list", "get", "create", "update", "remove"]],
-  [studentEnrollmentApi, ["list", "get", "create", "update", "remove"]],
+  [studentEnrollmentApi, ["list", "get", "getStudentsByCourse", "create", "update", "remove"]],
   [studentEnrollmentScheduleApi, ["list", "get"]],
   [enrollmentScheduleChangeRequestApi, ["options", "create", "approve", "reject"]],
 ] as const;

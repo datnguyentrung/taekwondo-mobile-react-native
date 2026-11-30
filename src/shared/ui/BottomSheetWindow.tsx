@@ -36,7 +36,7 @@ export type BottomSheetWindowProps = {
   title: string;
   /** Keep the semantic title while showing only the close affordance. */
   headerVariant?: "standard" | "close-only";
-  /** Fixed height as a viewport ratio. Omit to size to content between 30% and 80% of the viewport. */
+  /** Fixed height as a viewport ratio. Omit to fit the content, capped at 80% of the viewport. */
   heightRatio?: number;
   accessibilityLabel?: string;
   backdropAccessibilityLabel?: string;
@@ -57,7 +57,6 @@ function project(velocity: number, decelerationRate = 0.998) {
   return ((velocity / 1000) * decelerationRate) / (1 - decelerationRate);
 }
 
-const AUTO_HEIGHT_MIN_RATIO = 0.3;
 const AUTO_HEIGHT_MAX_RATIO = 0.8;
 const SHEET_BOTTOM_PADDING = 24;
 const STANDARD_HEADER_HEIGHT = 60;
@@ -105,12 +104,10 @@ export function BottomSheetWindow({
   }, []);
   const sheetSizingStyle = useMemo(() => {
     if (!heightRatio) {
-      const minHeight = Math.round(height * AUTO_HEIGHT_MIN_RATIO);
       const maxHeight = Math.round(height * AUTO_HEIGHT_MAX_RATIO);
       const measuredHeight = headerHeight + contentHeight + SHEET_BOTTOM_PADDING;
       return {
-        height: Math.min(Math.max(measuredHeight, minHeight), maxHeight),
-        minHeight,
+        height: Math.min(measuredHeight, maxHeight),
         maxHeight,
       };
     }
@@ -342,10 +339,6 @@ const styles = StyleSheet.create({
     paddingBottom: SHEET_BOTTOM_PADDING,
     ...effects.glass,
   },
-  defaultSheetSizing: {
-    maxHeight: "88%",
-    minHeight: "78%",
-  },
   header: {
     height: 60,
     alignItems: "center",
@@ -385,7 +378,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    flexGrow: 1,
     paddingTop: 8,
     paddingBottom: 20,
   },

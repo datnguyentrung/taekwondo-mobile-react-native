@@ -1,11 +1,9 @@
-export { StudentCourseRegistrationScreen } from './screens/StudentCourseRegistrationScreen';
+export { TrainingPlanRegistrationScreen } from './screens/TrainingPlanRegistrationScreen';
 
 export type {
   CommerceContext,
   CourseCatalogTab,
   CourseEnrollmentView,
-  CoursePackageView,
-  CourseRegistrationDraft,
   CourseRouteProps,
   CourseView,
   EnrollmentRouteProps,

@@ -14,4 +14,3 @@ export {
   PurchaseSummary,
   TransactionCard,
 } from "./primitives/CommerceCards";
-export { PackageCoursePicker, PackageSheet } from "./primitives/PackageSheet";

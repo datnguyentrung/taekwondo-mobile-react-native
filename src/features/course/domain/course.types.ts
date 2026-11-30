@@ -4,17 +4,6 @@ export type { CourseResponse as Course } from "../api/course.dto";
 
 export type CourseCatalogTab = "registration" | "active" | "ended";
 
-export type CoursePackageView = {
-  id: string;
-  label: string;
-  durationLabel: string;
-  sessions: number;
-  amount: number;
-  originalAmount?: number;
-  footerText?: string;
-  badge?: { label: string; tone: "popular" | "saving" };
-};
-
 export type CourseStaffMemberView = {
   id: string;
   fullName: string;
@@ -58,5 +47,4 @@ export type CourseView = {
   schedules: CourseScheduleView[];
   coachCount: number;
   assistantCount: number;
-  packages: CoursePackageView[];
 };

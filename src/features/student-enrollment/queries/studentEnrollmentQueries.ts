@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
 import { studentEnrollmentApi } from "../api/studentEnrollmentApi";
@@ -25,4 +26,15 @@ export function useCoachAssignments(personId?: string) {
     getItemId: (item) => item.courseStaffAssignmentId,
   });
   return query;
+}
+
+export function useCancelStudentEnrollmentMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enrollmentId: string) => studentEnrollmentApi.remove(enrollmentId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["student-enrollments"] });
+      void queryClient.invalidateQueries({ queryKey: ["courses"] });
+    },
+  });
 }

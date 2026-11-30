@@ -16,8 +16,8 @@ import {
   WeekdayLabel,
 } from "@/features/class-schedule/constants/class-schedule.constants";
 import { usePerson } from "@/features/person/queries/personQueries";
-import { useRegistrationStudentSearch } from "@/features/student-commerce/queries/courseRegistrationQueries";
-import type { CourseRegistrationStudentView } from "@/features/student-commerce/types";
+import { useRegistrationStudentSearch } from "@/features/student-commerce/queries/registrationStudentQueries";
+import type { TrainingPlanRegistrationStudentView } from "@/features/student-commerce/types";
 import type {
   TrainingPlanCatalogItem,
   TrainingPlanScheduleOption,
@@ -55,12 +55,10 @@ import { formatTimeStringHM } from "@/shared/utils/dateTime";
 import { Colors, effects, radii, Spacing } from "@/theme";
 
 type Props = {
-  initialCourseId?: string;
-  initialPackageId?: string;
   studentCode?: string;
 };
 type Student = Pick<
-  CourseRegistrationStudentView,
+  TrainingPlanRegistrationStudentView,
   "personId" | "fullName" | "personCode"
 >;
 type PlanGroup = {

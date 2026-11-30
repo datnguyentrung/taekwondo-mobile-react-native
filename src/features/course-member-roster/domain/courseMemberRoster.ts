@@ -3,7 +3,6 @@ import type { CourseStaffAssignmentSimpleResponse } from "@/features/course-staf
 import type { AssignmentType } from "@/features/course-staff-assignment/constants/course-staff-assignment.constants";
 import { AssignmentTypeLabel } from "@/features/course-staff-assignment/constants/course-staff-assignment.constants";
 import type { PersonSimpleResponse } from "@/features/person";
-import type { StudentEnrollmentSimpleResponse } from "@/features/student-enrollment/api/student-enrollment.dto";
 import { WeekdayLabel } from "@/features/class-schedule/constants/class-schedule.constants";
 
 export const courseMemberKinds = [
@@ -89,35 +88,6 @@ export function groupStaffAssignments(
 
   return [...grouped.values()].sort((left, right) =>
     Number(right.primary) - Number(left.primary) ||
-    left.person.fullName.localeCompare(right.person.fullName, "vi"),
-  );
-}
-
-export function groupStudentEnrollments(
-  enrollments: StudentEnrollmentSimpleResponse[],
-): RosterMember[] {
-  const grouped = new Map<string, RosterMember>();
-
-  enrollments.forEach((enrollment) => {
-    const person = enrollment.studentPerson;
-    const current = grouped.get(person.personId) ?? {
-      person,
-      assignments: [],
-      primary: false,
-    };
-    enrollment.courseSchedules.forEach((schedule) => {
-      current.assignments.push({
-        id: `${enrollment.studentEnrollmentId}-${schedule.courseScheduleId}`,
-        scheduleId: schedule.courseScheduleId,
-        scheduleLabel: formatScheduleLabel(schedule),
-        startDate: enrollment.startDate,
-        endDate: enrollment.endDate,
-      });
-    });
-    grouped.set(person.personId, current);
-  });
-
-  return [...grouped.values()].sort((left, right) =>
     left.person.fullName.localeCompare(right.person.fullName, "vi"),
   );
 }

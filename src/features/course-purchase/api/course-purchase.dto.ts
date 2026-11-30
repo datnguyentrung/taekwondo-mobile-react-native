@@ -1,9 +1,8 @@
-﻿import type { CoursePriceResponse, CoursePriceSimpleResponse } from '@/features/course-price/api/course-price.dto';
 import type { PersonResponse, PersonSimpleResponse } from '@/features/person/api/person.dto';
 
 export interface CoursePurchaseCreateRequest {
   studentPersonId: string;
-  coursePriceId: string;
+  trainingPlanId: string;
   debitTransactionId: string;
 }
 
@@ -12,14 +11,14 @@ export type CoursePurchaseUpdateRequest = CoursePurchaseCreateRequest;
 export interface CoursePurchaseResponse {
   coursePurchaseId: string;
   studentPerson: PersonResponse;
-  coursePrice: CoursePriceResponse;
+  trainingPlanId: string;
   debitTransactionId: string;
 }
 
 export interface CoursePurchaseSimpleResponse {
   coursePurchaseId: string;
   studentPerson: PersonSimpleResponse;
-  coursePrice: CoursePriceSimpleResponse;
+  trainingPlanId: string;
   debitTransactionId: string;
 }
 

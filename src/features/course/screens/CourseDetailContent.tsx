@@ -13,10 +13,7 @@ import { Colors, hexToRgba, radii } from "@/theme";
 import { CourseScheduleDetailWindow } from "@/features/course/components/CourseScheduleDetailWindow";
 import { CourseScheduleSection } from "@/features/course/components/CourseScheduleSection";
 import type { CourseScheduleView } from "@/features/course/domain/course.types";
-import {
-  PackageSheet,
-  SurfaceCard,
-} from "@/features/student-commerce/components/StudentCommercePrimitives";
+import { SurfaceCard } from "@/shared/ui/commerce/CommercePrimitives";
 import type { CourseView } from "@/features/student-commerce/types";
 import { CourseInformationSection } from "../components/CourseInformationSection";
 
@@ -26,15 +23,11 @@ export function CourseDetailContent({
   onOpenCoaches,
   onOpenAssistants,
   onOpenStudents,
-  onOpenPackage,
   onOpenSchedules,
   onEditSchedule,
   onToggleScheduleStatus,
   onDeleteSchedule,
   onCancelScheduleDelete,
-  packageSheetVisible: controlledPackageSheetVisible,
-  onOpenPackageSheet,
-  onClosePackageSheet,
   scheduleDeletePending = false,
   scheduleActionPending = false,
 }: {
@@ -43,10 +36,6 @@ export function CourseDetailContent({
   onOpenCoaches: () => void;
   onOpenAssistants: () => void;
   onOpenStudents: () => void;
-  onOpenPackage: (packageId: string) => void;
-  packageSheetVisible?: boolean;
-  onOpenPackageSheet?: () => void;
-  onClosePackageSheet?: () => void;
   onOpenSchedules?: () => void;
   onEditSchedule?: (schedule: CourseScheduleView) => void;
   onToggleScheduleStatus?: (schedule: CourseScheduleView) => void;
@@ -55,31 +44,8 @@ export function CourseDetailContent({
   scheduleDeletePending?: boolean;
   scheduleActionPending?: boolean;
 }) {
-  const [internalPackageSheetVisible, setInternalPackageSheetVisible] =
-    useState(false);
   const [selectedSchedule, setSelectedSchedule] =
     useState<CourseScheduleView>();
-
-  const isPackageSheetVisible =
-    controlledPackageSheetVisible !== undefined
-      ? controlledPackageSheetVisible
-      : internalPackageSheetVisible;
-
-  const handleOpenPackageSheet = () => {
-    if (onOpenPackageSheet) {
-      onOpenPackageSheet();
-    } else {
-      setInternalPackageSheetVisible(true);
-    }
-  };
-
-  const handleClosePackageSheet = () => {
-    if (onClosePackageSheet) {
-      onClosePackageSheet();
-    } else {
-      setInternalPackageSheetVisible(false);
-    }
-  };
 
   const enrolled = course.enrolledStudentCount ?? 0;
 
@@ -200,17 +166,6 @@ export function CourseDetailContent({
         </Pressable>
       </SurfaceCard>
 
-      <PackageSheet
-        visible={isPackageSheetVisible}
-        course={course}
-        onClose={handleClosePackageSheet}
-        onOpenPackage={(packageId) => {
-          onOpenPackage(packageId);
-          setTimeout(() => {
-            handleClosePackageSheet();
-          }, 100);
-        }}
-      />
       <CourseScheduleDetailWindow
         schedule={selectedSchedule}
         onClose={() => setSelectedSchedule(undefined)}
