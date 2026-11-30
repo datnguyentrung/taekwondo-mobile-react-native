@@ -174,6 +174,7 @@ export function CourseDetailScreen({
           if (!cancelMutation.isPending) setConfirmOpen(false);
         }}
         title="Xác nhận thu hồi đăng ký"
+        keyboardAware
         footer={
           <FloatingActionBar
             placement="sheet"
