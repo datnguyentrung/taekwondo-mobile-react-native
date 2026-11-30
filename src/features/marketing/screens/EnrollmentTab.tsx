@@ -1,50 +1,58 @@
+import { useRouter, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { ChevronRight, XCircle } from "reicon-react-native";
-import { useRouter, type Href } from "expo-router";
 
 import { AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { UserAvatar } from "@/shared/ui/UserAvatar";
-import {
-  Colors,
-  activeEffect,
-  hexToRgba,
-  radii,
-} from "@/theme";
-import {
-  LEAD_SOURCE_LABELS,
-  LEAD_STATUS_META,
-  TIME_PERIOD_OPTIONS,
-} from "../constants/marketing.constants";
-import {
-  ENROLLMENT_FUNNEL,
-  SOURCE_PERFORMANCE,
-} from "../constants/marketing.mock";
-import type {
-  LeadSource,
-  LeadStatus,
-  MarketingTimePeriod,
-} from "../domain/marketing.types";
-import { useMarketingStore } from "../store/marketing.store";
+import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
 import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
 import {
   KpiMetricCard,
   MarketingProgressBar,
   MarketingSectionHeader,
 } from "../components/MarketingPrimitives";
+import {
+  LEAD_SOURCE_LABELS,
+  LEAD_STATUS_META,
+  TIME_PERIOD_OPTIONS,
+} from "../constants/marketing.constants";
+import type {
+  FunnelStage,
+  LeadSource,
+  LeadStatus,
+  MarketingTimePeriod,
+  SourcePerformanceItem,
+} from "../domain/marketing.types";
+import { useMarketingStore } from "../store/marketing.store";
+
+const ENROLLMENT_FUNNEL: FunnelStage[] = [];
+const SOURCE_PERFORMANCE: SourcePerformanceItem[] = [];
 
 const ACTIONABLE_STAGES: {
   status: LeadStatus;
   label: string;
   fallbackCount: number;
 }[] = [
-  { status: "uncontacted", label: "Chưa liên hệ", fallbackCount: 5 },
-  { status: "need_trial_schedule", label: "Chưa hẹn được lịch tập thử", fallbackCount: 8 },
-  { status: "no_show", label: "Không đến theo lịch hẹn", fallbackCount: 4 },
-  { status: "trial_done_unregistered", label: "Tập thử xong, chưa đăng ký", fallbackCount: 10 },
-  { status: "registered_unpaid", label: "Đã đăng ký, chưa đóng phí", fallbackCount: 3 },
+  { status: "uncontacted", label: "Chưa liên hệ", fallbackCount: 0 },
+  {
+    status: "need_trial_schedule",
+    label: "Chưa hẹn được lịch tập thử",
+    fallbackCount: 0,
+  },
+  { status: "no_show", label: "Không đến theo lịch hẹn", fallbackCount: 0 },
+  {
+    status: "trial_done_unregistered",
+    label: "Tập thử xong, chưa đăng ký",
+    fallbackCount: 0,
+  },
+  {
+    status: "registered_unpaid",
+    label: "Đã đăng ký, chưa đóng phí",
+    fallbackCount: 0,
+  },
 ];
 
 export function EnrollmentTab({
@@ -96,10 +104,29 @@ export function EnrollmentTab({
     <View style={styles.container}>
       {/* 4 chỉ số tóm tắt */}
       <View style={styles.kpiGrid}>
-        <KpiMetricCard label="Ghi danh mới" value="86" />
-        <KpiMetricCard label="Đăng ký đã đóng phí" value="32" />
-        <KpiMetricCard label="Đã đến tập thử" value="54" />
-        <KpiMetricCard label="Tỷ lệ chuyển đổi" value="37,2%" />
+        <KpiMetricCard label="Ghi danh mới" value={String(leads.length)} />
+        <KpiMetricCard
+          label="Đăng ký đã đóng phí"
+          value={String(leads.filter((l) => l.status === "paid").length)}
+        />
+        <KpiMetricCard
+          label="Đã đến tập thử"
+          value={String(
+            leads.filter(
+              (l) =>
+                l.status === "trial_in_progress" ||
+                l.status === "trial_done_unregistered",
+            ).length,
+          )}
+        />
+        <KpiMetricCard
+          label="Tỷ lệ chuyển đổi"
+          value={
+            leads.length > 0
+              ? `${Math.round((leads.filter((l) => l.status === "paid").length / leads.length) * 100)}%`
+              : "0%"
+          }
+        />
       </View>
 
       {/* Phễu tuyển sinh */}
@@ -109,6 +136,11 @@ export function EnrollmentTab({
           Nhóm học viên ghi danh trong kỳ – minh họa luồng tập thử tuần tự
         </ThemedText>
         <View style={styles.card}>
+          {ENROLLMENT_FUNNEL.length === 0 ? (
+            <ThemedText type="bodySmall" style={styles.muted}>
+              Chưa có dữ liệu phễu tuyển sinh
+            </ThemedText>
+          ) : null}
           {ENROLLMENT_FUNNEL.map((stage) => {
             const barColor =
               stage.tone === "success"
@@ -147,19 +179,38 @@ export function EnrollmentTab({
         <MarketingSectionHeader title="Hiệu quả theo nguồn khách hàng" />
         <View style={styles.listCard}>
           <View style={[styles.tableRow, styles.tableHeader]}>
-            <ThemedText type="caption" style={[styles.colSource, styles.mutedText]}>
+            <ThemedText
+              type="caption"
+              style={[styles.colSource, styles.mutedText]}
+            >
               Nguồn
             </ThemedText>
-            <ThemedText type="caption" style={[styles.colNum, styles.mutedText]}>
+            <ThemedText
+              type="caption"
+              style={[styles.colNum, styles.mutedText]}
+            >
               Ghi danh
             </ThemedText>
-            <ThemedText type="caption" style={[styles.colNum, styles.mutedText]}>
+            <ThemedText
+              type="caption"
+              style={[styles.colNum, styles.mutedText]}
+            >
               Đóng phí
             </ThemedText>
-            <ThemedText type="caption" style={[styles.colNum, styles.mutedText]}>
+            <ThemedText
+              type="caption"
+              style={[styles.colNum, styles.mutedText]}
+            >
               Tỷ lệ
             </ThemedText>
           </View>
+          {SOURCE_PERFORMANCE.length === 0 ? (
+            <View style={{ paddingVertical: 16, alignItems: "center" }}>
+              <ThemedText type="bodySmall" style={styles.muted}>
+                Chưa có dữ liệu nguồn ghi danh
+              </ThemedText>
+            </View>
+          ) : null}
           {SOURCE_PERFORMANCE.map((row, idx) => (
             <Pressable
               key={row.source}
@@ -221,7 +272,9 @@ export function EnrollmentTab({
                   {stage.label}
                 </ThemedText>
                 <View style={styles.stageRight}>
-                  <ThemedText type="featureLabel">{stage.fallbackCount}</ThemedText>
+                  <ThemedText type="featureLabel">
+                    {stage.fallbackCount}
+                  </ThemedText>
                   <AppIcon
                     icon={<ChevronRight />}
                     size={16}
@@ -243,7 +296,7 @@ export function EnrollmentTab({
           placeholder="Tìm tên học viên, số điện thoại..."
         />
 
-        {(statusFilter !== "all" || sourceFilter !== "all") ? (
+        {statusFilter !== "all" || sourceFilter !== "all" ? (
           <View style={styles.activeFilterRow}>
             {statusFilter !== "all" ? (
               <Pressable
@@ -257,7 +310,11 @@ export function EnrollmentTab({
                 <ThemedText type="caption" style={styles.activeChipText}>
                   {LEAD_STATUS_META[statusFilter].label}
                 </ThemedText>
-                <AppIcon icon={<XCircle />} size={14} color={Colors.light.primary} />
+                <AppIcon
+                  icon={<XCircle />}
+                  size={14}
+                  color={Colors.light.primary}
+                />
               </Pressable>
             ) : null}
             {sourceFilter !== "all" ? (
@@ -272,7 +329,11 @@ export function EnrollmentTab({
                 <ThemedText type="caption" style={styles.activeChipText}>
                   {LEAD_SOURCE_LABELS[sourceFilter]}
                 </ThemedText>
-                <AppIcon icon={<XCircle />} size={14} color={Colors.light.primary} />
+                <AppIcon
+                  icon={<XCircle />}
+                  size={14}
+                  color={Colors.light.primary}
+                />
               </Pressable>
             ) : null}
           </View>
@@ -283,6 +344,12 @@ export function EnrollmentTab({
             <View style={styles.emptyState}>
               <ThemedText type="bodySmall" style={styles.mutedText}>
                 Không có học viên nào khớp bộ lọc hiện tại.
+              </ThemedText>
+            </View>
+          ) : filteredLeads.length === 0 ? (
+            <View style={{ paddingVertical: 20, alignItems: "center" }}>
+              <ThemedText type="bodySmall" style={styles.muted}>
+                Chưa có khách hàng nào cần xử lý
               </ThemedText>
             </View>
           ) : (
@@ -301,16 +368,24 @@ export function EnrollmentTab({
                 <Pressable
                   key={lead.id}
                   accessibilityRole="button"
-                  onPress={() => router.push(`/marketing/leads/${lead.id}` as Href)}
+                  onPress={() =>
+                    router.push(`/marketing/leads/${lead.id}` as Href)
+                  }
                   style={({ pressed }) => [
                     styles.leadRow,
                     idx < filteredLeads.length - 1 ? styles.rowBorder : null,
                     activeEffect(pressed, "pressedHighlight"),
                   ]}
                 >
-                  <UserAvatar name={lead.studentName} mode="initials" size={40} />
+                  <UserAvatar
+                    name={lead.studentName}
+                    mode="initials"
+                    size={40}
+                  />
                   <View style={styles.leadCopy}>
-                    <ThemedText type="featureLabel">{lead.studentName}</ThemedText>
+                    <ThemedText type="featureLabel">
+                      {lead.studentName}
+                    </ThemedText>
                     <ThemedText type="caption" style={styles.mutedText}>
                       {LEAD_SOURCE_LABELS[lead.source]} · {lead.assigneeName}
                     </ThemedText>
@@ -359,9 +434,9 @@ export function EnrollmentTab({
           {
             key: "source",
             title: "Nguồn khách hàng",
-            options: (Object.keys(LEAD_SOURCE_LABELS) as (LeadSource | "all")[]).map(
-              (key) => ({ value: key, label: LEAD_SOURCE_LABELS[key] }),
-            ),
+            options: (
+              Object.keys(LEAD_SOURCE_LABELS) as (LeadSource | "all")[]
+            ).map((key) => ({ value: key, label: LEAD_SOURCE_LABELS[key] })),
             selectedValues: [sourceFilter],
             onToggle: (val) => setSourceFilter(val as LeadSource | "all"),
             onSelectAll: () => setSourceFilter("all"),
@@ -551,5 +626,8 @@ const styles = StyleSheet.create({
   },
   sheetRowSelected: {
     backgroundColor: hexToRgba(Colors.light.primary, 0.08),
+  },
+  muted: {
+    color: Colors.light.textSecondary,
   },
 });

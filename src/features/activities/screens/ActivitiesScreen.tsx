@@ -20,6 +20,9 @@ import {
   type AttendanceHistoryMode,
 } from "@/features/attendance-history";
 import { usePermissions } from "@/features/authorization";
+import { getFeatureFlag } from "@/features/activities/featureFlags";
+import { useToast } from "@/shared/ui/Toast";
+import { showComingSoon } from "@/shared/utils/comingSoon";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import BottomTabScreenLayout from "@/routes/navigation/layouts/BottomTabScreenLayout";
 import { Colors, Spacing } from "@/theme";
@@ -33,6 +36,7 @@ const DEFAULT_QUICK_IDS = getDefaultQuickActionIds(ALL_ACTIVITIES);
 export default function ActivitiesScreen() {
   const router = useRouter();
   const permissions = usePermissions();
+  const toast = useToast();
   const [changeListQuickFeatures, setChangeListQuickFeatures] =
     useState<boolean>(false);
   const [isQuickHydrated, setIsQuickHydrated] = useState(false);
@@ -132,7 +136,13 @@ export default function ActivitiesScreen() {
   );
 
   const handleActionPress = useCallback(
-    (action: ActivitiesAction) => {
+    async (action: ActivitiesAction) => {
+      const enabled = getFeatureFlag(action.id);
+      if (enabled === false) { showComingSoon(toast); return; }
+      if (enabled === undefined) {
+        toast.show({ message: "Chưa thể xác nhận trạng thái tính năng. Vui lòng kiểm tra kết nối và thử lại.", variant: "error" });
+        return;
+      }
       if (action.id === "course-list") {
         router.push("/courses" as Href);
         return;
@@ -214,7 +224,7 @@ export default function ActivitiesScreen() {
         navigateToHistoryMode(decision.mode);
       }
     },
-    [navigateToHistoryMode, permissions, router],
+    [navigateToHistoryMode, permissions, router, toast],
   );
 
   return (

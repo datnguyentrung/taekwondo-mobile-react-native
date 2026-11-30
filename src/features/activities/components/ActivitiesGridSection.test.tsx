@@ -5,6 +5,10 @@ import type { ActivitiesAction } from "@/features/activities/domain/activities.t
 
 import { ActivitiesGridSection } from "./ActivitiesGridSection";
 
+jest.mock("@/features/activities/featureFlags", () => ({
+  useFeatureFlags: () => ({ data: { history: false } }),
+}));
+
 const action: ActivitiesAction = {
   id: "history",
   label: "Lich su",

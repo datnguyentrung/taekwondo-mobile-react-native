@@ -1,5 +1,5 @@
-import { MarketingWorkspaceScreen } from "@/features/marketing";
+import { MarketingEnrollmentScreen } from "@/features/marketing/screens/MarketingEnrollmentScreen";
 
 export default function MarketingEnrollmentRoute() {
-  return <MarketingWorkspaceScreen initialTab="enrollment" />;
+  return <MarketingEnrollmentScreen />;
 }

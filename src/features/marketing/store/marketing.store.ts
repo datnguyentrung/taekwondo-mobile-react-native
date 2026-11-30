@@ -1,12 +1,14 @@
 import { create } from "zustand";
 import {
-  INITIAL_ALERTS,
-  INITIAL_ALERT_RULES,
-  INITIAL_CONTENTS,
-  INITIAL_GROUPS,
-  INITIAL_LEADS,
-  INITIAL_STAFF,
-} from "../constants/marketing.mock";
+  marketingApi,
+  type MarketingDashboardParams,
+} from "../api/marketing.api";
+import {
+  mapAlertDtoToItem,
+  mapContentDtoToItem,
+  mapTeamDtoToGroup,
+  mapUserPerformanceDtoToStaff,
+} from "../api/marketing.mapper";
 import type {
   AlertRuleConfig,
   ContentPlatform,
@@ -28,6 +30,8 @@ interface DeclareContentInput {
 }
 
 interface MarketingStoreState {
+  isLoading: boolean;
+  error: string | null;
   monthlyPaidCount: number;
   monthlyPaidTarget: number;
   weeklyContentDone: number;
@@ -39,6 +43,11 @@ interface MarketingStoreState {
   groups: MarketingGroup[];
   alertRules: AlertRuleConfig[];
 
+  fetchOverview: (params?: MarketingDashboardParams) => Promise<void>;
+  fetchGroups: () => Promise<void>;
+  fetchContents: () => Promise<void>;
+  fetchStaff: (params?: MarketingDashboardParams) => Promise<void>;
+  fetchLeads: () => Promise<void>;
   declareContent: (input: DeclareContentInput) => MarketingContentItem;
   reassignLead: (leadId: string, staffId: string) => void;
   scheduleLeadCare: (leadId: string, nextCareAt: string) => void;
@@ -55,16 +64,83 @@ const PLATFORM_LABEL_MAP: Record<ContentPlatform, string> = {
 };
 
 export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
-  monthlyPaidCount: 32,
-  monthlyPaidTarget: 40,
-  weeklyContentDone: 18,
-  weeklyContentTarget: 25,
-  alerts: INITIAL_ALERTS,
-  leads: INITIAL_LEADS,
-  contents: INITIAL_CONTENTS,
-  staff: INITIAL_STAFF,
-  groups: INITIAL_GROUPS,
-  alertRules: INITIAL_ALERT_RULES,
+  isLoading: false,
+  error: null,
+  monthlyPaidCount: 0,
+  monthlyPaidTarget: 0,
+  weeklyContentDone: 0,
+  weeklyContentTarget: 0,
+  alerts: [],
+  leads: [],
+  contents: [],
+  staff: [],
+  groups: [],
+  alertRules: [],
+
+  fetchOverview: async (params) => {
+    set({ isLoading: true, error: null });
+    try {
+      const [overview, alertsData] = await Promise.all([
+        marketingApi.getDashboardOverview(params),
+        marketingApi.getDashboardAlerts(params),
+      ]);
+      set({
+        isLoading: false,
+        monthlyPaidCount: Number(overview?.monthlyPaidCount ?? overview?.paidCount ?? get().monthlyPaidCount),
+        monthlyPaidTarget: Number(overview?.monthlyPaidTarget ?? overview?.paidTarget ?? get().monthlyPaidTarget),
+        weeklyContentDone: Number(overview?.weeklyContentDone ?? overview?.contentCount ?? get().weeklyContentDone),
+        weeklyContentTarget: Number(overview?.weeklyContentTarget ?? overview?.contentTarget ?? get().weeklyContentTarget),
+        alerts: Array.isArray(alertsData) ? alertsData.map(mapAlertDtoToItem) : get().alerts,
+      });
+    } catch (err) {
+      set({ isLoading: false, error: err instanceof Error ? err.message : "Không thể tải tổng quan Marketing" });
+    }
+  },
+
+  fetchGroups: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const data = await marketingApi.getTeams();
+      const list = Array.isArray(data) ? data : data?.content ?? [];
+      set({ isLoading: false, groups: list.map(mapTeamDtoToGroup) });
+    } catch (err) {
+      set({ isLoading: false, error: err instanceof Error ? err.message : "Không thể tải nhóm Marketing" });
+    }
+  },
+
+  fetchContents: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const data = await marketingApi.getContents();
+      const list = Array.isArray(data) ? data : data?.content ?? [];
+      set({ isLoading: false, contents: list.map(mapContentDtoToItem) });
+    } catch (err) {
+      set({ isLoading: false, error: err instanceof Error ? err.message : "Không thể tải danh sách nội dung" });
+    }
+  },
+
+  fetchStaff: async (params) => {
+    set({ isLoading: true, error: null });
+    try {
+      const data = await marketingApi.getUsersPerformance(params);
+      const list = Array.isArray(data) ? data : [];
+      set({ isLoading: false, staff: list.map(mapUserPerformanceDtoToStaff) });
+    } catch (err) {
+      set({ isLoading: false, error: err instanceof Error ? err.message : "Không thể tải hiệu suất nhân sự" });
+    }
+  },
+
+  fetchLeads: async () => {
+    try {
+      const data = await marketingApi.getLeads();
+      const list = Array.isArray(data) ? data : data?.content ?? [];
+      if (list.length > 0) {
+        set({ leads: list });
+      }
+    } catch {
+      // MarketingLeadController chưa có trên backend — giữ fallback hiện tại
+    }
+  },
 
   declareContent: (input) => {
     const staffList = get().staff;

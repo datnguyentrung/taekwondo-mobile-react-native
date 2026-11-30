@@ -1,5 +1,5 @@
-import { MarketingWorkspaceScreen } from "@/features/marketing";
+import { MarketingOverviewScreen } from "@/features/marketing/screens/MarketingOverviewScreen";
 
-export default function MarketingRoute() {
-  return <MarketingWorkspaceScreen />;
+export default function MarketingIndexRoute() {
+  return <MarketingOverviewScreen />;
 }

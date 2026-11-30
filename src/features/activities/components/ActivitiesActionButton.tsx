@@ -5,6 +5,7 @@ import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, effects, figmaColors, hexToRgba, typography } from "@/theme";
 import type { ActivitiesAction } from "@/features/activities/domain/activities.types";
+import { useFeatureFlags } from "@/features/activities/featureFlags";
 
 export type ActivitiesActionVariant = "quick" | "default";
 
@@ -24,6 +25,8 @@ export function ActivitiesActionButton({
   onPress,
 }: ActivitiesActionButtonProps) {
   const isQuick = variant === "quick";
+  const flags = useFeatureFlags();
+  const isOff = flags.data?.[action.id] === false;
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,9 +35,17 @@ export function ActivitiesActionButton({
       style={({ pressed }) => [styles.root, pressed ? styles.pressed : null]}
     >
       <View
-        style={[styles.tile, isQuick ? styles.quickTile : styles.defaultTile]}
+        style={[
+          styles.tile,
+          isQuick ? styles.quickTile : styles.defaultTile,
+          isOff ? styles.offTile : null,
+        ]}
       >
-        <AppIcon icon={action.icon} size={35} color={Colors.light.primary} />
+        <AppIcon
+          icon={action.icon}
+          size={35}
+          color={isOff ? Colors.light.textSecondary : Colors.light.primary}
+        />
         {isEditingQuick ? (
           <View style={styles.badge}>
             {isQuick ? (
@@ -100,6 +111,9 @@ const styles = StyleSheet.create({
   },
   defaultTile: {
     backgroundColor: hexToRgba(figmaColors.color1, 0.1),
+  },
+  offTile: {
+    backgroundColor: Colors.light.divider,
   },
   badge: {
     position: "absolute",

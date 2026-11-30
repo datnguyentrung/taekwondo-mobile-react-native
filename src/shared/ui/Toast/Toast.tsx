@@ -1,6 +1,6 @@
 import { XCircle } from "reicon-react-native";
 import { useCallback, useEffect, useRef } from "react";
-import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   runOnJS,
   useAnimatedStyle,
@@ -182,13 +182,7 @@ export function Toast({ message, variant, duration, onDismiss }: ToastProps) {
   // --- render ----------------------------------------------------------------
 
   return (
-    <Modal
-      transparent
-      visible
-      animationType="none"
-      statusBarTranslucent
-      onRequestClose={handleDismiss}
-    >
+    <View pointerEvents="box-none" style={styles.overlay}>
       <Animated.View
         style={[
           styles.container,
@@ -232,7 +226,7 @@ export function Toast({ message, variant, duration, onDismiss }: ToastProps) {
           </Pressable>
         </Pressable>
       </Animated.View>
-    </Modal>
+    </View>
   );
 }
 
@@ -241,6 +235,15 @@ export function Toast({ message, variant, duration, onDismiss }: ToastProps) {
 // ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
+  overlay: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 9999,
+    elevation: 9999,
+  },
   container: {
     position: "absolute",
     left: 16,

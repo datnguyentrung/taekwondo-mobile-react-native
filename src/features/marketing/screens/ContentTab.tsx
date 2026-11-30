@@ -84,33 +84,22 @@ export function ContentTab({
     return base;
   }, [contents, filterTab, platformFilter]);
 
-  const platformSummary = useMemo(
-    () => [
-      {
-        platform: "facebook" as const,
-        label: "Facebook",
-        posts: 10,
-        views: 28400,
-        color: Colors.light.info,
-      },
-      {
-        platform: "tiktok" as const,
-        label: "TikTok",
-        posts: 6,
-        views: 15600,
-        color: "#475569",
-      },
-      {
-        platform: "youtube" as const,
-        label: "YouTube",
-        posts: 2,
-        views: 4200,
-        color: Colors.light.error,
-      },
-    ],
-    [],
-  );
-  const maxPlatformViews = 28400;
+  const platformSummary = useMemo(() => {
+    const configs = [
+      { platform: "facebook" as const, label: "Facebook", color: Colors.light.info },
+      { platform: "tiktok" as const, label: "TikTok", color: "#475569" },
+      { platform: "youtube" as const, label: "YouTube", color: Colors.light.error },
+    ];
+    return configs.map((cfg) => {
+      const items = contents.filter((c) => c.platform === cfg.platform);
+      return {
+        ...cfg,
+        posts: items.length,
+        views: items.reduce((acc, c) => acc + c.views, 0),
+      };
+    });
+  }, [contents]);
+  const maxPlatformViews = Math.max(...platformSummary.map((p) => p.views), 1);
 
   return (
     <View style={styles.container}>
@@ -141,10 +130,26 @@ export function ContentTab({
 
       {/* 4 chỉ số tương tác */}
       <View style={styles.kpiGrid}>
-        <KpiMetricCard label="Lượt xem" value="48,2K" delta="+21% so với cùng kỳ" />
-        <KpiMetricCard label="Lượt thích" value="2,8K" delta="+14% so với cùng kỳ" />
-        <KpiMetricCard label="Bình luận" value="326" delta="+8% so với cùng kỳ" />
-        <KpiMetricCard label="Chia sẻ" value="474" delta="+26% so với cùng kỳ" />
+        <KpiMetricCard
+          label="Lượt xem"
+          value={String(contents.reduce((acc, c) => acc + c.views, 0))}
+          delta="--"
+        />
+        <KpiMetricCard
+          label="Lượt thích"
+          value={String(contents.reduce((acc, c) => acc + c.likes, 0))}
+          delta="--"
+        />
+        <KpiMetricCard
+          label="Bình luận"
+          value={String(contents.reduce((acc, c) => acc + c.comments, 0))}
+          delta="--"
+        />
+        <KpiMetricCard
+          label="Chia sẻ"
+          value={String(contents.reduce((acc, c) => acc + c.shares, 0))}
+          delta="--"
+        />
       </View>
 
       {/* Hiệu quả theo nền tảng */}
@@ -236,6 +241,13 @@ export function ContentTab({
         </View>
 
         <View style={styles.contentList}>
+          {filteredContents.length === 0 ? (
+            <View style={{ paddingVertical: 24, alignItems: "center" }}>
+              <ThemedText type="bodySmall" style={styles.muted}>
+                Chưa có nội dung nào
+              </ThemedText>
+            </View>
+          ) : null}
           {filteredContents.map((item) => (
             <Pressable
               key={item.id}
@@ -490,5 +502,8 @@ const styles = StyleSheet.create({
   },
   sheetRowSelected: {
     backgroundColor: hexToRgba(Colors.light.primary, 0.08),
+  },
+  muted: {
+    color: Colors.light.textSecondary,
   },
 });

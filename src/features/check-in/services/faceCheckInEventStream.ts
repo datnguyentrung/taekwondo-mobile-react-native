@@ -1,3 +1,5 @@
+import { parseSseFrame, type ParsedSseFrame } from '@/infrastructure/http/sseFrame';
+export { parseSseFrame } from '@/infrastructure/http/sseFrame';
 import { env } from '@/config/env';
 import { authStore } from '@/features/authentication/store/auth.store';
 import { fetch as expoFetch } from 'expo/fetch';
@@ -19,33 +21,10 @@ type StreamOptions = {
   onEvent: (event: FaceCheckInEvent) => void;
 };
 
-type ParsedSseFrame = {
-  id?: string;
-  event?: string;
-  data?: string;
-};
-
 function describeError(error: unknown): string {
   return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 }
 
-export function parseSseFrame(frame: string): ParsedSseFrame | null {
-  const parsed: ParsedSseFrame = {};
-  const data: string[] = [];
-
-  for (const line of frame.split(/\r?\n/)) {
-    if (!line || line.startsWith(':')) continue;
-    const separator = line.indexOf(':');
-    const field = separator < 0 ? line : line.slice(0, separator);
-    const value = separator < 0 ? '' : line.slice(separator + 1).replace(/^ /, '');
-    if (field === 'id') parsed.id = value;
-    if (field === 'event') parsed.event = value;
-    if (field === 'data') data.push(value);
-  }
-
-  if (data.length) parsed.data = data.join('\n');
-  return parsed.id || parsed.event || parsed.data ? parsed : null;
-}
 
 async function delay(signal: AbortSignal): Promise<void> {
   if (signal.aborted) throw signal.reason ?? new Error('Aborted');

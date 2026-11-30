@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { AddCircle, ChevronRight, Users2 } from "reicon-react-native";
 
@@ -22,7 +22,13 @@ import { useMarketingStore } from "../store/marketing.store";
 export function MarketingGroupsScreen() {
   const groups = useMarketingStore((s) => s.groups);
   const staff = useMarketingStore((s) => s.staff);
+  const isLoading = useMarketingStore((s) => s.isLoading);
+  const fetchGroups = useMarketingStore((s) => s.fetchGroups);
   const createGroup = useMarketingStore((s) => s.createGroup);
+
+  useEffect(() => {
+    void fetchGroups();
+  }, [fetchGroups]);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
@@ -40,6 +46,8 @@ export function MarketingGroupsScreen() {
   return (
     <StackScreenLayout
       title="Nhóm Marketing"
+      refreshing={isLoading}
+      onRefresh={fetchGroups}
       rightActions={[
         <HeaderActionButton
           key="create-group"

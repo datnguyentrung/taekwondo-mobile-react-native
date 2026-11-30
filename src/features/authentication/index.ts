@@ -21,3 +21,5 @@ export type {
   SystemRole,
   UserContext,
 } from './domain/auth.types';
+
+export { useAuthStore } from './store/auth.store';

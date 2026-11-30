@@ -24,17 +24,18 @@ import {
   hexToRgba,
   radii,
 } from "@/theme";
-import {
-  ENROLLMENT_TREND_SERIES,
-  SOURCE_PERFORMANCE,
-} from "../constants/marketing.mock";
 import { TIME_PERIOD_OPTIONS } from "../constants/marketing.constants";
 import type {
+  EnrollmentTrendPoint,
   LeadSource,
   LeadStatus,
   MarketingTabKey,
   MarketingTimePeriod,
+  SourcePerformanceItem,
 } from "../domain/marketing.types";
+
+const ENROLLMENT_TREND_SERIES: EnrollmentTrendPoint[] = [];
+const SOURCE_PERFORMANCE: SourcePerformanceItem[] = [];
 import { useMarketingStore } from "../store/marketing.store";
 import { EnrollmentTrendLineChart } from "../components/MarketingCharts";
 import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
@@ -79,10 +80,12 @@ export function OverviewTab({
   const goalPercent = Math.round(goalProgress * 100);
   const remainingGoal = Math.max(0, monthlyPaidTarget - monthlyPaidCount);
 
-  const totalViews = contents.reduce((acc, c) => acc + c.views, 0) + 12700;
-  const totalInteractions =
-    contents.reduce((acc, c) => acc + c.likes + c.comments + c.shares, 0) + 520;
-  const viralCount = contents.filter((c) => c.isHighPerforming).length + 1;
+  const totalViews = contents.reduce((acc, c) => acc + c.views, 0);
+  const totalInteractions = contents.reduce(
+    (acc, c) => acc + c.likes + c.comments + c.shares,
+    0,
+  );
+  const viralCount = contents.filter((c) => c.isHighPerforming).length;
 
   const topStaff = [...staff]
     .sort((a, b) => b.paidCount - a.paidCount)
@@ -113,7 +116,7 @@ export function OverviewTab({
           <View style={styles.heroTrendRow}>
             <AppIcon icon={<TrendUp />} size={14} color={Colors.light.surface} />
             <ThemedText type="bodySmall" style={styles.heroTrendText}>
-              18,5%
+              0%
             </ThemedText>
           </View>
         </View>
@@ -155,29 +158,29 @@ export function OverviewTab({
       <View style={styles.kpiGrid}>
         <KpiMetricCard
           label="Ghi danh mới"
-          value="86"
-          delta="+12% cùng kỳ"
+          value="0"
+          delta="--"
           icon={<UserAdd />}
           onPress={() => onSwitchTab("enrollment")}
         />
         <KpiMetricCard
           label="Đã đến tập thử"
-          value="54"
-          delta="+8% cùng kỳ"
+          value="0"
+          delta="--"
           icon={<Users2 />}
           onPress={() => onSwitchTab("enrollment")}
         />
         <KpiMetricCard
           label="Chuyển đổi tuyển sinh"
-          value="37,2%"
-          delta="+3 điểm %"
+          value="0%"
+          delta="--"
           icon={<TrendUp />}
           onPress={() => onSwitchTab("enrollment")}
         />
         <KpiMetricCard
           label="Khách mới trên TBot"
-          value="428"
-          delta="+24% cùng kỳ"
+          value="0"
+          delta="--"
           icon={<Message />}
           onPress={() =>
             onNavigateEnrollmentWithFilter({ source: "tbot" })
@@ -213,7 +216,7 @@ export function OverviewTab({
 
             return (
               <Pressable
-                key={alert.id}
+                key={`${alert.id}-${idx}`}
                 accessibilityRole="button"
                 accessibilityLabel={`${alert.title}: ${alert.count}`}
                 onPress={() => {
@@ -324,6 +327,13 @@ export function OverviewTab({
           onAction={() => onSwitchTab("team")}
         />
         <View style={styles.listCard}>
+          {topStaff.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <ThemedText type="bodySmall" style={styles.mutedText}>
+                Chưa có dữ liệu hiệu suất tuyển sinh
+              </ThemedText>
+            </View>
+          ) : null}
           {topStaff.map((member, index) => (
             <Pressable
               key={member.id}
@@ -362,6 +372,13 @@ export function OverviewTab({
       <View style={styles.section}>
         <MarketingSectionHeader title="Nguồn ghi danh" />
         <View style={styles.card}>
+          {SOURCE_PERFORMANCE.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <ThemedText type="bodySmall" style={styles.mutedText}>
+                Chưa có dữ liệu nguồn ghi danh
+              </ThemedText>
+            </View>
+          ) : null}
           {SOURCE_PERFORMANCE.map((item) => (
             <Pressable
               key={item.source}
@@ -651,5 +668,11 @@ const styles = StyleSheet.create({
   sheetRowTextSelected: {
     color: Colors.light.primary,
     fontWeight: "600",
+  },
+  emptyBox: {
+    paddingVertical: 16,
+    paddingHorizontal: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

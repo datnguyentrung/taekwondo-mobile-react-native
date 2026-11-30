@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, type PropsWithChildren } from 'react';
 
+import { useFeatureFlagRuntime } from '@/features/activities';
 import { useAuthenticationRuntime } from '@/features/authentication';
 import { initializeDatabase } from '@/infrastructure/database/database';
 import { useMqttRuntime } from '@/infrastructure/mqtt';
@@ -21,6 +22,7 @@ function DatabaseRuntime({ children }: PropsWithChildren) {
 
 function AuthRuntime({ children }: PropsWithChildren) {
   useAuthenticationRuntime();
+  useFeatureFlagRuntime();
   useMqttRuntime();
   useKioskCheckInCommand();
   return children;

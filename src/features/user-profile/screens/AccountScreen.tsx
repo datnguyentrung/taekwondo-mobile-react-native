@@ -6,6 +6,7 @@ import {
   Headphones,
   LockOpen,
   Logout,
+  Setting,
   Trash6,
   User,
   Verified,
@@ -123,8 +124,11 @@ export function AccountDrawer({
         onPress: () => showComingSoon(toast),
       });
     }
+    if (user?.roles?.includes("SYSTEM_ADMIN")) {
+      items.push({ label: "Tính năng phát triển", icon: <Setting />, onPress: () => router.push("/account/development-features" as Href) });
+    }
     return items;
-  }, [canOpenNotifications, router, toast]);
+  }, [canOpenNotifications, router, toast, user?.roles]);
 
   const switchAccount = () => {
     router.push({ pathname: "/(context)/select", params: { mode: "switch" } });

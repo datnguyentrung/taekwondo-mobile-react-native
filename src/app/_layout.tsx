@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
 import { AppProviders } from '@/providers/AppProviders';
+import { FeatureAccessGate } from '@/routes/navigation/FeatureAccessGate';
 import {
   BootstrapScreen,
   SessionRecoveryScreen,
@@ -64,7 +65,7 @@ export default function RootLayout() {
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
           <AppProviders>
-            <AuthRouter />
+            <FeatureAccessGate><AuthRouter /></FeatureAccessGate>
           </AppProviders>
         </ThemeProvider>
       </SafeAreaProvider>

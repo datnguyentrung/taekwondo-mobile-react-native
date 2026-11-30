@@ -38,9 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
     adaptiveIcon: {
       backgroundColor: "#FFFFFF",
-      foregroundImage: "./assets/images/android-icon-foreground.png",
-      backgroundImage: "./assets/images/android-icon-background.png",
-      monochromeImage: "./assets/images/android-icon-monochrome.png",
+      foregroundImage: "./assets/logo/android/launchericon-512x512.png",
     },
 
     predictiveBackGestureEnabled: false,
@@ -48,7 +46,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
   web: {
     output: "single",
-    favicon: "./assets/images/favicon.png",
+    favicon: "./assets/logo/android/launchericon-48x48.png",
   },
 
   plugins: [
