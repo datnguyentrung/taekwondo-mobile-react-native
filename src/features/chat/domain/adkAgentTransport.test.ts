@@ -143,6 +143,13 @@ describe("createAdkAgentTransport", () => {
           session_id: null,
           attachments: [],
           stream_tokens: false,
+          capabilities: {
+            supportsA2ui: true,
+            supportedProtocolVersions: ["1.0"],
+            supportedCatalogIds: [
+              "https://taeklink.vn/a2ui/catalogs/tbot-generative-ui/v2/catalog.json",
+            ],
+          },
         }),
       }),
     );
@@ -179,6 +186,13 @@ describe("createAdkAgentTransport", () => {
           session_id: "sess-123",
           attachments: [],
           stream_tokens: false,
+          capabilities: {
+            supportsA2ui: true,
+            supportedProtocolVersions: ["1.0"],
+            supportedCatalogIds: [
+              "https://taeklink.vn/a2ui/catalogs/tbot-generative-ui/v2/catalog.json",
+            ],
+          },
         }),
       }),
     );

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -21,7 +21,9 @@ import { ChatMessageBubble } from "../components/ChatMessageBubble";
 import { ChatMessageInfoSheet } from "../components/ChatMessageInfoSheet";
 import { ChatQuickActionChips } from "../components/ChatQuickActionChips";
 import { ChatTypingIndicator } from "../components/ChatTypingIndicator";
+import { createChatUiCapabilities } from "../components/chatCapabilities";
 import type { ChatRenderItem } from "../domain/chat.types";
+import { createUiTheme } from "../generative-ui/primitives";
 import { useChatSession } from "../hooks/useChatSession";
 
 export function ChatScreen({
@@ -65,7 +67,12 @@ export function ChatScreen({
     reportMessage,
     recallMessage,
     resetConversation,
+    handleInteraction,
+    draftStore,
   } = useChatSession(peerId, peerName);
+
+  const uiTheme = useMemo(() => createUiTheme(Colors.light, false), []);
+  const uiCapabilities = useMemo(() => createChatUiCapabilities(), []);
 
   useEffect(() => {
     if (renderItems.length === 0 && !isPeerTyping) return;
@@ -112,6 +119,10 @@ export function ChatScreen({
               onToggleTimestamp={toggleTimestamp}
               onLongPress={openMessageActions}
               onRetry={retryMessage}
+              onInteraction={handleInteraction}
+              uiTheme={uiTheme}
+              uiCapabilities={uiCapabilities}
+              uiStateStore={draftStore}
             />
           )}
           ListHeaderComponent={

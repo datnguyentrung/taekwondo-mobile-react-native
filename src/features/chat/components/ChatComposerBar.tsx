@@ -3,7 +3,7 @@ import { CloseCircle, Gallery, Send, Sparkle } from "reicon-react-native";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, activeEffect, hexToRgba, radii, typography } from "@/theme";
+import { Colors, activeEffect, fontFamilies, hexToRgba, radii } from "@/theme";
 
 import type { ChatReplyPreview } from "../domain/chat.types";
 
@@ -217,9 +217,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sparkleButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: hexToRgba(Colors.light.primary, 0.08),
     alignItems: "center",
     justifyContent: "center",
@@ -229,35 +229,37 @@ const styles = StyleSheet.create({
     borderColor: hexToRgba(Colors.light.primary, 0.28),
   },
   attachButton: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.light.backgroundElement,
     alignItems: "center",
     justifyContent: "center",
   },
   inputBox: {
     flex: 1,
-    minHeight: 42,
-    maxHeight: 110,
+    minHeight: 44,
+    maxHeight: 120,
     borderRadius: radii.pill,
     backgroundColor: "#F2F3F6",
     paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingVertical: 9,
     justifyContent: "center",
   },
   input: {
     color: Colors.light.text,
+    fontFamily: fontFamilies.robotoRegular,
+    fontSize: 16,
+    lineHeight: 24,
     paddingVertical: 0,
-    ...typography.bodySmall,
   },
   inputEmpty: {
-    height: 22,
+    height: 24,
   },
   sendButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: Colors.light.primary,
     alignItems: "center",
     justifyContent: "center",

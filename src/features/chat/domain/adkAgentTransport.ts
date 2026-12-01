@@ -1,7 +1,10 @@
+import { fetch as expoFetch } from "expo/fetch";
+
 import { env } from "@/config/env";
 import { streamSse, type SseEnvelope } from "@/infrastructure/sse";
 
-import type { ChatPeer, TBotProcessingStatus } from "./chat.types";
+import { TBOT_CATALOG_ID } from "../generative-ui/a2ui-adapter";
+import type { ChatMessage, ChatPeer, TBotProcessingStatus } from "./chat.types";
 import type {
   ChatTransport,
   ChatTransportCallbacks,
@@ -22,6 +25,9 @@ export type AdkSseEvent =
       requestId: string;
       messageId: string;
       content: string;
+      contentBlocks?: ChatMessage["contentBlocks"];
+      catalogId?: string;
+      catalogHash?: string;
       createdAt?: string;
     }
   | { type: "error"; requestId?: string; code?: string; error: string }
@@ -86,6 +92,11 @@ export function decodeAdkSseEnvelope(envelope: SseEnvelope): AdkSseEvent | null 
         requestId: String(parsed.requestId ?? ""),
         messageId: String(parsed.messageId ?? ""),
         content: String(parsed.content ?? ""),
+        contentBlocks: Array.isArray(parsed.contentBlocks)
+          ? (parsed.contentBlocks as Array<{ type: "markdown"; text: string } | { type: "a2ui"; messages: Array<Record<string, unknown>> }>)
+          : undefined,
+        catalogId: typeof parsed.catalogId === "string" ? parsed.catalogId : undefined,
+        catalogHash: typeof parsed.catalogHash === "string" ? parsed.catalogHash : undefined,
         createdAt:
           typeof parsed.createdAt === "string" ? parsed.createdAt : undefined,
       };
@@ -210,6 +221,11 @@ export function createAdkAgentTransport(
         session_id: sessionId,
         attachments: [],
         stream_tokens: false,
+        capabilities: {
+          supportsA2ui: true,
+          supportedProtocolVersions: ["1.0"],
+          supportedCatalogIds: [TBOT_CATALOG_ID],
+        },
       });
       extraHeaders = { "Content-Type": "application/json" };
     }
@@ -276,7 +292,10 @@ export function createAdkAgentTransport(
           }
           case "final": {
             markAccepted();
-            if (streamErrored || !event.content.trim()) break;
+            const hasBlocks =
+              Array.isArray(event.contentBlocks) &&
+              event.contentBlocks.length > 0;
+            if (streamErrored || (!event.content.trim() && !hasBlocks)) break;
             hasReceivedFinal = true;
             callbacks.onPeerTyping(false);
             callbacks.onPeerStatus?.({
@@ -300,9 +319,9 @@ export function createAdkAgentTransport(
               sequenceNo: replySeq,
               type: "text",
               text: event.content,
-              contentBlocks: (event as { contentBlocks?: Array<{ type: "markdown"; text: string } | { type: "a2ui"; messages: Array<Record<string, unknown>> }> }).contentBlocks,
-              catalogId: (event as { catalogId?: string }).catalogId,
-              catalogHash: (event as { catalogHash?: string }).catalogHash,
+              contentBlocks: event.contentBlocks,
+              catalogId: event.catalogId,
+              catalogHash: event.catalogHash,
               timestamp: formatChatTime(new Date(createdAtMs)),
               createdAt: createdAtMs,
             });
@@ -350,6 +369,97 @@ export function createAdkAgentTransport(
   return {
     send(payload, peer, callbacks) {
       void runStream(payload, peer, callbacks);
+    },
+    async sendAction(event, peer, callbacks) {
+      if (!sessionId || !event.surfaceId) {
+        throw new Error("Phiên A2UI chưa sẵn sàng hoặc đã hết hạn.");
+      }
+
+      const authHeaders = options.getAuthHeaders
+        ? await options.getAuthHeaders()
+        : {};
+      const eventId = `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const context: Record<string, unknown> = {
+        ...(event.actionContext ?? {}),
+      };
+      if (event.value !== undefined && event.value !== null) {
+        context.value = event.value;
+      }
+
+      const response = await expoFetch(`${apiRoot}/api/v1/agent/actions`, {
+        method: "POST",
+        headers: {
+          ...authHeaders,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          version: "1.0",
+          action: {
+            name: event.actionName || event.componentId,
+            userMessage: event.userMessage,
+            surfaceId: event.surfaceId,
+            sourceComponentId: event.componentId,
+            timestamp: event.submittedAt || new Date().toISOString(),
+            context,
+          },
+          sessionId,
+          conversationId: `conv-${peer.id}`,
+          eventId,
+          capabilities: {
+            supportsA2ui: true,
+            supportedProtocolVersions: ["1.0"],
+            supportedCatalogIds: [TBOT_CATALOG_ID],
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        let detail = "Không thể xử lý thao tác. Vui lòng thử lại.";
+        try {
+          const errBody = (await response.json()) as { detail?: string };
+          if (errBody.detail) detail = errBody.detail;
+        } catch {
+          // ignore parse failure
+        }
+        callbacks.onError?.(detail);
+        throw new Error(detail);
+      }
+
+      const data = (await response.json()) as {
+        messageId?: string;
+        catalogId?: string;
+        catalogHash?: string;
+        content?: ChatMessage["contentBlocks"];
+      };
+      const blocks = Array.isArray(data.content) ? data.content : [];
+      const markdownText = blocks
+        .filter(
+          (b): b is { type: "markdown"; text: string } =>
+            b.type === "markdown" && typeof b.text === "string",
+        )
+        .map((b) => b.text)
+        .join("\n\n");
+
+      nextSequenceNo += 1;
+      const now = Date.now();
+      const messageId =
+        data.messageId || `tbot-action-${Date.now()}-${eventId}`;
+
+      callbacks.onPeerMessage({
+        id: messageId,
+        clientMessageId: messageId,
+        conversationId: `conv-${peer.id}`,
+        senderId: peer.id,
+        sender: "peer",
+        sequenceNo: nextSequenceNo,
+        type: "text",
+        text: markdownText,
+        contentBlocks: blocks,
+        catalogId: data.catalogId,
+        catalogHash: data.catalogHash,
+        timestamp: formatChatTime(new Date(now)),
+        createdAt: now,
+      });
     },
     dispose() {
       for (const controller of activeControllers) {

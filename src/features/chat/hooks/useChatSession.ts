@@ -24,6 +24,8 @@ import {
   type ChatTransport,
   type ChatTransportCallbacks,
 } from "../domain/chatTransport";
+import { createDraftStore } from "../generative-ui/DynamicUiRenderer";
+import type { InteractionEvent } from "../generative-ui/types";
 import { formatChatTime } from "../domain/tbotResponder";
 
 function resolvePeer(peerId?: string, peerName?: string): ChatPeer {
@@ -85,6 +87,14 @@ export function useChatSession(peerId?: string, peerName?: string) {
     [peerId, peerName],
   );
   const conversationId = useMemo(() => `conv-${peer.id}`, [peer.id]);
+
+  // Scope draft store theo phiên chat + tenant + user để không rò rỉ hoặc mất khi cuộn FlatList.
+  const draftStore = useMemo(
+    () => createDraftStore(),
+    [conversationId, currentTenantId, currentUserId],
+  );
+
+  useEffect(() => () => draftStore.clear(), [draftStore]);
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [peerState, setPeerState] = useState<ConversationMemberState>(() =>
@@ -515,6 +525,7 @@ export function useChatSession(peerId?: string, peerName?: string) {
   const resetConversation = useCallback(() => {
     transportRef.current?.dispose();
     transportRef.current = createTransport();
+    draftStore.clear();
     setMessages([]);
     setPeerState(createInitialPeerState(conversationId, peer));
     setDraftText("");
@@ -529,7 +540,24 @@ export function useChatSession(peerId?: string, peerName?: string) {
       message: "Đã làm mới cuộc trò chuyện.",
       variant: "info",
     });
-  }, [conversationId, createTransport, peer, toast]);
+  }, [conversationId, createTransport, draftStore, peer, toast]);
+
+  const handleInteraction = useCallback(
+    async (event: InteractionEvent) => {
+      if (transportRef.current?.sendAction) {
+        await transportRef.current.sendAction(
+          event,
+          peer,
+          buildTransportCallbacks(),
+        );
+        return;
+      }
+      if (event.userMessage) {
+        sendMessage(event.userMessage);
+      }
+    },
+    [buildTransportCallbacks, peer, sendMessage],
+  );
 
   const renderItems = useMemo(
     () => buildChatRenderItems(messages, peerState),
@@ -569,5 +597,7 @@ export function useChatSession(peerId?: string, peerName?: string) {
     reportMessage,
     recallMessage,
     resetConversation,
+    handleInteraction,
+    draftStore,
   };
 }

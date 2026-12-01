@@ -1,3 +1,4 @@
+import type { InteractionEvent } from "../generative-ui/types";
 import type {
   ChatMessage,
   ChatPeer,
@@ -58,6 +59,11 @@ export interface ChatTransport {
     peer: ChatPeer,
     callbacks: ChatTransportCallbacks,
   ): void;
+  sendAction?(
+    event: InteractionEvent,
+    peer: ChatPeer,
+    callbacks: ChatTransportCallbacks,
+  ): Promise<void>;
   dispose(): void;
 }
 

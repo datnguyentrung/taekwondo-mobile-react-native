@@ -11,7 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, radii } from "@/theme";
+import { Colors, fontFamilies } from "@/theme";
 
 const TBOT_AVATAR = require("../../../../assets/images/chibi/avatar-chatbot.png");
 
@@ -49,60 +49,60 @@ export function ChatTypingIndicator({
   statusMessage?: string | null;
 }) {
   return (
-    <View style={styles.row}>
-      <Image source={TBOT_AVATAR} style={styles.avatar} resizeMode="cover" />
-      <View style={styles.bubbleCol}>
-        <ThemedText type="caption" style={styles.nameLabel}>
+    <View style={styles.container}>
+      <View style={styles.headerRow}>
+        <Image source={TBOT_AVATAR} style={styles.avatar} resizeMode="cover" />
+        <ThemedText type="bodySmall" style={styles.nameLabel}>
           {peerName}
         </ThemedText>
-        <View style={styles.bubble}>
-          <View style={styles.dotsRow}>
-            <TypingDot delayMs={0} />
-            <TypingDot delayMs={140} />
-            <TypingDot delayMs={280} />
-          </View>
-          {statusMessage ? (
-            <ThemedText type="bodySmall" style={styles.statusText}>
-              {statusMessage}
-            </ThemedText>
-          ) : null}
+      </View>
+
+      <View style={styles.statusRow}>
+        <View style={styles.dotsRow}>
+          <TypingDot delayMs={0} />
+          <TypingDot delayMs={140} />
+          <TypingDot delayMs={280} />
         </View>
+        {statusMessage ? (
+          <ThemedText type="bodySmall" style={styles.statusText}>
+            {statusMessage}
+          </ThemedText>
+        ) : null}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "flex-end",
+  container: {
+    width: "100%",
     gap: 8,
-    marginTop: 0,
-    marginBottom: 12,
+    marginTop: 4,
+    marginBottom: 16,
   },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.light.backgroundElement,
-  },
-  bubbleCol: {
-    gap: 4,
-  },
-  nameLabel: {
-    color: Colors.light.text,
-    fontWeight: "700",
-    marginLeft: 2,
-  },
-  bubble: {
+  headerRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#EFEFF2",
-    borderRadius: radii.xl,
-    borderTopLeftRadius: radii.sm,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+  },
+  avatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: Colors.light.backgroundElement,
+  },
+  nameLabel: {
+    color: Colors.light.text,
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "600",
+  },
+  statusRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 4,
   },
   dotsRow: {
     flexDirection: "row",
@@ -111,11 +111,13 @@ const styles = StyleSheet.create({
   },
   statusText: {
     color: Colors.light.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
   },
   dot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
-    backgroundColor: Colors.light.textSecondary,
+    backgroundColor: Colors.light.primary,
   },
 });

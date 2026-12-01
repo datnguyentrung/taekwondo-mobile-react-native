@@ -1,8 +1,14 @@
-import { Fragment } from "react";
-import { Linking, Platform, StyleSheet, View } from "react-native";
+import { Fragment, useState } from "react";
+import {
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, radii } from "@/theme";
+import { Colors, fontFamilies, radii } from "@/theme";
 
 type MarkdownTextProps = {
   children: string;
@@ -21,6 +27,8 @@ type InlineToken =
 
 const INLINE_PATTERN =
   /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\n]+\*|~~[^~]+~~|<u>[^<]+<\/u>|`[^`\n]+`|\[[^\]]+\]\([^)]+\))/g;
+
+const SAFE_URL_PATTERN = /^https?:\/\/[^\s]+$/i;
 
 function parseInlineTokens(input: string): InlineToken[] {
   const tokens: InlineToken[] = [];
@@ -77,7 +85,7 @@ function renderInline(input: string, baseColor: string, keyPrefix: string) {
         return (
           <ThemedText
             key={key}
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.bold, styles.italic, { color: baseColor }]}
           >
             {token.value}
@@ -87,7 +95,7 @@ function renderInline(input: string, baseColor: string, keyPrefix: string) {
         return (
           <ThemedText
             key={key}
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.bold, { color: baseColor }]}
           >
             {token.value}
@@ -97,7 +105,7 @@ function renderInline(input: string, baseColor: string, keyPrefix: string) {
         return (
           <ThemedText
             key={key}
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.italic, { color: baseColor }]}
           >
             {token.value}
@@ -107,7 +115,7 @@ function renderInline(input: string, baseColor: string, keyPrefix: string) {
         return (
           <ThemedText
             key={key}
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.strike, { color: baseColor }]}
           >
             {token.value}
@@ -117,7 +125,7 @@ function renderInline(input: string, baseColor: string, keyPrefix: string) {
         return (
           <ThemedText
             key={key}
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.underline, { color: baseColor }]}
           >
             {token.value}
@@ -130,10 +138,14 @@ function renderInline(input: string, baseColor: string, keyPrefix: string) {
           </ThemedText>
         );
       case "link":
+        if (!SAFE_URL_PATTERN.test(token.url)) {
+          return <Fragment key={key}>{token.label}</Fragment>;
+        }
         return (
           <ThemedText
             key={key}
-            type="bodySmall"
+            type="body"
+            accessibilityRole="link"
             style={styles.link}
             onPress={() => {
               void Linking.openURL(token.url).catch(() => {});
@@ -144,11 +156,111 @@ function renderInline(input: string, baseColor: string, keyPrefix: string) {
         );
       case "text":
       default:
-        return (
-          <Fragment key={key}>{token.value}</Fragment>
-        );
+        return <Fragment key={key}>{token.value}</Fragment>;
     }
   });
+}
+
+function splitTableCells(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+function isTableSeparatorLine(line: string): boolean {
+  if (!line.includes("|") && !line.includes("-")) return false;
+  const cells = splitTableCells(line);
+  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+}
+
+function computeTableColumnWidths(headers: string[], rows: string[][]): number[] {
+  return headers.map((header, colIdx) => {
+    const maxLen = Math.max(
+      header.length,
+      ...rows.map((r) => (r[colIdx] ?? "").length),
+    );
+    return Math.max(104, Math.min(260, Math.round(maxLen * 8.5 + 32)));
+  });
+}
+
+function MarkdownTable({
+  headers,
+  rows,
+  baseColor,
+  tableKey,
+}: {
+  headers: string[];
+  rows: string[][];
+  baseColor: string;
+  tableKey: number;
+}) {
+  const [availableWidth, setAvailableWidth] = useState(0);
+  const widths = computeTableColumnWidths(headers, rows);
+  const totalWidth = widths.reduce((sum, w) => sum + w, 0);
+  const contentWidth = Math.max(totalWidth, availableWidth);
+
+  return (
+    <View
+      style={styles.tableOuter}
+      onLayout={(e) => setAvailableWidth(e.nativeEvent.layout.width)}
+    >
+      <View style={styles.tableWrapper}>
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={{ width: contentWidth, minWidth: totalWidth }}>
+            <View style={styles.tableHeaderRow}>
+              {headers.map((header, colIdx) => (
+                <View
+                  key={`th-${colIdx}`}
+                  style={[styles.tableCell, { width: widths[colIdx] }]}
+                >
+                  <ThemedText
+                    type="bodySmall"
+                    style={[styles.tableHeaderText, { color: baseColor }]}
+                  >
+                    {header}
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+            {rows.map((row, rowIdx) => (
+              <View key={`tr-${rowIdx}`} style={styles.tableBodyRow}>
+                {headers.map((_, colIdx) => (
+                  <View
+                    key={`td-${rowIdx}-${colIdx}`}
+                    style={[styles.tableCell, { width: widths[colIdx] }]}
+                  >
+                    <ThemedText
+                      type="bodySmall"
+                      style={[styles.tableCellText, { color: baseColor }]}
+                    >
+                      {renderInline(
+                        row[colIdx] ?? "",
+                        baseColor,
+                        `td-${tableKey}-${rowIdx}-${colIdx}`,
+                      )}
+                    </ThemedText>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
+      {totalWidth > availableWidth && availableWidth > 0 ? (
+        <ThemedText type="caption" style={styles.tableScrollHint}>
+          Vuốt ngang để xem thêm cột →
+        </ThemedText>
+      ) : null}
+    </View>
+  );
 }
 
 export function MarkdownText({
@@ -166,6 +278,8 @@ export function MarkdownText({
     // Code block ```
     if (line.trimStart().startsWith("```")) {
       const codeLines: string[] = [];
+      const language = line.trimStart().slice(3).trim();
+      const blockStart = i;
       i += 1;
       while (i < lines.length && !lines[i].trimStart().startsWith("```")) {
         codeLines.push(lines[i]);
@@ -173,10 +287,22 @@ export function MarkdownText({
       }
       i += 1; // skip closing ```
       elements.push(
-        <View key={`code-${i}`} style={styles.codeBlock}>
-          <ThemedText type="bodySmall" style={styles.codeBlockText}>
-            {codeLines.join("\n")}
-          </ThemedText>
+        <View key={`code-${blockStart}`} style={styles.codeBlock}>
+          {language ? (
+            <ThemedText type="caption" style={styles.codeLang}>
+              {language}
+            </ThemedText>
+          ) : null}
+          <ScrollView
+            horizontal
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator
+            keyboardShouldPersistTaps="handled"
+          >
+            <ThemedText type="bodySmall" selectable style={styles.codeBlockText}>
+              {codeLines.join("\n")}
+            </ThemedText>
+          </ScrollView>
         </View>,
       );
       continue;
@@ -188,8 +314,34 @@ export function MarkdownText({
       continue;
     }
 
-    // Horizontal rule (---)
-    if (/^\s*---+\s*$/.test(line)) {
+    // Markdown GFM Table
+    if (
+      line.includes("|") &&
+      i + 1 < lines.length &&
+      isTableSeparatorLine(lines[i + 1])
+    ) {
+      const tableStart = i;
+      const headers = splitTableCells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()) {
+        rows.push(splitTableCells(lines[i]));
+        i += 1;
+      }
+      elements.push(
+        <MarkdownTable
+          key={`table-${tableStart}`}
+          headers={headers}
+          rows={rows}
+          baseColor={baseColor}
+          tableKey={tableStart}
+        />,
+      );
+      continue;
+    }
+
+    // Horizontal rule (---, ***, ___)
+    if (/^\s*([-*_])\1\1+\s*$/.test(line)) {
       elements.push(<View key={`hr-${i}`} style={styles.hr} />);
       i += 1;
       continue;
@@ -203,7 +355,7 @@ export function MarkdownText({
       elements.push(
         <ThemedText
           key={`h${level}-${i}`}
-          type="bodySmall"
+          type="body"
           style={[headingStyle, { color: baseColor }]}
         >
           {renderInline(headingMatch[2], baseColor, `h${level}-${i}`)}
@@ -213,38 +365,52 @@ export function MarkdownText({
       continue;
     }
 
-    // Blockquote
-    if (line.startsWith("> ")) {
+    // Blockquote (gộp các dòng > liên tiếp)
+    if (line.trimStart().startsWith(">")) {
+      const quoteStart = i;
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trimStart().startsWith(">")) {
+        quoteLines.push(lines[i].trimStart().replace(/^>\s?/, ""));
+        i += 1;
+      }
       elements.push(
-        <View key={`quote-${i}`} style={styles.quoteBlock}>
+        <View key={`quote-${quoteStart}`} style={styles.quoteBlock}>
           <ThemedText
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.quoteText]}
           >
-            {renderInline(line.slice(2), Colors.light.textSecondary, `quote-${i}`)}
+            {renderInline(
+              quoteLines.join("\n"),
+              Colors.light.textSecondary,
+              `quote-${quoteStart}`,
+            )}
           </ThemedText>
         </View>,
       );
-      i += 1;
       continue;
     }
 
-    // Bullet list (- or *)
-    const bulletMatch = /^[-*]\s+(.*)$/.exec(line);
+    // Bullet list (-, *, +) hỗ trợ nested indent
+    const bulletMatch = /^(\s*)([-*+])\s+(.*)$/.exec(line);
     if (bulletMatch) {
+      const indentLevel = Math.min(3, Math.floor(bulletMatch[1].length / 2));
+      const bulletChar = indentLevel > 0 ? "◦" : "•";
       elements.push(
-        <View key={`ul-${i}`} style={styles.listRow}>
+        <View
+          key={`ul-${i}`}
+          style={[styles.listRow, { paddingLeft: 2 + indentLevel * 14 }]}
+        >
           <ThemedText
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.listMarker, { color: baseColor }]}
           >
-            •
+            {bulletChar}
           </ThemedText>
           <ThemedText
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.listBody, { color: baseColor }]}
           >
-            {renderInline(bulletMatch[1], baseColor, `ul-${i}`)}
+            {renderInline(bulletMatch[3], baseColor, `ul-${i}`)}
           </ThemedText>
         </View>,
       );
@@ -252,22 +418,26 @@ export function MarkdownText({
       continue;
     }
 
-    // Numbered list (1. ...)
-    const orderedMatch = /^(\d+\.)\s+(.*)$/.exec(line);
+    // Numbered list (1. ...) hỗ trợ nested indent
+    const orderedMatch = /^(\s*)(\d+\.)\s+(.*)$/.exec(line);
     if (orderedMatch) {
+      const indentLevel = Math.min(3, Math.floor(orderedMatch[1].length / 2));
       elements.push(
-        <View key={`ol-${i}`} style={styles.listRow}>
+        <View
+          key={`ol-${i}`}
+          style={[styles.listRow, { paddingLeft: 2 + indentLevel * 14 }]}
+        >
           <ThemedText
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.listMarker, { color: baseColor }]}
           >
-            {orderedMatch[1]}
+            {orderedMatch[2]}
           </ThemedText>
           <ThemedText
-            type="bodySmall"
+            type="body"
             style={[styles.baseText, styles.listBody, { color: baseColor }]}
           >
-            {renderInline(orderedMatch[2], baseColor, `ol-${i}`)}
+            {renderInline(orderedMatch[3], baseColor, `ol-${i}`)}
           </ThemedText>
         </View>,
       );
@@ -279,7 +449,7 @@ export function MarkdownText({
     elements.push(
       <ThemedText
         key={`p-${i}`}
-        type="bodySmall"
+        type="body"
         style={[styles.baseText, { color: baseColor }]}
       >
         {renderInline(line, baseColor, `p-${i}`)}
@@ -299,14 +469,20 @@ const MONO_FONT = Platform.select({
 
 const styles = StyleSheet.create({
   container: {
-    gap: 4,
+    width: "100%",
+    minWidth: 0,
+    gap: 10,
   },
   baseText: {
-    fontSize: 15,
-    lineHeight: 21,
+    fontFamily: fontFamilies.robotoRegular,
+    fontSize: 16,
+    lineHeight: 25,
+    fontWeight: "400",
+    flexShrink: 1,
   },
   bold: {
-    fontWeight: "700",
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontWeight: "600",
   },
   italic: {
     fontStyle: "italic",
@@ -318,72 +494,82 @@ const styles = StyleSheet.create({
     textDecorationLine: "underline",
   },
   hr: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: Colors.light.divider,
-    marginVertical: 6,
+    marginVertical: 4,
   },
   h1: {
-    fontSize: 19,
-    lineHeight: 25,
+    fontFamily: fontFamilies.robotoExtraBold,
+    fontSize: 22,
+    lineHeight: 30,
     fontWeight: "700",
-    marginTop: 2,
+    marginTop: 4,
   },
   h2: {
-    fontSize: 17.5,
-    lineHeight: 23,
-    fontWeight: "700",
-    marginTop: 2,
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontSize: 20,
+    lineHeight: 28,
+    fontWeight: "600",
+    marginTop: 4,
   },
   h3: {
-    fontSize: 16.5,
-    lineHeight: 22,
-    fontWeight: "700",
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontSize: 18,
+    lineHeight: 26,
+    fontWeight: "600",
     marginTop: 2,
   },
   h4: {
-    fontSize: 15.5,
-    lineHeight: 21,
-    fontWeight: "700",
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontSize: 16,
+    lineHeight: 24,
+    fontWeight: "600",
     marginTop: 2,
   },
   h5: {
+    fontFamily: fontFamilies.robotoSemiBold,
     fontSize: 15,
-    lineHeight: 20,
-    fontWeight: "700",
+    lineHeight: 22,
+    fontWeight: "600",
     marginTop: 2,
   },
   h6: {
-    fontSize: 14.5,
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontSize: 14,
     lineHeight: 20,
     fontWeight: "600",
     marginTop: 2,
   },
   inlineCode: {
     fontFamily: MONO_FONT,
-    fontSize: 13.5,
-    backgroundColor: "#E2E4E9",
+    fontSize: 14,
+    backgroundColor: "#EFEFF2",
     color: "#1F2937",
     borderRadius: 4,
   },
   codeBlock: {
     backgroundColor: "#1E293B",
     borderRadius: radii.md,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginVertical: 2,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 6,
+  },
+  codeLang: {
+    color: "#94A3B8",
+    fontSize: 12,
+    lineHeight: 16,
   },
   codeBlockText: {
     fontFamily: MONO_FONT,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 13.5,
+    lineHeight: 20,
     color: "#F8FAFC",
   },
   quoteBlock: {
     borderLeftWidth: 3,
     borderLeftColor: Colors.light.primary,
-    paddingLeft: 10,
+    paddingLeft: 12,
     paddingVertical: 2,
-    marginVertical: 2,
   },
   quoteText: {
     color: Colors.light.textSecondary,
@@ -392,20 +578,66 @@ const styles = StyleSheet.create({
   listRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 6,
-    paddingLeft: 2,
+    gap: 8,
   },
   listMarker: {
-    fontWeight: "700",
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontWeight: "600",
   },
   listBody: {
     flex: 1,
+    minWidth: 0,
   },
   link: {
-    fontSize: 15,
-    lineHeight: 21,
+    fontFamily: fontFamilies.robotoRegular,
+    fontSize: 16,
+    lineHeight: 25,
     color: Colors.light.primary,
     textDecorationLine: "underline",
+  },
+  tableOuter: {
+    width: "100%",
+    minWidth: 0,
+    gap: 6,
+  },
+  tableWrapper: {
+    width: "100%",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.light.divider,
+    borderRadius: radii.md,
+    overflow: "hidden",
+    backgroundColor: Colors.light.surface,
+  },
+  tableScrollHint: {
+    color: Colors.light.textSecondary,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  tableHeaderRow: {
+    flexDirection: "row",
+    backgroundColor: Colors.light.background,
+  },
+  tableBodyRow: {
+    flexDirection: "row",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.light.divider,
+  },
+  tableCell: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    justifyContent: "center",
+  },
+  tableHeaderText: {
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontSize: 14,
+    lineHeight: 22,
+    fontWeight: "600",
+  },
+  tableCellText: {
+    fontFamily: fontFamilies.robotoRegular,
+    fontSize: 14,
+    lineHeight: 22,
+    fontWeight: "400",
   },
 });
 
