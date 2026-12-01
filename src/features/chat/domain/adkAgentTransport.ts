@@ -90,15 +90,22 @@ export function decodeAdkSseEnvelope(envelope: SseEnvelope): AdkSseEvent | null 
           typeof parsed.createdAt === "string" ? parsed.createdAt : undefined,
       };
     // Backward-compatible fallback while backend still emits `message`
-    case "message":
-      return {
-        type: "final",
+    case "message": {
+      const finalEvent = {
+        type: "final" as const,
         requestId: String(parsed.requestId ?? ""),
         messageId: String(parsed.messageId ?? parsed.invocationId ?? ""),
         content: String(parsed.content ?? parsed.text ?? ""),
+        contentBlocks: Array.isArray(parsed.contentBlocks)
+          ? (parsed.contentBlocks as Array<{ type: "markdown"; text: string } | { type: "a2ui"; messages: Array<Record<string, unknown>> }>)
+          : undefined,
+        catalogId: typeof parsed.catalogId === "string" ? parsed.catalogId : undefined,
+        catalogHash: typeof parsed.catalogHash === "string" ? parsed.catalogHash : undefined,
         createdAt:
           typeof parsed.createdAt === "string" ? parsed.createdAt : undefined,
       };
+      return finalEvent;
+    }
     case "error":
       return {
         type: "error",
@@ -152,14 +159,15 @@ export type AdkAgentTransportOptions = {
 };
 
 /**
- * Connects TBot chat through the authenticated Java gateway SSE router:
- * - POST /api/v1/ai/chat/stream (JSON)
- * - POST /api/v1/ai/chat/upload/stream (multipart/form-data when imageUri is present)
+ * Connects TBot chat directly to be-py SSE router:
+ * - POST /api/v1/agent/chat/stream (JSON)
+ * - POST /api/v1/agent/chat/upload/stream (multipart/form-data when imageUri is present)
  */
 export function createAdkAgentTransport(
   options: AdkAgentTransportOptions = {},
 ): ChatTransport {
-  const baseUrl = (options.baseUrl ?? env.javaApiUrl).replace(/\/+$/, "");
+  const rawBase = (options.baseUrl ?? env.agentApiUrl).replace(/\/+$/, "");
+  const apiRoot = rawBase.replace(/\/api\/v1$/, "");
   let nextSequenceNo = options.initialSequenceNo ?? 10;
   let sessionId: string | null = null;
   const activeControllers = new Set<AbortController>();
@@ -174,8 +182,8 @@ export function createAdkAgentTransport(
 
     const hasImage = Boolean(payload.imageUri);
     const url = hasImage
-      ? `${baseUrl}/ai/chat/upload/stream`
-      : `${baseUrl}/ai/chat/stream`;
+      ? `${apiRoot}/api/v1/agent/chat/upload/stream`
+      : `${apiRoot}/api/v1/agent/chat/stream`;
 
     let body: BodyInit;
     let extraHeaders: Record<string, string> = {};
@@ -237,6 +245,7 @@ export function createAdkAgentTransport(
         signal: controller.signal,
         reconnect: false,
         headers: async () => ({
+          "X-User-Id": payload.senderId,
           ...(options.getAuthHeaders ? await options.getAuthHeaders() : {}),
           ...extraHeaders,
         }),
@@ -291,6 +300,9 @@ export function createAdkAgentTransport(
               sequenceNo: replySeq,
               type: "text",
               text: event.content,
+              contentBlocks: (event as { contentBlocks?: Array<{ type: "markdown"; text: string } | { type: "a2ui"; messages: Array<Record<string, unknown>> }> }).contentBlocks,
+              catalogId: (event as { catalogId?: string }).catalogId,
+              catalogHash: (event as { catalogHash?: string }).catalogHash,
               timestamp: formatChatTime(new Date(createdAtMs)),
               createdAt: createdAtMs,
             });

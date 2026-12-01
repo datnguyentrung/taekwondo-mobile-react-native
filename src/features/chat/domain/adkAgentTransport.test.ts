@@ -82,7 +82,7 @@ describe("createAdkAgentTransport", () => {
     fetchMock.mockReset();
   });
 
-  it("streams final response via Java gateway /ai/chat/stream and reuses sessionId", async () => {
+  it("streams final response directly via be-py /api/v1/agent/chat/stream and reuses sessionId", async () => {
     fetchMock
       .mockResolvedValueOnce(
         mockSseResponse([
@@ -101,7 +101,7 @@ describe("createAdkAgentTransport", () => {
       );
 
     const transport = createAdkAgentTransport({
-      baseUrl: "http://localhost:8080/api/v1",
+      baseUrl: "http://localhost:8000",
     });
 
     const peerMessages: string[] = [];
@@ -134,7 +134,7 @@ describe("createAdkAgentTransport", () => {
     expect(acks).toEqual(["c-1"]);
     expect(peerMessages).toEqual(["Chào bạn!"]);
     expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:8080/api/v1/ai/chat/stream",
+      "http://localhost:8000/api/v1/agent/chat/stream",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({
@@ -170,7 +170,7 @@ describe("createAdkAgentTransport", () => {
     });
 
     expect(fetchMock).toHaveBeenLastCalledWith(
-      "http://localhost:8080/api/v1/ai/chat/stream",
+      "http://localhost:8000/api/v1/agent/chat/stream",
       expect.objectContaining({
         method: "POST",
         body: JSON.stringify({
@@ -187,7 +187,7 @@ describe("createAdkAgentTransport", () => {
   it("marks message FAILED when the SSE request fails", async () => {
     fetchMock.mockRejectedValueOnce(new Error("Network error"));
     const transport = createAdkAgentTransport({
-      baseUrl: "http://localhost:8080/api/v1",
+      baseUrl: "http://localhost:8000",
     });
 
     const failedIds: string[] = [];

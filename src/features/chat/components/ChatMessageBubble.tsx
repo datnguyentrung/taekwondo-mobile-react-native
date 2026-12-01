@@ -7,6 +7,7 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, activeEffect, effects, hexToRgba, radii } from "@/theme";
 
 import type { ChatMessage, ChatRenderItem } from "../domain/chat.types";
+import { DynamicUiRenderer } from "../generative-ui/DynamicUiRenderer";
 
 const TBOT_AVATAR = require("../../../../assets/images/chibi/avatar-chatbot.png");
 
@@ -149,6 +150,19 @@ export function ChatMessageBubble({
                     {message.text}
                   </MarkdownText>
                 )
+              ) : null}
+              {!isUser && !message.isRecalled && message.contentBlocks?.some((b) => b.type === "a2ui") ? (
+                <View style={{ marginTop: 6 }}>
+                  {message.contentBlocks
+                    .filter((b): b is { type: "a2ui"; messages: Array<Record<string, unknown>> } => b.type === "a2ui")
+                    .map((block, idx) => (
+                      <DynamicUiRenderer
+                        key={`${message.id}-a2ui-${idx}`}
+                        messages={block.messages}
+                        messageId={message.id}
+                      />
+                    ))}
+                </View>
               ) : null}
             </View>
 

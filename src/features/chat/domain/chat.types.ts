@@ -38,6 +38,9 @@ export type ChatMessage = {
   sequenceNo?: number;
   type: ChatMessageType;
   text: string;
+  contentBlocks?: Array<{ type: 'markdown'; text: string } | { type: 'a2ui'; messages: Array<Record<string, unknown>> }>;
+  catalogId?: string;
+  catalogHash?: string;
   /** Formatted HH:mm label for UI display. */
   timestamp: string;
   /** Epoch milliseconds when the client created the message. */

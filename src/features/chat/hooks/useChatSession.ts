@@ -61,12 +61,24 @@ export function useChatSession(peerId?: string, peerName?: string) {
   const toast = useToast();
   const currentUserId =
     useAuthStore((state) => state.user?.userId) ?? "default_user";
+  const currentTenantId =
+    useAuthStore((state) => state.activeTenant?.tenantId) ?? "default-tenant";
   const accessToken = useAuthStore((state) => state.accessToken);
   const accessTokenRef = useRef(accessToken);
+  const tenantIdRef = useRef(currentTenantId);
+  const userIdRef = useRef(currentUserId);
 
   useEffect(() => {
     accessTokenRef.current = accessToken;
   }, [accessToken]);
+
+  useEffect(() => {
+    tenantIdRef.current = currentTenantId;
+  }, [currentTenantId]);
+
+  useEffect(() => {
+    userIdRef.current = currentUserId;
+  }, [currentUserId]);
 
   const peer = useMemo(
     () => resolvePeer(peerId, peerName),
@@ -112,7 +124,11 @@ export function useChatSession(peerId?: string, peerName?: string) {
         initialSequenceNo: 10,
         getAuthHeaders: (): Record<string, string> => {
           const token = accessTokenRef.current;
-          return token ? { Authorization: `Bearer ${token}` } : {};
+          return {
+            "X-Tenant-Id": tenantIdRef.current,
+            "X-User-Id": userIdRef.current,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          };
         },
       });
     }

@@ -25,7 +25,7 @@ export interface GetClassSchedulesParams {
 export interface ClassScheduleCreateRequest {
   branchId: number;
   weekday: Weekday;
-  location: ScheduleLocation;
+  location?: ScheduleLocation;
   status: ScheduleStatus;
   startTime: string;
   endTime: string;
@@ -37,7 +37,7 @@ export interface ClassScheduleResponse {
   scheduleId: string;
   branch: BranchResponse;
   weekday: Weekday;
-  location: ScheduleLocation;
+  location?: ScheduleLocation;
   status: ScheduleStatus;
   startTime: string;
   endTime: string;
@@ -47,7 +47,7 @@ export interface ClassScheduleSimpleResponse {
   scheduleId: string;
   branch: BranchSimpleResponse;
   weekday: Weekday;
-  location: ScheduleLocation;
+  location?: ScheduleLocation;
   status: ScheduleStatus;
   startTime: string;
   endTime: string;
