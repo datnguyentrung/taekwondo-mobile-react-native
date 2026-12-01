@@ -53,17 +53,28 @@ import {
 type CourseFilterItem = CourseEnrollmentView & {
   weekdays: Weekday[];
   courseType?: string;
+  status: string;
 };
 
 type CourseFilterState = {
   weekdays: Weekday[];
   courseTypes: string[];
+  statuses: string[];
 };
 
 const emptyFilters: CourseFilterState = {
   weekdays: [],
   courseTypes: [],
+  statuses: [],
 };
+
+const ENROLLMENT_STATUS_OPTIONS = [
+  { value: "PENDING_START", label: "Chờ bắt đầu" },
+  { value: "ACTIVE", label: "Đang học" },
+  { value: "COMPLETED", label: "Đã hoàn thành" },
+  { value: "EXPIRED", label: "Hết hạn" },
+  { value: "CANCELLED", label: "Đã thu hồi" },
+];
 
 const WEEKDAY_ORDER: Weekday[] = [
   "MONDAY",
@@ -117,6 +128,7 @@ function toCourseView(
     history: !currentStatuses.has(enrollment.status),
     weekdays,
     courseType: schedule?.course?.name,
+    status: enrollment.status,
   };
 }
 
@@ -136,6 +148,7 @@ function toCoachCourseView(
     courseName: schedule.course?.name ?? courseId,
     branchName: classSchedule?.branch?.name ?? "",
     statusLabel: assignment.assignmentStatus,
+    status: assignment.assignmentStatus,
     scheduleLabel: classSchedule
       ? `${WeekdayLabel[classSchedule.weekday] ?? classSchedule.weekday} · ${classSchedule.startTime}–${classSchedule.endTime}`
       : "Chưa có lịch học",
@@ -237,6 +250,12 @@ export function StudentCoursesScreen({
       ) {
         return false;
       }
+      if (
+        filters.statuses.length > 0 &&
+        !filters.statuses.includes(item.status)
+      ) {
+        return false;
+      }
       return true;
     });
   }, [tabEnrollments, filters]);
@@ -289,6 +308,27 @@ export function StudentCoursesScreen({
         setDraftFilters((prev) => ({
           ...prev,
           courseTypes: [],
+        })),
+    },
+    {
+      key: "statuses",
+      title: "Trạng thái",
+      options: ENROLLMENT_STATUS_OPTIONS,
+      selectedValues: draftFilters.statuses,
+      onToggle: (val) =>
+        setDraftFilters((prev) => ({
+          ...prev,
+          statuses: toggleMultiSelectFilterValue(prev.statuses, val as string),
+        })),
+      onSelectAll: () =>
+        setDraftFilters((prev) => ({
+          ...prev,
+          statuses: ENROLLMENT_STATUS_OPTIONS.map((o) => o.value),
+        })),
+      onClear: () =>
+        setDraftFilters((prev) => ({
+          ...prev,
+          statuses: [],
         })),
     },
   ];

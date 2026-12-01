@@ -6,3 +6,20 @@ export const trainingPlanApi = resourceClient<Dto.TrainingPlanSimpleResponse, Dt
 export const trainingPlanRequirementApi = resourceClient<Dto.TrainingPlanRequirementSimpleResponse, Dto.TrainingPlanRequirementResponse, Dto.TrainingPlanRequirementCreateRequest, Dto.TrainingPlanRequirementUpdateRequest>('/training-plan-requirements');
 export const trainingPlanAccessRuleApi = resourceClient<Dto.TrainingPlanAccessRuleSimpleResponse, Dto.TrainingPlanAccessRuleResponse, Dto.TrainingPlanAccessRuleCreateRequest, Dto.TrainingPlanAccessRuleUpdateRequest>('/training-plan-access-rules');
 export const trainingPlanAddonApi = resourceClient<Dto.TrainingPlanAddonSimpleResponse, Dto.TrainingPlanAddonResponse, Dto.TrainingPlanAddonCreateRequest, Dto.TrainingPlanAddonUpdateRequest>('/training-plan-addons');
+
+/** Fetch every rule page so a course group is never silently truncated. */
+export async function listTrainingPlanCourseCatalog(signal?: AbortSignal) {
+  const rules: Dto.TrainingPlanAccessRuleSimpleResponse[] = [];
+  let page = 0;
+  while (true) {
+    const response = await javaApi.get<PageResponse<Dto.TrainingPlanAccessRuleSimpleResponse>>(
+      '/training-plan-access-rules',
+      { params: { page, size: 100, sort: 'trainingPlanAccessRuleId,asc' }, signal },
+    );
+    rules.push(...response.data.content);
+    if (response.data.last || response.data.content.length === 0 || page + 1 >= response.data.totalPages) {
+      return rules;
+    }
+    page += 1;
+  }
+}

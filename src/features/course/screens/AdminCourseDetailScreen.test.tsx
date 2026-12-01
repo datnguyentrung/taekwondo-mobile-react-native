@@ -209,7 +209,7 @@ describe('AdminCourseDetailScreen', () => {
     activeQueryClient = null;
   });
 
-  it('navigates to package list screen when package action button is pressed', async () => {
+  it('navigates to training plan list screen when package action button is pressed', async () => {
     const view = await renderWithQuery(<AdminCourseDetailScreen courseId="basic" />);
 
     const packageButton = await view.findByLabelText('Xem danh sách gói học');
@@ -217,7 +217,7 @@ describe('AdminCourseDetailScreen', () => {
     expect(packageButton.props.accessibilityState).toEqual({ disabled: false });
 
     await fireEvent.press(packageButton);
-    expect(mockPush).toHaveBeenCalledWith(expect.stringContaining('/packages'));
+    expect(mockPush).toHaveBeenCalledWith('/admin/training-plans');
   });
 
   it('shows schedule staff roles and derives roster counts from assignments', async () => {

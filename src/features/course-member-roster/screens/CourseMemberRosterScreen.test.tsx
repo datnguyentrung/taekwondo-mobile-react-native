@@ -5,10 +5,15 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { CourseMemberRosterScreen } from "./CourseMemberRosterScreen";
 
 const mockPush = jest.fn();
+const mockFooter = jest.fn();
 const mockRefetch = jest.fn();
 const mockFetchNextPage = jest.fn();
 const mockUseRoster = jest.fn();
 let mockCanAdd = true;
+
+jest.mock("@/shared/ui/InfiniteListFooter", () => ({
+  InfiniteListFooter: (props: unknown) => { mockFooter(props); return null; },
+}));
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -27,8 +32,9 @@ jest.mock("@/features/course/queries/courseCatalogQueries", () => ({
 }));
 
 jest.mock("../queries/courseMemberRosterQueries", () => ({
+  useCourseStudents: () => ({ data: [{ personId: 'student-1', fullName: 'Học viên An', personCode: 'HV-01', faceImagePath: 'https://example.com/student.png' }], isPending: false, isError: false, isRefetching: false, refetch: mockRefetch }),
   getLocalDate: () => "2026-10-16",
-  useCourseMemberRoster: (...args: unknown[]) => mockUseRoster(...args),
+  useCourseStaffRoster: (...args: unknown[]) => mockUseRoster(...args),
   useCreateCourseStaffAssignment: () => ({ mutateAsync: jest.fn(), isPending: false }),
   useStaffCandidates: () => ({ data: { content: [] }, isLoading: false, isError: false }),
 }));
@@ -38,6 +44,13 @@ jest.mock("@/routes/navigation/layouts/StackScreenLayout", () => ({
   default: ({ children }: { children: React.ReactNode }) => {
     const { View } = require("react-native");
     return <View>{children}</View>;
+  },
+}));
+
+jest.mock("@/shared/ui/UserAvatar", () => ({
+  UserAvatar: ({ imageUrl }: { imageUrl?: string }) => {
+    const { View } = require('react-native');
+    return <View testID="roster-avatar" accessibilityLabel={imageUrl} />;
   },
 }));
 
@@ -83,7 +96,7 @@ function rosterResult(overrides: Record<string, unknown> = {}) {
   return {
     members: [
       {
-        person: { personId: "person-1", fullName: "Nguyễn Văn An", personCode: "HLV-01" },
+        person: { personId: "person-1", fullName: "Nguyễn Văn An", personCode: "HLV-01", faceImagePath: "https://example.com/coach.png" },
         primary: true,
         assignments: [
           {
@@ -98,6 +111,12 @@ function rosterResult(overrides: Record<string, unknown> = {}) {
         ],
       },
     ],
+    isInitialLoading: false,
+    isRefreshing: false,
+    loadNextPage: mockFetchNextPage,
+    refreshFirstPage: mockRefetch,
+    retryNextPage: mockFetchNextPage,
+    isLoadMoreError: false,
     isLoading: false,
     isPending: false,
     isError: false,
@@ -126,6 +145,7 @@ describe("CourseMemberRosterScreen", () => {
     expect(view.getByText("Danh sách huấn luyện viên")).toBeTruthy();
     expect(view.getByText("Nguyễn Văn An")).toBeTruthy();
     expect(view.getByText("HLV chính")).toBeTruthy();
+    expect(view.getByTestId("roster-avatar").props.accessibilityLabel).toBe("https://example.com/coach.png");
   });
 
   it("keeps the student add action routed to course registration", async () => {
@@ -154,14 +174,14 @@ describe("CourseMemberRosterScreen", () => {
   });
 
   it("renders initial and next-page loading states", async () => {
-    mockUseRoster.mockReturnValue(rosterResult({ isLoading: true, isPending: true, members: [] }));
+    mockUseRoster.mockReturnValue(rosterResult({ isInitialLoading: true, isLoading: true, isPending: true, members: [] }));
     const view = await render(<CourseMemberRosterScreen courseId="course-1" memberKind="coaches" />);
 
     expect(view.getByLabelText("Đang tải danh sách")).toBeTruthy();
 
     mockUseRoster.mockReturnValue(rosterResult({ isFetchingNextPage: true }));
-    const paginatedView = await render(<CourseMemberRosterScreen courseId="course-1" memberKind="coaches" />);
+    await render(<CourseMemberRosterScreen courseId="course-1" memberKind="coaches" />);
 
-    expect(paginatedView.getByLabelText("Đang tải thêm danh sách")).toBeTruthy();
+    expect(mockFooter).toHaveBeenLastCalledWith(expect.objectContaining({ hasItems: true, isLoading: true }));
   });
 });

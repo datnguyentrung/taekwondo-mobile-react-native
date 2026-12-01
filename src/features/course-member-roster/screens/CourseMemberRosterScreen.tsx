@@ -1,4 +1,3 @@
-import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -20,6 +19,8 @@ import {
   AdminSearchField,
   AdminSectionHeader,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { UserAvatar } from "@/shared/ui/UserAvatar";
+import { CourseStudentsScreen } from "./CourseStudentsScreen";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import {
   PrimaryActionButton,
@@ -34,7 +35,7 @@ import {
   type CourseMemberKind,
   type RosterMember,
 } from "../domain/courseMemberRoster";
-import { useCourseMemberRoster } from "../queries/courseMemberRosterQueries";
+import { useCourseStaffRoster } from "../queries/courseMemberRosterQueries";
 
 type Props = { courseId: string; memberKind: CourseMemberKind };
 
@@ -45,11 +46,7 @@ function MemberCard({ member }: { member: RosterMember }) {
         style={styles.memberHeader}
         accessibilityLabel={member.person.fullName}
       >
-        <View style={styles.avatar}>
-          <ThemedText type="subtitle" style={styles.avatarText}>
-            {member.person.fullName.trim().charAt(0).toUpperCase()}
-          </ThemedText>
-        </View>
+        <UserAvatar name={member.person.fullName} imageUrl={member.person.faceImagePath} size={48} />
         <View style={styles.flex}>
           <ThemedText type="bodySmall" style={styles.strongText}>
             {member.person.fullName}
@@ -100,17 +97,21 @@ function MemberCard({ member }: { member: RosterMember }) {
   );
 }
 
-export function CourseMemberRosterScreen({ courseId, memberKind }: Props) {
-  const router = useRouter();
+export function CourseMemberRosterScreen(props: Props) {
+  return props.memberKind === 'students'
+    ? <CourseStudentsScreen courseId={props.courseId} />
+    : <CourseStaffRosterScreen courseId={props.courseId} memberKind={props.memberKind} />;
+}
+
+function CourseStaffRosterScreen({ courseId, memberKind }: { courseId: string; memberKind: Exclude<CourseMemberKind, 'students'> }) {
   const config = courseMemberConfig[memberKind];
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [sheetVisible, setSheetVisible] = useState(false);
   const canAddStaff = useCan(Permission.COURSE_STAFF_ASSIGNMENT_CREATE);
-  const canAddStudent = useCan(Permission.COURSE_PURCHASE_CREATE);
-  const canAdd = memberKind === "students" ? canAddStudent : canAddStaff;
-  const roster = useCourseMemberRoster(courseId, memberKind, search);
-  const course = useCourseDetail(courseId);
+  const canAdd = canAddStaff;
+  const roster = useCourseStaffRoster(courseId, memberKind, search);
+  const course = useCourseDetail(sheetVisible ? courseId : undefined);
 
   useEffect(() => {
     const timeout = setTimeout(() => setSearch(searchInput.trim()), 350);
@@ -121,14 +122,6 @@ export function CourseMemberRosterScreen({ courseId, memberKind }: Props) {
     () => course.data?.courseSchedules ?? [],
     [course.data],
   );
-  const openAdd = () => {
-    if (memberKind === "students") {
-      router.push(`/courses/${courseId}/register`);
-      return;
-    }
-    setSheetVisible(true);
-  };
-
   const isInitialLoading = roster.isInitialLoading;
   const isFiltered = search.length > 0;
   const shortListPrefetch = useShortListPrefetch({
@@ -178,7 +171,7 @@ export function CourseMemberRosterScreen({ courseId, memberKind }: Props) {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`Thêm ${config.title.toLowerCase()}`}
-                  onPress={openAdd}
+                  onPress={() => setSheetVisible(true)}
                   style={({ pressed }) => [
                     styles.addButton,
                     pressed ? styles.pressed : null,
@@ -237,15 +230,13 @@ export function CourseMemberRosterScreen({ courseId, memberKind }: Props) {
           />
         }
       />
-      {memberKind !== "students" ? (
-        <StaffAssignmentSheet
-          visible={sheetVisible}
-          courseId={courseId}
-          memberKind={memberKind}
-          schedules={schedules}
-          onClose={() => setSheetVisible(false)}
-        />
-      ) : null}
+      <StaffAssignmentSheet
+        visible={sheetVisible}
+        courseId={courseId}
+        memberKind={memberKind}
+        schedules={schedules}
+        onClose={() => setSheetVisible(false)}
+      />
     </StackScreenLayout>
   );
 }
@@ -280,15 +271,6 @@ const styles = StyleSheet.create({
   footer: { alignItems: "center", paddingTop: 16 },
   emptyText: { color: Colors.light.textSecondary, textAlign: "center" },
   memberHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
-  avatar: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.pill,
-    backgroundColor: Colors.light.primarySoft,
-  },
-  avatarText: { color: Colors.light.primary },
   strongText: { color: Colors.light.text, fontWeight: "600" },
   secondaryText: { color: Colors.light.textSecondary },
   assignmentList: { gap: 8, paddingTop: 4 },

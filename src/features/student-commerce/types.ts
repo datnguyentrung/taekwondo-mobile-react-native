@@ -8,7 +8,6 @@ import type { WalletTransactionDirection } from "@/features/wallet/constants/wal
 
 export type {
   CourseCatalogTab,
-  CoursePackageView,
   CourseStaffMemberView,
   CourseView,
 } from "@/features/course/domain/course.types";
@@ -26,7 +25,7 @@ export type StudentSummaryView = {
   statusLabel: string;
 };
 
-export type CourseRegistrationStudentView = StudentSummaryView & {
+export type TrainingPlanRegistrationStudentView = StudentSummaryView & {
   birthDate?: string;
   gender?: boolean | null;
   faceImagePath?: string | null;
@@ -51,11 +50,6 @@ export type WalletTransactionView = {
   courseName?: string;
 };
 
-export type CourseRegistrationCourseView = Pick<
-  CourseView,
-  "courseId" | "courseName" | "branchName" | "scheduleLabel" | "statusLabel"
-> & { schedules: { courseScheduleId: string; label: string }[] };
-
 export type CourseEnrollmentView = {
   enrollmentId: string;
   courseId: string;
@@ -70,11 +64,6 @@ export type CourseEnrollmentView = {
   dateRangeLabel: string;
   tuitionFee: number;
   history?: boolean;
-};
-
-export type CourseRegistrationDraft = {
-  courseId?: string;
-  packageId?: string;
 };
 
 export type StudentCommerceState = {
@@ -98,7 +87,6 @@ export type EnrollmentRouteProps = StudentRouteProps & {
 
 export type CourseRouteProps = {
   courseId?: string;
-  packageId?: string;
 };
 
 export type WalletTransactionsProps = StudentRouteProps & {

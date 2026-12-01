@@ -12,19 +12,13 @@ import type {
 import { courseCatalogKeys } from "@/features/course/queries/courseCatalogQueries";
 import { personApi } from "@/features/person/api/personApi";
 import { studentEnrollmentApi } from "@/features/student-enrollment/api/studentEnrollmentApi";
-import type { StudentEnrollmentSimpleResponse } from "@/features/student-enrollment/api/student-enrollment.dto";
-import type { PageResponse } from "@/infrastructure/http/pagination.types";
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
 import {
   courseMemberConfig,
   groupStaffAssignments,
-  groupStudentEnrollments,
   type CourseMemberKind,
 } from "../domain/courseMemberRoster";
-
-type RosterApiItem = CourseStaffAssignmentSimpleResponse | StudentEnrollmentSimpleResponse;
-type RosterApiPage = PageResponse<RosterApiItem>;
 
 export const courseMemberRosterKeys = {
   all: ["course-member-roster"] as const,
@@ -45,47 +39,33 @@ export function getLocalDate() {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-export function useCourseMemberRoster(
+export function useCourseStudents(courseId: string) {
+  return useQuery({
+    queryKey: ['student-enrollments', 'course-students', courseId],
+    queryFn: ({ signal }) => studentEnrollmentApi.getStudentsByCourse(courseId, { signal }),
+    enabled: Boolean(courseId),
+    staleTime: 30_000,
+  });
+}
+
+export function useCourseStaffRoster(
   courseId: string,
-  memberKind: CourseMemberKind,
+  memberKind: Exclude<CourseMemberKind, 'students'>,
   search: string,
 ) {
   const effectiveOn = getLocalDate();
-  const query = useInfinitePageQuery<RosterApiItem>({
+  const query = useInfinitePageQuery<CourseStaffAssignmentSimpleResponse>({
     queryKey: courseMemberRosterKeys.list(courseId, memberKind, search),
-    fetchPage: ({ page, size, signal }) =>
-      (memberKind === "students"
-        ? studentEnrollmentApi.list({
-            courseId,
-            from: effectiveOn,
-            to: effectiveOn,
-            status: "ACTIVE",
-            search: search || undefined,
-            page,
-            size,
-            sort: "studentPerson.fullName,asc",
-          }, { signal })
-        : courseStaffAssignmentApi.list({
-            courseId,
-            assignmentTypes: courseMemberConfig[memberKind].assignmentTypes,
-            effectiveOn,
-            search: search || undefined,
-            page,
-            size,
-            sort: "staffPerson.fullName,asc",
-          }, { signal })) as Promise<RosterApiPage>,
-    getItemId: (item) =>
-      "studentEnrollmentId" in item
-        ? item.studentEnrollmentId
-        : item.courseStaffAssignmentId,
+    fetchPage: ({ page, size, signal }) => courseStaffAssignmentApi.list({
+      courseId,
+      assignmentTypes: courseMemberConfig[memberKind].assignmentTypes,
+      effectiveOn,
+      search: search || undefined,
+      page, size, sort: 'staffPerson.fullName,asc',
+    }, { signal }),
+    getItemId: (item) => item.courseStaffAssignmentId,
   });
-
-  const rawItems = query.items;
-  const members = memberKind === "students"
-    ? groupStudentEnrollments(rawItems as StudentEnrollmentSimpleResponse[])
-    : groupStaffAssignments(rawItems as CourseStaffAssignmentSimpleResponse[]);
-
-  return { ...query, members };
+  return { ...query, members: groupStaffAssignments(query.items) };
 }
 
 export function useStaffCandidates(search: string, enabled: boolean) {

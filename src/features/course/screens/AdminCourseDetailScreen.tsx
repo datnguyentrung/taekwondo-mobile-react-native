@@ -215,7 +215,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
             onPackagePress={() => {
               const targetId = course?.courseId ?? courseId;
               if (targetId) {
-                router.push(asHref(`/courses/${targetId}/packages`));
+                router.push(asHref("/admin/training-plans"));
               }
             }}
             onDeletePress={() => setIsDeleteDialogOpen(true)}
@@ -242,9 +242,6 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
               }
               onOpenStudents={() =>
                 router.push(asHref(`/courses/${course.courseId}/members/students`))
-              }
-              onOpenPackage={(packageId) =>
-                router.push(asHref(`/courses/${course.courseId}/packages/${packageId}`))
               }
               onOpenSchedules={() =>
                 router.push(asHref(`/courses/${course.courseId}/schedules`))

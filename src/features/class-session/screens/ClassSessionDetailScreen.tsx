@@ -251,11 +251,6 @@ export function ClassSessionDetailScreen({
             onOpenStudents={() =>
               router.push(asHref(`/courses/${course.courseId}/members/students`))
             }
-            onOpenPackage={(packageId) =>
-              router.push(
-                asHref(`/courses/${course.courseId}/packages/${packageId}`),
-              )
-            }
           />
         )}
       </View>

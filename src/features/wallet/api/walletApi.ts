@@ -3,7 +3,6 @@ import type { PageResponse } from '@/infrastructure/http/pagination.types';
 
 import type {
   WalletCommandTransactionResponse,
-  WalletCoursePurchaseRequest,
   WalletTrainingPlanPurchaseRequest,
   WalletRefundRequest,
 } from './wallet-command.dto';
@@ -24,10 +23,6 @@ export const walletApi = {
   },
   async getByPerson(personId: string): Promise<WalletResponse> {
     const response = await javaApi.get<WalletResponse>(`/wallets/person/${personId}`);
-    return response.data;
-  },
-  async purchaseCourse(request: WalletCoursePurchaseRequest): Promise<WalletCommandTransactionResponse> {
-    const response = await javaApi.post<WalletCommandTransactionResponse>('/wallets/course-purchases', request);
     return response.data;
   },
   async purchaseTrainingPlan(

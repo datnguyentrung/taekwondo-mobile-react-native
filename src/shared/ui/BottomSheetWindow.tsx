@@ -1,7 +1,9 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import {
   Modal,
+  Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +25,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Plus } from "reicon-react-native";
 
 import { Colors, effects, radii } from "@/theme";
@@ -36,7 +39,7 @@ export type BottomSheetWindowProps = {
   title: string;
   /** Keep the semantic title while showing only the close affordance. */
   headerVariant?: "standard" | "close-only";
-  /** Fixed height as a viewport ratio. Omit to size to content between 30% and 80% of the viewport. */
+  /** Fixed height as a viewport ratio. Omit to fit the content, capped at 80% of the viewport. */
   heightRatio?: number;
   accessibilityLabel?: string;
   backdropAccessibilityLabel?: string;
@@ -47,6 +50,8 @@ export type BottomSheetWindowProps = {
   /** Render within a parent BottomSheetWindow overlay instead of opening another native modal. */
   presentation?: "modal" | "inline";
   scrollable?: boolean;
+  /** Fill the safe viewport while the keyboard is visible and scroll the focused form control into view. */
+  keyboardAware?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   contentPaddingHorizontal?: boolean;
   onClose: () => void;
@@ -57,11 +62,12 @@ function project(velocity: number, decelerationRate = 0.998) {
   return ((velocity / 1000) * decelerationRate) / (1 - decelerationRate);
 }
 
-const AUTO_HEIGHT_MIN_RATIO = 0.3;
 const AUTO_HEIGHT_MAX_RATIO = 0.8;
 const SHEET_BOTTOM_PADDING = 24;
 const STANDARD_HEADER_HEIGHT = 60;
 const CLOSE_ONLY_HEADER_HEIGHT = 52;
+const SCROLL_CONTENT_BOTTOM_PADDING = 20;
+const FOOTER_SCROLL_CONTENT_BOTTOM_PADDING = 90;
 
 function clampHeightRatio(heightRatio: number) {
   return Math.min(Math.max(heightRatio, 0.25), AUTO_HEIGHT_MAX_RATIO);
@@ -82,14 +88,18 @@ export function BottomSheetWindow({
   overlay,
   presentation = "modal",
   scrollable = true,
+  keyboardAware = false,
   contentContainerStyle,
   contentPaddingHorizontal = true,
   onClose,
 }: BottomSheetWindowProps) {
   const toastContext = useContext(ToastContext);
   const reducedMotion = useReducedMotion();
+  const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [contentHeight, setContentHeight] = useState(0);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const scrollViewRef = useRef<ScrollView>(null);
   const sheetHeight = useSharedValue(Math.round(height * 0.5));
   const translateY = useSharedValue(Math.round(height * 0.5));
   const context = useSharedValue(0);
@@ -97,6 +107,8 @@ export function BottomSheetWindow({
   const headerHeight = isCloseOnlyHeader
     ? CLOSE_ONLY_HEADER_HEIGHT
     : STANDARD_HEADER_HEIGHT;
+  const activeKeyboardHeight =
+    visible && scrollable && keyboardAware ? keyboardHeight : 0;
   const updateContentHeight = useCallback((nextHeight: number) => {
     const roundedHeight = Math.ceil(nextHeight);
     setContentHeight((currentHeight) =>
@@ -104,13 +116,21 @@ export function BottomSheetWindow({
     );
   }, []);
   const sheetSizingStyle = useMemo(() => {
+    if (activeKeyboardHeight > 0) {
+      const safeViewportHeight = Math.max(height - insets.top - insets.bottom, 0);
+      return {
+        height: safeViewportHeight,
+        maxHeight: safeViewportHeight,
+        minHeight: safeViewportHeight,
+        marginBottom: insets.bottom,
+      };
+    }
+
     if (!heightRatio) {
-      const minHeight = Math.round(height * AUTO_HEIGHT_MIN_RATIO);
       const maxHeight = Math.round(height * AUTO_HEIGHT_MAX_RATIO);
       const measuredHeight = headerHeight + contentHeight + SHEET_BOTTOM_PADDING;
       return {
-        height: Math.min(Math.max(measuredHeight, minHeight), maxHeight),
-        minHeight,
+        height: Math.min(measuredHeight, maxHeight),
         maxHeight,
       };
     }
@@ -122,7 +142,7 @@ export function BottomSheetWindow({
       maxHeight: heightValue,
       minHeight: heightValue,
     };
-  }, [contentHeight, headerHeight, height, heightRatio]);
+  }, [activeKeyboardHeight, contentHeight, headerHeight, height, heightRatio, insets.bottom, insets.top]);
 
   useEffect(() => {
     if (visible) {
@@ -141,6 +161,33 @@ export function BottomSheetWindow({
       translateY.set(sheetHeight.get());
     }
   }, [reducedMotion, sheetHeight, translateY, visible]);
+
+  useEffect(() => {
+    if (!visible || !scrollable || !keyboardAware) {
+      return;
+    }
+
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const showSubscription = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates.height);
+    });
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      setKeyboardHeight(0);
+    });
+    const scrollSubscription = Keyboard.addListener("keyboardDidShow", () => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          scrollViewRef.current?.scrollToEnd({ animated: true });
+        });
+      });
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+      scrollSubscription.remove();
+    };
+  }, [keyboardAware, scrollable, visible]);
 
   const pan = useMemo(
     () =>
@@ -240,7 +287,9 @@ export function BottomSheetWindow({
       )}
       {scrollable ? (
         <ScrollView
+          ref={scrollViewRef}
           style={styles.body}
+          automaticallyAdjustKeyboardInsets={keyboardAware}
           onContentSizeChange={(_, nextHeight) => updateContentHeight(nextHeight)}
           contentContainerStyle={[
             styles.scrollContent,
@@ -339,11 +388,8 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
     overflow: "hidden",
+    paddingBottom: SHEET_BOTTOM_PADDING,
     ...effects.glass,
-  },
-  defaultSheetSizing: {
-    maxHeight: "88%",
-    minHeight: "78%",
   },
   header: {
     height: 60,
@@ -384,15 +430,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    flexGrow: 1,
     paddingTop: 8,
-    paddingBottom: SHEET_BOTTOM_PADDING,
+    paddingBottom: SCROLL_CONTENT_BOTTOM_PADDING,
   },
   contentPaddingHorizontal: {
     paddingHorizontal: 20,
   },
   scrollContentWithFooter: {
-    paddingBottom: 90,
+    paddingBottom: FOOTER_SCROLL_CONTENT_BOTTOM_PADDING,
   },
   footer: {
     position: "absolute",
