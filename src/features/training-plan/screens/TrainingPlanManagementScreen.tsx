@@ -344,9 +344,9 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: "row", alignItems: "center", gap: Spacing.three },
   grow: { flex: 1 },
   add: {
-    width: 56,
-    height: 56,
-    borderRadius: radii.lg,
+    width: 50,
+    height: 50,
+    borderRadius: radii.md,
     backgroundColor: Colors.light.primary,
     alignItems: "center",
     justifyContent: "center",

@@ -51,11 +51,13 @@ function planToForm(plan: TrainingPlanSimpleResponse): Form {
 // Extracted so the `key` prop can force a remount (and useState reset)
 // each time the sheet opens — avoids setState-in-effect and ref-in-render.
 function FormBody({
+  visible,
   plan,
   submitting,
   onClose,
   onSubmit,
 }: {
+  visible: boolean;
   plan?: TrainingPlanSimpleResponse | null;
   submitting: boolean;
   onClose: () => void;
@@ -72,7 +74,39 @@ function FormBody({
     Number(form.includedSessionCount) > 0 &&
     parseRawNumber(form.finalPrice) >= 0;
   return (
-    <>
+    <BottomSheetWindow
+      visible={visible}
+      title={plan ? "Chỉnh sửa gói học" : "Tạo gói học"}
+      heightRatio={0.9}
+      onClose={onClose}
+      footer={
+        <View style={styles.footer}>
+          <AdminButton
+            label="Hủy"
+            variant="secondary"
+            onPress={onClose}
+            style={styles.button}
+          />
+          <AdminButton
+            label={plan ? "Lưu thay đổi" : "Tiếp tục cấu hình"}
+            disabled={!valid}
+            loading={submitting}
+            onPress={() =>
+              onSubmit({
+                name: form.name.trim(),
+                level: form.level,
+                durationMonths: Number(form.durationMonths),
+                includedSessionCount: Number(form.includedSessionCount),
+                basePrice: parseRawNumber(form.basePrice),
+                finalPrice: parseRawNumber(form.finalPrice),
+                status: form.status,
+              })
+            }
+            style={styles.button}
+          />
+        </View>
+      }
+    >
       <View style={styles.content}>
         <AdminField
           label="Tên gói học *"
@@ -141,32 +175,7 @@ function FormBody({
           />
         </View>
       </View>
-      <View style={styles.footer}>
-        <AdminButton
-          label="Hủy"
-          variant="secondary"
-          onPress={onClose}
-          style={styles.button}
-        />
-        <AdminButton
-          label={plan ? "Lưu thay đổi" : "Tiếp tục cấu hình"}
-          disabled={!valid}
-          loading={submitting}
-          onPress={() =>
-            onSubmit({
-              name: form.name.trim(),
-              level: form.level,
-              durationMonths: Number(form.durationMonths),
-              includedSessionCount: Number(form.includedSessionCount),
-              basePrice: parseRawNumber(form.basePrice),
-              finalPrice: parseRawNumber(form.finalPrice),
-              status: form.status,
-            })
-          }
-          style={styles.button}
-        />
-      </View>
-    </>
+    </BottomSheetWindow>
   );
 }
 
@@ -187,20 +196,14 @@ export function TrainingPlanFormSheet({
   // and reinitialize its useState — no useEffect or render-time ref needed.
   const openKey = visible ? `open-${plan?.trainingPlanId ?? "new"}` : "closed";
   return (
-    <BottomSheetWindow
+    <FormBody
+      key={openKey}
       visible={visible}
-      title={plan ? "Chỉnh sửa gói học" : "Tạo gói học"}
-      heightRatio={0.9}
+      plan={plan}
+      submitting={submitting}
       onClose={onClose}
-    >
-      <FormBody
-        key={openKey}
-        plan={plan}
-        submitting={submitting}
-        onClose={onClose}
-        onSubmit={onSubmit}
-      />
-    </BottomSheetWindow>
+      onSubmit={onSubmit}
+    />
   );
 }
 const styles = StyleSheet.create({

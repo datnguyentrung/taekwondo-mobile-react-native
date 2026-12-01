@@ -339,7 +339,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
     overflow: "hidden",
-    paddingBottom: SHEET_BOTTOM_PADDING,
     ...effects.glass,
   },
   defaultSheetSizing: {
@@ -387,7 +386,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingTop: 8,
-    paddingBottom: 20,
+    paddingBottom: SHEET_BOTTOM_PADDING,
   },
   contentPaddingHorizontal: {
     paddingHorizontal: 20,

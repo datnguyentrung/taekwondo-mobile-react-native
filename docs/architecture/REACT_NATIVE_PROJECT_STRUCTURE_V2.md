@@ -362,7 +362,46 @@ Mọi màn hình hiển thị dữ liệu từ API trả `PageResponse<T>` phả
 - List lớn dùng `FlatList` hoặc `SectionList`; không dùng `ScrollView` kết hợp `map`. Với `StackScreenLayout`, đặt `scrollEnabled={false}` để list sở hữu scroll/refresh.
 - Optimistic mutation trên list vô hạn phải cập nhật tất cả `InfiniteData.pages`, hoặc rollback snapshot đầy đủ khi thất bại.
 
-## 16. Tài liệu liên quan
+## 16. Keyboard Handling Rules
+
+Áp dụng cơ chế Keyboard Handling phù hợp với từng loại màn hình trong ứng dụng React Native.
+
+### 16.1 Màn đăng nhập và form ngắn
+
+- Sử dụng `KeyboardAvoidingView` làm cơ chế điều chỉnh layout chính.
+- Kết hợp `KeyboardInsets` khi cần thiết.
+- Chỉ đẩy hoặc thu nhỏ layout vừa đủ để bàn phím không che khuất ô nhập liệu.
+- Không làm thay đổi bố cục màn hình quá mức cần thiết.
+
+### 16.2 Màn form dài, nhiều ô nhập liệu
+
+- Sử dụng `KeyboardAwareScrollView` làm cơ chế chính.
+- Kết hợp `KeyboardInsets` để xử lý khoảng trống phía dưới.
+- Sử dụng `KeyboardTracking` khi cần đồng bộ chuyển động với bàn phím.
+- Tự động cuộn đến ô nhập liệu đang được focus với khoảng cách vừa đủ.
+- Ưu tiên cuộn nội dung thay vì đẩy toàn bộ màn hình lên.
+- Đảm bảo hoạt động chính xác khi chuyển focus giữa các ô nhập liệu.
+
+### 16.3 Màn chatbot và nhắn tin
+
+- Sử dụng `KeyboardStickyView` cho thanh nhập tin nhắn.
+- Kết hợp `KeyboardTracking` để đồng bộ chuyển động với bàn phím.
+- Sử dụng `KeyboardInsets` để xử lý khoảng cách và Safe Area.
+- Thanh nhập liệu phải luôn bám sát mép trên bàn phím.
+- Chuyển động mở, đóng bàn phím phải mượt mà và đồng bộ.
+- Vùng hiển thị tin nhắn phải thích ứng với không gian còn lại, không bị bàn phím che khuất.
+
+### 16.4 Nguyên tắc bắt buộc
+
+- Chỉ sử dụng một cơ chế điều chỉnh layout chính cho mỗi vùng giao diện.
+- Không kết hợp chồng chéo các cơ chế có cùng trách nhiệm.
+- Không hardcode chiều cao bàn phím hoặc khoảng cách đẩy layout.
+- Không tính trùng Keyboard Insets và Safe Area Insets.
+- Không gây giật layout, nhảy giao diện hoặc xuất hiện khoảng trắng dư thừa.
+- Khôi phục layout chính xác khi đóng bàn phím.
+- Đảm bảo hoạt động nhất quán trên cả iOS và Android.
+
+## 17. Tài liệu liên quan
 
 - [Báo cáo rà soát cấu trúc](./REACT_NATIVE_PROJECT_STRUCTURE_AUDIT.md)
 - [Structure v1 — lưu tham chiếu](./REACT_NATIVE_PROJECT_STRUCTURE.md)

@@ -29,9 +29,9 @@ import {
 
 export function CoursePriceListScreen({ courseId }: { courseId: string }) {
   const toast = useToast();
-  const canCreate = useCan(Permission.COURSE_PRICE_CREATE);
-  const canUpdate = useCan(Permission.COURSE_PRICE_UPDATE);
-  const canDelete = useCan(Permission.COURSE_PRICE_DELETE);
+  const canCreate = useCan(Permission.TRAINING_PLAN_CREATE);
+  const canUpdate = useCan(Permission.TRAINING_PLAN_UPDATE);
+  const canDelete = useCan(Permission.TRAINING_PLAN_DELETE);
 
   const courseQuery = useCourseDetail(courseId);
   const pricesQuery = useCoursePrices(courseId);
@@ -295,8 +295,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   addButton: {
-    width: 48,
-    height: 48,
+    width: 50,
+    height: 50,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radii.md,
