@@ -18,6 +18,8 @@ export function useAuthSession() {
     availableContextCount,
     requiresContextSelection,
     isAuthenticated:
-      status === 'authenticated' || status === 'selecting-context',
+      status === 'authenticated' ||
+      status === 'selecting-context' ||
+      status === 'selecting-tenant',
   } as const;
 }

@@ -20,7 +20,11 @@ export function useAuthenticationRuntime(): void {
   }, []);
 
   useEffect(() => {
-    if (status !== 'authenticated' && status !== 'selecting-context') {
+    if (
+      status !== 'authenticated' &&
+      status !== 'selecting-context' &&
+      status !== 'selecting-tenant'
+    ) {
       return undefined;
     }
 
@@ -54,7 +58,11 @@ export function useAuthenticationRuntime(): void {
   }, [activePersonId, status]);
 
   useEffect(() => {
-    if (status !== 'authenticated' && status !== 'selecting-context') {
+    if (
+      status !== 'authenticated' &&
+      status !== 'selecting-context' &&
+      status !== 'selecting-tenant'
+    ) {
       return undefined;
     }
 

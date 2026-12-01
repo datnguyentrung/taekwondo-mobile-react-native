@@ -1,3 +1,5 @@
+import { Platform } from "react-native";
+
 import type { AuthResponse } from "../api/auth.dto";
 import { routeAfterAuthResponse } from "./authRouting";
 
@@ -50,5 +52,28 @@ describe("auth routing", () => {
         },
       }),
     ).toBe("/(app)/(tabs)");
+  });
+
+  it("routes an active context on web to /tkd", () => {
+    const originalOS = Platform.OS;
+    Platform.OS = "web";
+    try {
+      expect(
+        routeAfterAuthResponse({
+          ...response,
+          requiresContextSelection: false,
+          activeContext: {
+            userPersonId: "user-person-1",
+            personId: "person-1",
+            relationshipType: "OWNER",
+            personCode: "HV001",
+            displayName: "NGUYỄN VĂN A",
+            gender: true,
+          },
+        }),
+      ).toBe("/tkd");
+    } finally {
+      Platform.OS = originalOS;
+    }
   });
 });

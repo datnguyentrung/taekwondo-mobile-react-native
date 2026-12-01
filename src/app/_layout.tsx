@@ -1,7 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
@@ -30,12 +30,17 @@ function AuthRouter() {
   if (status === 'bootstrapping') return <BootstrapScreen />;
   if (status === 'recoverable-error') return <SessionRecoveryScreen />;
 
+  const isSelectingTenantOrContext =
+    status === 'selecting-tenant' || status === 'selecting-context';
+
   const authenticatedHome =
     status === 'anonymous'
       ? '/(auth)/login'
-      : status === 'selecting-context'
+      : isSelectingTenantOrContext
         ? '/(context)/select'
-        : '/(app)/(tabs)';
+        : Platform.OS === 'web'
+          ? '/tkd'
+          : '/(app)/(tabs)';
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
@@ -44,15 +49,15 @@ function AuthRouter() {
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
       <Stack.Protected
-        guard={status === 'selecting-context' || status === 'authenticated'}
+        guard={isSelectingTenantOrContext || status === 'authenticated'}
         redirectTo={authenticatedHome}>
         <Stack.Screen name="(context)" />
       </Stack.Protected>
       <Stack.Protected guard={status === 'authenticated'} redirectTo={authenticatedHome}>
         <Stack.Screen name="(app)" />
         <Stack.Screen name="(knee-counter)" />
+        <Stack.Screen name="(sparring)" />
       </Stack.Protected>
-      <Stack.Screen name="(sparring)" />
     </Stack>
   );
 }
