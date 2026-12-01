@@ -1,11 +1,10 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 import {
-  Modal,
   Keyboard,
+  Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -26,6 +25,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { Plus } from "reicon-react-native";
 
 import { Colors, effects, radii } from "@/theme";
@@ -50,7 +50,7 @@ export type BottomSheetWindowProps = {
   /** Render within a parent BottomSheetWindow overlay instead of opening another native modal. */
   presentation?: "modal" | "inline";
   scrollable?: boolean;
-  /** Fill the safe viewport while the keyboard is visible and scroll the focused form control into view. */
+  /** @deprecated Keyboard-aware scrolling is enabled for every scrollable bottom sheet. */
   keyboardAware?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   contentPaddingHorizontal?: boolean;
@@ -62,8 +62,9 @@ function project(velocity: number, decelerationRate = 0.998) {
   return ((velocity / 1000) * decelerationRate) / (1 - decelerationRate);
 }
 
-const AUTO_HEIGHT_MAX_RATIO = 0.8;
 const SHEET_BOTTOM_PADDING = 24;
+const AUTO_HEIGHT_MIN_RATIO = 0.3;
+const AUTO_HEIGHT_MAX_RATIO = 0.8;
 const STANDARD_HEADER_HEIGHT = 60;
 const CLOSE_ONLY_HEADER_HEIGHT = 52;
 const SCROLL_CONTENT_BOTTOM_PADDING = 20;
@@ -88,7 +89,6 @@ export function BottomSheetWindow({
   overlay,
   presentation = "modal",
   scrollable = true,
-  keyboardAware = false,
   contentContainerStyle,
   contentPaddingHorizontal = true,
   onClose,
@@ -98,8 +98,8 @@ export function BottomSheetWindow({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [contentHeight, setContentHeight] = useState(0);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const scrollViewRef = useRef<ScrollView>(null);
+  const [rawKeyboardVisible, setRawKeyboardVisible] = useState(false);
+  const keyboardVisible = visible && scrollable && rawKeyboardVisible;
   const sheetHeight = useSharedValue(Math.round(height * 0.5));
   const translateY = useSharedValue(Math.round(height * 0.5));
   const context = useSharedValue(0);
@@ -107,8 +107,6 @@ export function BottomSheetWindow({
   const headerHeight = isCloseOnlyHeader
     ? CLOSE_ONLY_HEADER_HEIGHT
     : STANDARD_HEADER_HEIGHT;
-  const activeKeyboardHeight =
-    visible && scrollable && keyboardAware ? keyboardHeight : 0;
   const updateContentHeight = useCallback((nextHeight: number) => {
     const roundedHeight = Math.ceil(nextHeight);
     setContentHeight((currentHeight) =>
@@ -116,7 +114,7 @@ export function BottomSheetWindow({
     );
   }, []);
   const sheetSizingStyle = useMemo(() => {
-    if (activeKeyboardHeight > 0) {
+    if (keyboardVisible && scrollable) {
       const safeViewportHeight = Math.max(height - insets.top - insets.bottom, 0);
       return {
         height: safeViewportHeight,
@@ -127,10 +125,12 @@ export function BottomSheetWindow({
     }
 
     if (!heightRatio) {
+      const minHeight = Math.round(height * AUTO_HEIGHT_MIN_RATIO);
       const maxHeight = Math.round(height * AUTO_HEIGHT_MAX_RATIO);
       const measuredHeight = headerHeight + contentHeight + SHEET_BOTTOM_PADDING;
       return {
-        height: Math.min(measuredHeight, maxHeight),
+        height: Math.min(Math.max(measuredHeight, minHeight), maxHeight),
+        minHeight,
         maxHeight,
       };
     }
@@ -142,7 +142,7 @@ export function BottomSheetWindow({
       maxHeight: heightValue,
       minHeight: heightValue,
     };
-  }, [activeKeyboardHeight, contentHeight, headerHeight, height, heightRatio, insets.bottom, insets.top]);
+  }, [contentHeight, headerHeight, height, heightRatio, insets.bottom, insets.top, keyboardVisible, scrollable]);
 
   useEffect(() => {
     if (visible) {
@@ -163,31 +163,21 @@ export function BottomSheetWindow({
   }, [reducedMotion, sheetHeight, translateY, visible]);
 
   useEffect(() => {
-    if (!visible || !scrollable || !keyboardAware) {
+    if (!visible || !scrollable) {
       return;
     }
 
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const showSubscription = Keyboard.addListener(showEvent, (event) => {
-      setKeyboardHeight(event.endCoordinates.height);
-    });
-    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
-      setKeyboardHeight(0);
-    });
-    const scrollSubscription = Keyboard.addListener("keyboardDidShow", () => {
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          scrollViewRef.current?.scrollToEnd({ animated: true });
-        });
-      });
-    });
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSubscription = Keyboard.addListener(showEvent, () => setRawKeyboardVisible(true));
+    const hideSubscription = Keyboard.addListener(hideEvent, () => setRawKeyboardVisible(false));
 
     return () => {
       showSubscription.remove();
       hideSubscription.remove();
-      scrollSubscription.remove();
+      setRawKeyboardVisible(false);
     };
-  }, [keyboardAware, scrollable, visible]);
+  }, [scrollable, visible]);
 
   const pan = useMemo(
     () =>
@@ -286,10 +276,10 @@ export function BottomSheetWindow({
         headerContent
       )}
       {scrollable ? (
-        <ScrollView
-          ref={scrollViewRef}
+        <KeyboardAwareScrollView
           style={styles.body}
-          automaticallyAdjustKeyboardInsets={keyboardAware}
+          bottomOffset={SCROLL_CONTENT_BOTTOM_PADDING}
+          mode="insets"
           onContentSizeChange={(_, nextHeight) => updateContentHeight(nextHeight)}
           contentContainerStyle={[
             styles.scrollContent,
@@ -302,7 +292,7 @@ export function BottomSheetWindow({
           bounces={false}
         >
           {children}
-        </ScrollView>
+        </KeyboardAwareScrollView>
       ) : (
         <View
           style={[

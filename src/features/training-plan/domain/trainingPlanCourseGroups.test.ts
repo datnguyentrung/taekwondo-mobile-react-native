@@ -2,7 +2,7 @@ import { groupTrainingPlansByCourse } from './trainingPlanCourseGroups';
 import type { TrainingPlanAccessRuleSimpleResponse, TrainingPlanSimpleResponse } from '../api/trainingPlan.dto';
 
 const plan: TrainingPlanSimpleResponse = {
-  trainingPlanId: 'plan-1', name: 'Gói cơ bản', level: 'BASIC', status: 'ACTIVE',
+  trainingPlanId: 'plan-1', level: 'BASIC', status: 'ACTIVE',
   durationMonths: 3, includedSessionCount: 24, basePrice: 1800000, finalPrice: 1650000,
 };
 export function rule(id: string, courseId: string, courseName: string, trainingPlan = plan): TrainingPlanAccessRuleSimpleResponse {
@@ -22,7 +22,7 @@ it('groups by course ID, deduplicates multiple session rules and keeps cross-cou
 });
 
 it('filters each plan by sale status and searches both course and plan names', () => {
-  const paused = { ...plan, trainingPlanId: 'paused', name: 'Gói nâng cao', status: 'INACTIVE' as const };
+  const paused = { ...plan, trainingPlanId: 'paused', status: 'INACTIVE' as const };
   const rules = [rule('1', 'course-1', 'Văn Quán'), rule('2', 'course-1', 'Văn Quán', paused)];
   expect(groupTrainingPlansByCourse(rules, 'INACTIVE')[0].variants.map((item) => item.trainingPlanId)).toEqual(['paused']);
   expect(groupTrainingPlansByCourse(rules, 'ALL', '  VĂN QUÁN ')).toHaveLength(1);

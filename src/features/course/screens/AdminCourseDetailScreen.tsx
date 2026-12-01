@@ -215,7 +215,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
             onPackagePress={() => {
               const targetId = course?.courseId ?? courseId;
               if (targetId) {
-                router.push(asHref("/admin/training-plans"));
+                router.push(asHref(`/courses/${targetId}/packages`));
               }
             }}
             onDeletePress={() => setIsDeleteDialogOpen(true)}

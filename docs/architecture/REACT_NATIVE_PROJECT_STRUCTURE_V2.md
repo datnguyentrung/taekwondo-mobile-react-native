@@ -334,8 +334,9 @@ Khi một thao tác trong `BottomSheetWindow` mở flow mới, sheet mới phả
 
 Quy tắc chiều cao:
 
-- Không truyền `heightRatio`: sheet tự co theo chiều cao nội dung trong khoảng **30%–80%** chiều cao viewport và chỉ cuộn khi nội dung vượt quá mức tối đa.
-- Chỉ truyền `heightRatio` khi flow cần chiều cao cố định; giá trị được giới hạn trong khoảng 25%–80% viewport.
+- Khi không mở bàn phím, không truyền `heightRatio`: sheet tự co theo chiều cao nội dung trong khoảng **30%–80%** chiều cao viewport. Chỉ truyền `heightRatio` khi flow cần chiều cao cố định; giá trị được giới hạn trong khoảng 25%–80% viewport.
+- Khi bàn phím mở ở sheet có vùng cuộn, `BottomSheetWindow` mới mở rộng tới **100% chiều cao vùng Safe Area**. `KeyboardAwareScrollView` là cơ chế keyboard handling chính (`mode="insets"`), tự đưa ô đang focus vào vùng nhìn thấy và không đẩy toàn bộ layout.
+- Không tự đo, hardcode hoặc đẩy theo chiều cao bàn phím tại screen. Safe Area chỉ được tính một lần ở `BottomSheetWindow`.
 
 - Sheet cũ vẫn visible khi mở sheet mới.
 - Sheet mới phải có nút `Hủy`/close; khi hủy chỉ đóng sheet mới và quay lại sheet cũ.

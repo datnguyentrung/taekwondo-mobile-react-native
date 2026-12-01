@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, type PropsWithChildren } from 'react';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { useFeatureFlagRuntime } from '@/features/activities';
 import { useAuthenticationRuntime } from '@/features/authentication';
@@ -31,13 +32,15 @@ function AuthRuntime({ children }: PropsWithChildren) {
 export function AppProviders({ children }: PropsWithChildren) {
   return (
     <QueryClientProvider client={queryClient}>
-      <OrientationRuntime>
-        <DatabaseRuntime>
-          <AuthRuntime>
-            <ToastProvider>{children}</ToastProvider>
-          </AuthRuntime>
-        </DatabaseRuntime>
-      </OrientationRuntime>
+      <KeyboardProvider>
+        <OrientationRuntime>
+          <DatabaseRuntime>
+            <AuthRuntime>
+              <ToastProvider>{children}</ToastProvider>
+            </AuthRuntime>
+          </DatabaseRuntime>
+        </OrientationRuntime>
+      </KeyboardProvider>
     </QueryClientProvider>
   );
 }

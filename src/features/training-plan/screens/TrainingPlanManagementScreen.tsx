@@ -10,9 +10,15 @@ import { useToast } from "@/shared/ui/Toast";
 import { Colors, effects, radii, Spacing, typography } from "@/theme";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import {
-  Calendar,
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from "react-native";
+import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
@@ -26,11 +32,14 @@ import type {
 import { TrainingPlanFormSheet } from "../components/TrainingPlanFormSheet";
 import {
   useCreateTrainingPlan,
-  useTrainingPlanCourseCatalog,
+  useTrainingPlans,
 } from "../queries/trainingPlanQueries";
-import { levelLabel } from "../domain/trainingPlanLabels";
 
-import { groupTrainingPlansByCourse, type CoursePlanGroup, type PlanFilter } from '../domain/trainingPlanCourseGroups';
+import {
+  groupTrainingPlansByLevel,
+  type CoursePlanGroup,
+  type PlanFilter,
+} from "../domain/trainingPlanCourseGroups";
 
 /** Admin entry surface. CRUD actions deliberately live behind feature mutations for reuse by detail/forms. */
 export function TrainingPlanManagementScreen() {
@@ -44,10 +53,10 @@ export function TrainingPlanManagementScreen() {
     () => new Set(),
   );
   const create = useCreateTrainingPlan();
-  const plans = useTrainingPlanCourseCatalog();
+  const plans = useTrainingPlans({ size: 200 });
   const groups = useMemo(
-    () => groupTrainingPlansByCourse(plans.data ?? [], tab, search),
-    [plans.data, tab, search],
+    () => groupTrainingPlansByLevel(plans.data?.content ?? [], tab, search),
+    [plans.data?.content, tab, search],
   );
   const toggleGroup = (key: string) =>
     setCollapsedGroups((current) => {
@@ -78,78 +87,105 @@ export function TrainingPlanManagementScreen() {
 
   return (
     <>
-      <StackScreenLayout
-        title="Gói học"
-        scrollEnabled={false}
-      >
+      <StackScreenLayout title="Gói học" scrollEnabled={false}>
         <FlatList
           data={plans.isError ? [] : groups}
           keyExtractor={(group) => group.key}
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={plans.isRefetching} onRefresh={() => void plans.refetch()} tintColor={Colors.light.primary} />}
-          ListHeaderComponent={<View style={styles.toolbar}>
-          <SegmentedControl<PlanFilter>
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "ALL", label: "Tất cả" },
-              { value: "ACTIVE", label: "Đang bán" },
-              { value: "INACTIVE", label: "Tạm dừng" },
-            ]}
-          />
-          <View style={styles.searchRow}>
-            <View style={styles.grow}>
-              <AdminSearchField
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Tìm khóa học, gói học, cấp độ..."
-              />
-            </View>
-            {canCreate ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Tạo gói học"
-                hitSlop={8}
-                pressRetentionOffset={12}
-                onPress={() => setIsCreateOpen(true)}
-                style={({ pressed }) => [
-                  styles.add,
-                  pressed && styles.addPressed,
+          refreshControl={
+            <RefreshControl
+              refreshing={plans.isRefetching}
+              onRefresh={() => void plans.refetch()}
+              tintColor={Colors.light.primary}
+            />
+          }
+          ListHeaderComponent={
+            <View style={styles.toolbar}>
+              <SegmentedControl<PlanFilter>
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: "ALL", label: "Tất cả" },
+                  { value: "ACTIVE", label: "Đang bán" },
+                  { value: "INACTIVE", label: "Tạm dừng" },
                 ]}
-              >
-                <AppIcon icon={<Plus />} size={22} color={Colors.light.surface} />
-              </Pressable>
-            ) : null}
-          </View>
-          </View>}
+              />
+              <View style={styles.searchRow}>
+                <View style={styles.grow}>
+                  <AdminSearchField
+                    value={search}
+                    onChangeText={setSearch}
+                    placeholder="Tìm khóa học, gói học, cấp độ..."
+                  />
+                </View>
+                {canCreate ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Tạo gói học"
+                    hitSlop={8}
+                    pressRetentionOffset={12}
+                    onPress={() => setIsCreateOpen(true)}
+                    style={({ pressed }) => [
+                      styles.add,
+                      pressed && styles.addPressed,
+                    ]}
+                  >
+                    <AppIcon
+                      icon={<Plus />}
+                      size={22}
+                      color={Colors.light.surface}
+                    />
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          }
           renderItem={({ item: group }) => (
             <PlanGroupCard
               group={group}
               expanded={!collapsedGroups.has(group.key)}
               onToggle={() => toggleGroup(group.key)}
-              onPress={(plan) => router.push(`/admin/training-plans/${plan.trainingPlanId}` as never)}
+              onPress={(plan) =>
+                router.push(
+                  `/admin/training-plans/${plan.trainingPlanId}` as never,
+                )
+              }
             />
           )}
-          ListEmptyComponent={plans.isPending ? (
-            <View style={styles.state} accessibilityLabel="Đang tải gói học">
-              <ActivityIndicator color={Colors.light.primary} />
-            </View>
-          ) : plans.isError ? (
-            <View style={styles.state}>
-              <ThemedText type="bodySmall" selectable>
-                {getApiErrorMessage(plans.error, 'Không thể tải gói học.')}
+          ListEmptyComponent={
+            plans.isPending ? (
+              <View style={styles.state} accessibilityLabel="Đang tải gói học">
+                <ActivityIndicator color={Colors.light.primary} />
+              </View>
+            ) : plans.isError ? (
+              <View style={styles.state}>
+                <ThemedText type="bodySmall" selectable>
+                  {getApiErrorMessage(plans.error, "Không thể tải gói học.")}
+                </ThemedText>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Thử lại"
+                  onPress={() => void plans.refetch()}
+                  style={({ pressed }) => [
+                    styles.retry,
+                    pressed && effects.pressed,
+                  ]}
+                >
+                  <ThemedText type="bodySmall" style={styles.red}>
+                    Thử lại
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ) : (
+              <ThemedText type="bodySmall" style={styles.empty}>
+                {search.trim()
+                  ? "Không tìm thấy khóa học hoặc gói học phù hợp."
+                  : "Chưa có gói học được áp dụng cho khóa học."}
               </ThemedText>
-              <Pressable accessibilityRole="button" accessibilityLabel="Thử lại" onPress={() => void plans.refetch()} style={({ pressed }) => [styles.retry, pressed && effects.pressed]}>
-                <ThemedText type="bodySmall" style={styles.red}>Thử lại</ThemedText>
-              </Pressable>
-            </View>
-          ) : (
-            <ThemedText type="bodySmall" style={styles.empty}>
-              {search.trim() ? 'Không tìm thấy khóa học hoặc gói học phù hợp.' : 'Chưa có gói học được áp dụng cho khóa học.'}
-            </ThemedText>
-          )}
+            )
+          }
         />
       </StackScreenLayout>
       <TrainingPlanFormSheet
@@ -188,9 +224,7 @@ function PlanGroupCard({
           <AppIcon icon={<Layers />} size={33} color={Colors.light.primary} />
         </View>
         <View style={styles.copy}>
-          <ThemedText type="title">
-            {group.name}
-          </ThemedText>
+          <ThemedText type="title">{group.name}</ThemedText>
           <View style={styles.level}>
             <ThemedText type="bodySmall" style={styles.levelText}>
               {group.variants.length} gói học
@@ -208,48 +242,47 @@ function PlanGroupCard({
       {expanded ? (
         <View style={styles.variants}>
           {group.variants.map((plan, index) => (
-              <Pressable
-                key={plan.trainingPlanId}
-                accessibilityRole="button"
-                accessibilityLabel={`Xem gói ${plan.name}, ${plan.durationMonths} tháng, ${group.name}`}
-                onPress={() => onPress(plan)}
-                style={({ pressed }) => [
-                  styles.variant,
-                  index > 0 && styles.variantDivider,
-                  pressed && effects.pressed,
-                ]}
-              >
-                <AppIcon
-                  icon={<Calendar />}
-                  size={20}
-                  color={Colors.light.textSecondary}
-                />
-                <View style={styles.copy}>
-                  <ThemedText type="bodySmall">{plan.name}</ThemedText>
-                  <ThemedText type="bodySmall" style={styles.muted}>
-                    {plan.durationMonths} tháng · {plan.includedSessionCount} buổi
+            <Pressable
+              key={plan.trainingPlanId}
+              accessibilityRole="button"
+              accessibilityLabel={`Xem gói ${plan.durationMonths} tháng, ${group.name}`}
+              onPress={() => onPress(plan)}
+              style={({ pressed }) => [
+                styles.variant,
+                index > 0 && styles.variantDivider,
+                pressed && effects.pressed,
+              ]}
+            >
+              <View style={styles.copy}>
+                <ThemedText type="bodySmall">{`${plan.durationMonths} tháng · ${plan.includedSessionCount} buổi`}</ThemedText>
+                <ThemedText
+                  type="caption"
+                  style={
+                    plan.status === "ACTIVE"
+                      ? styles.activeText
+                      : styles.inactiveText
+                  }
+                >
+                  {plan.status === "ACTIVE" ? "Đang bán" : "Tạm dừng"}
+                </ThemedText>
+              </View>
+              <View style={styles.variantPrice}>
+                {plan.basePrice !== plan.finalPrice ? (
+                  <ThemedText type="bodySmall" style={styles.old}>
+                    {money(plan.basePrice)}
                   </ThemedText>
-                  <ThemedText type="caption" style={plan.status === 'ACTIVE' ? styles.activeText : styles.inactiveText}>
-                    {plan.status === 'ACTIVE' ? 'Đang bán' : 'Tạm dừng'} · {levelLabel(plan.level)}
-                  </ThemedText>
-                </View>
-                <View style={styles.variantPrice}>
-                  {plan.basePrice !== plan.finalPrice ? (
-                    <ThemedText type="bodySmall" style={styles.old}>
-                      {money(plan.basePrice)}
-                    </ThemedText>
-                  ) : null}
-                  <ThemedText type="title" style={styles.red}>
-                    {money(plan.finalPrice)}
-                  </ThemedText>
-                </View>
-                <AppIcon
-                  icon={<ChevronRight />}
-                  size={24}
-                  color={Colors.light.textSecondary}
-                />
-              </Pressable>
-            ))}
+                ) : null}
+                <ThemedText type="title" style={styles.red}>
+                  {money(plan.finalPrice)}
+                </ThemedText>
+              </View>
+              <AppIcon
+                icon={<ChevronRight />}
+                size={24}
+                color={Colors.light.textSecondary}
+              />
+            </Pressable>
+          ))}
         </View>
       ) : null}
     </View>
@@ -275,7 +308,7 @@ export function PlanCard({
       </View>
       <View style={styles.copy}>
         <ThemedText type="title" numberOfLines={1}>
-          {plan.name}
+          {`${plan.durationMonths} tháng`}
         </ThemedText>
         <ThemedText type="bodySmall" style={styles.muted}>
           {plan.durationMonths} tháng · {plan.includedSessionCount} buổi
@@ -295,7 +328,11 @@ const styles = StyleSheet.create({
     gap: Spacing.threeAndHalf,
   },
   toolbar: { gap: Spacing.threeAndHalf },
-  searchRow: { flexDirection: "row", alignItems: "flex-end", gap: Spacing.twoAndHalf },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: Spacing.twoAndHalf,
+  },
   grow: { flex: 1 },
   add: {
     width: 48,
@@ -307,8 +344,16 @@ const styles = StyleSheet.create({
     ...effects.soft,
   },
   addPressed: { opacity: 0.84, transform: [{ scale: 0.97 }] },
-  state: { paddingVertical: Spacing.six, alignItems: "center", gap: Spacing.three },
-  retry: { minHeight: 44, justifyContent: "center", paddingHorizontal: Spacing.four },
+  state: {
+    paddingVertical: Spacing.six,
+    alignItems: "center",
+    gap: Spacing.three,
+  },
+  retry: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: Spacing.four,
+  },
   card: {
     overflow: "hidden",
     backgroundColor: Colors.light.surface,

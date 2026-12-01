@@ -217,7 +217,7 @@ describe('AdminCourseDetailScreen', () => {
     expect(packageButton.props.accessibilityState).toEqual({ disabled: false });
 
     await fireEvent.press(packageButton);
-    expect(mockPush).toHaveBeenCalledWith('/admin/training-plans');
+    expect(mockPush).toHaveBeenCalledWith('/courses/basic/packages');
   });
 
   it('shows schedule staff roles and derives roster counts from assignments', async () => {

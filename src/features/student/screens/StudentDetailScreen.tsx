@@ -43,6 +43,7 @@ import {
 import { useWalletByPerson } from "@/features/wallet/queries/walletQueries";
 import { prepareAvatarImage } from "@/features/person/utils/prepareAvatarImage";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
+import { PersonCreateSheet } from "@/features/person/components/PersonCreateSheet";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { useDynamicDetailTitle } from "@/routes/navigation/utils/screenTitle";
 import { AppIcon } from "@/shared/ui/AppIcon";
@@ -75,6 +76,7 @@ export function StudentDetailScreen({ studentCode, personType = "student" }: Stu
   const canViewUserAccounts = canReadUserPersons && canReadUsers;
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [editVisible, setEditVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [avatarSheetVisible, setAvatarSheetVisible] = useState(false);
   const [avatarPreviewVisible, setAvatarPreviewVisible] = useState(false);
@@ -252,6 +254,13 @@ export function StudentDetailScreen({ studentCode, personType = "student" }: Stu
       floatingContent={
         <FloatingActionBar
           actions={[
+            {
+              key: "edit",
+              label: "Chỉnh sửa",
+              accessibilityLabel: "Chỉnh sửa thông tin",
+              variant: "outline" as const,
+              onPress: () => setEditVisible(true),
+            },
             ...(canDirectTopUp
               ? [
                   {
@@ -373,7 +382,18 @@ export function StudentDetailScreen({ studentCode, personType = "student" }: Stu
             />
           ) : null}
         </NavigationMenu>
-        <ConfirmationDialog
+        <PersonCreateSheet
+        kind={
+          person?.position?.code?.toUpperCase() === "STUDENT"
+            ? "student"
+            : "coach"
+        }
+        mode="edit"
+        person={person}
+        visible={editVisible}
+        onClose={() => setEditVisible(false)}
+      />
+      <ConfirmationDialog
           visible={confirmDelete}
           title="Xóa học viên"
           description={`Bạn có chắc muốn xóa học viên "${student?.fullName ?? "này"}" không? Thao tác này không thể hoàn tác.`}

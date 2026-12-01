@@ -24,15 +24,15 @@ import {
 } from "@/shared/ui/commerce/CommercePrimitives";
 import { Colors, radii } from "@/theme";
 
-import {
-  SessionTypeLabel,
-  SessionTypeValues,
-} from "../constants/training-plan.constants";
 import type { SessionType } from "../api/trainingPlan.dto";
 import {
   TrainingPlanConfigurationDetailSheet,
   type ConfigurationSelection,
 } from "../components/TrainingPlanConfigurationDetailSheet";
+import {
+  SessionTypeLabel,
+  SessionTypeValues,
+} from "../constants/training-plan.constants";
 import {
   useCreateTrainingPlanAddon,
   useCreateTrainingPlanRequirement,
@@ -69,7 +69,7 @@ export function TrainingPlanConfigurationScreen() {
   const [search, setSearch] = useState("");
   const [sheet, setSheet] = useState<CreateSheet>(null);
   const [sessionType, setSessionType] = useState<SessionType>("REQUIRED");
-  const [sessions, setSessions] = useState("1");
+  const [sessions, setSessions] = useState("2");
   const [name, setName] = useState("");
   const [extra, setExtra] = useState("1");
   const [price, setPrice] = useState("");
@@ -249,11 +249,15 @@ export function TrainingPlanConfigurationScreen() {
                 value={search}
                 onChangeText={setSearch}
                 placeholder={
-                  mode === "requirements" ? "Tìm loại yêu cầu" : "Tìm tên add-on"
+                  mode === "requirements"
+                    ? "Tìm loại yêu cầu"
+                    : "Tìm tên add-on"
                 }
                 returnKeyType="search"
                 accessibilityLabel={
-                  mode === "requirements" ? "Tìm kiếm yêu cầu" : "Tìm kiếm add-on"
+                  mode === "requirements"
+                    ? "Tìm kiếm yêu cầu"
+                    : "Tìm kiếm add-on"
                 }
               />
             </View>
@@ -268,7 +272,11 @@ export function TrainingPlanConfigurationScreen() {
                   pressed && styles.addPressed,
                 ]}
               >
-                <AppIcon icon={<Plus />} size={22} color={Colors.light.surface} />
+                <AppIcon
+                  icon={<Plus />}
+                  size={22}
+                  color={Colors.light.surface}
+                />
               </Pressable>
             ) : null}
           </View>

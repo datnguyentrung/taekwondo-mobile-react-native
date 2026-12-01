@@ -18,7 +18,6 @@ import type {
 } from "../api/trainingPlan.dto";
 
 type Form = {
-  name: string;
   level: ScheduleLevel;
   durationMonths: string;
   includedSessionCount: string;
@@ -27,7 +26,6 @@ type Form = {
   status: TrainingPlanStatus;
 };
 const initial: Form = {
-  name: "",
   level: "BASIC",
   durationMonths: "1",
   includedSessionCount: "8",
@@ -38,7 +36,6 @@ const initial: Form = {
 
 function planToForm(plan: TrainingPlanSimpleResponse): Form {
   return {
-    name: plan.name,
     level: plan.level,
     durationMonths: String(plan.durationMonths),
     includedSessionCount: String(plan.includedSessionCount),
@@ -69,7 +66,6 @@ function FormBody({
   const setCurrency = (key: "basePrice" | "finalPrice", value: string) =>
     set(key, formatNumberWithCommas(value));
   const valid =
-    form.name.trim() &&
     Number(form.durationMonths) > 0 &&
     Number(form.includedSessionCount) > 0 &&
     parseRawNumber(form.finalPrice) >= 0;
@@ -93,7 +89,6 @@ function FormBody({
             loading={submitting}
             onPress={() =>
               onSubmit({
-                name: form.name.trim(),
                 level: form.level,
                 durationMonths: Number(form.durationMonths),
                 includedSessionCount: Number(form.includedSessionCount),
@@ -108,12 +103,6 @@ function FormBody({
       }
     >
       <View style={styles.content}>
-        <AdminField
-          label="Tên gói học *"
-          value={form.name}
-          onChangeText={(v) => set("name", v)}
-          placeholder="Nhập tên gói học..."
-        />
         <View style={styles.group}>
           <View style={styles.flex}>
             <AdminField

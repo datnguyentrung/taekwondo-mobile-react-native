@@ -136,7 +136,7 @@ export function TrainingPlanDetailScreen() {
           <AdminCard>
             <AdminSectionHeader title="Thông tin cơ bản" />
             {[
-              ["Tên gói học", plan.name],
+              ["Tên gói học", `${plan.durationMonths} tháng`],
               ["Cấp độ", levelLabel(plan.level)],
               ["Thời lượng", `${plan.durationMonths} tháng`],
               ["Số buổi gồm trong gói", `${plan.includedSessionCount} buổi`],
@@ -200,7 +200,7 @@ export function TrainingPlanDetailScreen() {
       <ConfirmationDialog
         visible={confirmDelete}
         title="Xóa gói học"
-        description={`Bạn có chắc muốn xóa gói học "${plan.name}" không? Thao tác này không thể hoàn tác.`}
+        description={`Bạn có chắc muốn xóa gói học ${plan.durationMonths} tháng (${plan.includedSessionCount} buổi) không? Thao tác này không thể hoàn tác.`}
         confirmLabel="Xóa"
         confirmVariant="danger"
         onCancel={() => setConfirmDelete(false)}
