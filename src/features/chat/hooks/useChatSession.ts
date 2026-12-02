@@ -354,6 +354,7 @@ export function useChatSession(peerId?: string, peerName?: string) {
         setPendingImageUri(null);
       }
       setReplyingTo(null);
+      setShowQuickActions(false);
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
         () => {},
       );
@@ -531,6 +532,7 @@ export function useChatSession(peerId?: string, peerName?: string) {
     setDraftText("");
     setPendingImageUri(null);
     setReplyingTo(null);
+    setShowQuickActions(true);
     setIsPeerTyping(false);
     setPeerStatusMessage(null);
     setSelectedMessage(null);

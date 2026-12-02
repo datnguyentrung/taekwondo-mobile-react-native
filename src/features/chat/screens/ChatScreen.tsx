@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Keyboard, StyleSheet, View } from "react-native";
 import {
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  View,
-} from "react-native";
+  KeyboardStickyView,
+  useReanimatedKeyboardAnimation,
+} from "react-native-keyboard-controller";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Refresh } from "reicon-react-native";
 
@@ -35,8 +34,25 @@ export function ChatScreen({
 }) {
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatRenderItem>>(null);
+  const [composerFocused, setComposerFocused] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { height: keyboardHeight, progress: keyboardProgress } =
+    useReanimatedKeyboardAnimation();
+  const closedBottomOffset = Math.max(insets.bottom, 8);
+
+  const keyboardSpacerStyle = useAnimatedStyle(() => {
+    const keyboardShift = Math.max(0, -keyboardHeight.value);
+    return {
+      height:
+        keyboardProgress.value === 0
+          ? closedBottomOffset
+          : Math.max(closedBottomOffset, keyboardShift),
+    };
+  }, [closedBottomOffset]);
+
   const {
     peer,
+    messages,
     renderItems,
     expandedTimestampIds,
     toggleTimestamp,
@@ -74,6 +90,12 @@ export function ChatScreen({
   const uiTheme = useMemo(() => createUiTheme(Colors.light, false), []);
   const uiCapabilities = useMemo(() => createChatUiCapabilities(), []);
 
+  // Auto-show initial quick actions when the conversation is empty & idle;
+  // after messages exist, respect explicit user toggles from the "+" menu.
+  const shouldShowQuickActions =
+    showQuickActions &&
+    (messages.length > 0 || (!composerFocused && !draftText.trim()));
+
   useEffect(() => {
     if (renderItems.length === 0 && !isPeerTyping) return;
     const timer = setTimeout(() => {
@@ -81,6 +103,14 @@ export function ChatScreen({
     }, 80);
     return () => clearTimeout(timer);
   }, [isPeerTyping, renderItems.length]);
+
+  useEffect(() => {
+    const sub = Keyboard.addListener("keyboardDidShow", () => {
+      if (renderItems.length === 0) return;
+      listRef.current?.scrollToEnd({ animated: true });
+    });
+    return () => sub.remove();
+  }, [renderItems.length]);
 
   return (
     <StackScreenLayout
@@ -100,11 +130,7 @@ export function ChatScreen({
       }
       contentContainerStyle={styles.screenContent}
     >
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? insets.top + 56 : 0}
-      >
+      <View style={styles.flex}>
         <FlatList
           ref={listRef}
           data={renderItems}
@@ -138,18 +164,21 @@ export function ChatScreen({
           }
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          onTouchStart={() => {
+            if (isMenuOpen) setIsMenuOpen(false);
+          }}
           contentContainerStyle={styles.listContent}
           style={styles.list}
         />
 
-        <View
-          style={[
-            styles.bottomDock,
-            { paddingBottom: Math.max(insets.bottom, 4) },
-          ]}
+        <Animated.View style={keyboardSpacerStyle} />
+
+        <KeyboardStickyView
+          offset={{ closed: -closedBottomOffset, opened: 0 }}
+          style={styles.bottomDock}
         >
           <ChatQuickActionChips
-            visible={showQuickActions}
+            visible={shouldShowQuickActions}
             onSelect={sendQuickAction}
           />
           <ChatComposerBar
@@ -164,9 +193,12 @@ export function ChatScreen({
             onClearPendingImage={clearPendingImage}
             replyingTo={replyingTo}
             onCancelReply={cancelReply}
+            onFocusChange={setComposerFocused}
+            isMenuOpen={isMenuOpen}
+            onMenuOpenChange={setIsMenuOpen}
           />
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardStickyView>
+      </View>
 
       <ChatMessageActionSheet
         message={selectedMessage}
@@ -205,6 +237,6 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
   },
   bottomDock: {
-    backgroundColor: Colors.light.surface,
+    backgroundColor: Colors.light.background,
   },
 });
