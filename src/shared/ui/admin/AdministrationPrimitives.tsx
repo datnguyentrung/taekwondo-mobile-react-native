@@ -105,6 +105,32 @@ export function AdminSearchField({
   );
 }
 
+export function AdminAddIconButton({
+  onPress,
+  accessibilityLabel = "Thêm mới",
+  testID,
+}: {
+  onPress: () => void;
+  accessibilityLabel?: string;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      hitSlop={4}
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [
+        styles.searchAddButton,
+        pressed && styles.pressed,
+      ]}
+    >
+      <AppIcon icon={<Plus />} size={22} color={Colors.light.surface} />
+    </Pressable>
+  );
+}
+
 export function AdminSectionHeader({
   title,
   actionLabel,
@@ -660,6 +686,15 @@ const styles = StyleSheet.create({
     color: Colors.light.text,
     ...typography.bodySmall,
     paddingVertical: 0,
+  },
+  searchAddButton: {
+    width: 50,
+    height: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radii.md,
+    backgroundColor: Colors.light.primary,
+    ...effects.soft,
   },
   sectionHeader: {
     minHeight: 34,

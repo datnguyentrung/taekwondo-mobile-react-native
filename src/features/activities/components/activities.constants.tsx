@@ -100,6 +100,12 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         icon: <TrendUp />,
       },
       {
+        id: "marketing-leads",
+        label: "Ghi danh",
+        icon: <Users2 />,
+        requiredPermissions: [Permission.LEAD_READ],
+      },
+      {
         id: "marketing-content",
         label: "Nội dung",
         icon: <VideoPlay />,

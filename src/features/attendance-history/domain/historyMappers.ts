@@ -27,6 +27,12 @@ import type {
   ScheduleLocation,
   Weekday,
 } from "@/features/class-schedule/constants/class-schedule.constants";
+import {
+  SessionTypeContract,
+  TrialRegistrationStatusContract,
+  type TrialRegistrationStatus,
+} from "@/contract/java-enums";
+import type { TrialRegistrationListItem } from "@/features/crm/api/crm.api";
 import { formatDateDMY } from "@/shared/utils/dateTime";
 import type { AttendanceHistoryMode } from "./historyAccess";
 
@@ -171,4 +177,48 @@ function formatTimesheetDuration(
   if (hours <= 0) return `${remainingMinutes} phút`;
   if (remainingMinutes <= 0) return `${hours} giờ`;
   return `${hours} giờ ${remainingMinutes} phút`;
+}
+
+export function mapTrialRegistrationToHistoryRecord(
+  item: TrialRegistrationListItem,
+): HistoryRecordViewModel {
+  const timeRange =
+    item.startTime && item.endTime
+      ? `${item.startTime.slice(0, 5)} - ${item.endTime.slice(0, 5)}`
+      : item.shift
+        ? SessionTypeContract.getLabel(item.shift)
+        : "Chưa xếp giờ";
+
+  return {
+    id: item.trialRegistrationId,
+    mode: "trial",
+    name: item.leadFullName,
+    dateLabel: item.sessionDate
+      ? formatDisplayDate(item.sessionDate)
+      : "Chưa xếp buổi",
+    branchLabel:
+      item.branchName ??
+      (item.branchId != null ? `Cơ sở ${item.branchId}` : "—"),
+    branchId: item.branchId ?? undefined,
+    shiftLabel: timeRange,
+    weekday: item.weekday ?? undefined,
+    scheduleLevel: item.scheduleLevel ?? undefined,
+    location: item.location ?? undefined,
+    statusLabel: item.coachPersonName
+      ? `HLV: ${item.coachPersonName}`
+      : (item.courseName ?? "Chưa gán HLV"),
+    badgeLabel: TrialRegistrationStatusContract.getLabel(item.status),
+    noteTitle: "Liên hệ",
+    note: item.leadPhoneNumber ?? undefined,
+    tone: toneForTrialStatus(item.status),
+  };
+}
+
+function toneForTrialStatus(
+  status: TrialRegistrationStatus,
+): HistoryRecordTone {
+  if (status === "ATTENDED") return "success";
+  if (status === "BOOKED") return "warning";
+  if (status === "NO_SHOW" || status === "CANCELLED") return "error";
+  return "neutral";
 }

@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { usePermissions } from '@/features/authorization';
 import { coachTimesheetApi } from '@/features/coach-timesheet/api/coachTimesheetApi';
+import { fetchTrialRegistrations } from '@/features/crm/api/crm.api';
+import { useCrmTenantId } from '@/features/crm/queries/crm.queries';
 import { sessionAttendanceApi } from '@/features/session-attendance/api/sessionAttendanceApi';
 
 import { getMockHistoryRecords } from '../data/history.mock';
@@ -16,6 +18,7 @@ import {
 import {
   mapCoachTimesheetToHistoryRecord,
   mapStudentAttendanceToHistoryRecord,
+  mapTrialRegistrationToHistoryRecord,
   type HistoryRecordViewModel,
 } from '../domain/historyMappers';
 
@@ -51,12 +54,17 @@ export function useAttendanceHistoryQuery({
   enabled = true,
 }: UseAttendanceHistoryQueryParams): UseAttendanceHistoryQueryResult {
   const permissions = usePermissions();
+  const tenantId = useCrmTenantId();
 
   const permissionStrategy = useMemo(
-    () => determineFilterStrategy({ mode, permissions }),
+    () =>
+      mode === 'trial'
+        ? ('server-filter' as FilterStrategy)
+        : determineFilterStrategy({ mode, permissions }),
     [mode, permissions],
   );
-  const strategy = courseId ? 'server-filter' : permissionStrategy;
+  const strategy =
+    mode === 'trial' || courseId ? 'server-filter' : permissionStrategy;
 
   const dateRange = useMemo(
     () => dateRangeOverride ?? getHistoryFilterDateRange(filters),
@@ -64,9 +72,15 @@ export function useAttendanceHistoryQuery({
   );
 
   // Fallback / initial mock base records if API returns empty during dev
-  const baseMockRecords = useMemo(() => getMockHistoryRecords(mode), [mode]);
+  const baseMockRecords = useMemo(
+    () => getMockHistoryRecords(mode === 'coach' ? 'coach' : 'student'),
+    [mode],
+  );
 
   const queryKey = useMemo(() => {
+    if (mode === 'trial') {
+      return ['crm', tenantId, 'trials', 'history', dateRange, filters, courseId];
+    }
     if (courseId) {
       return ['session-attendances', 'course', courseId, dateRange, filters];
     }
@@ -82,9 +96,26 @@ export function useAttendanceHistoryQuery({
       'server-filter',
       filters,
     ];
-  }, [courseId, dateRange, mode, strategy, filters]);
+  }, [courseId, dateRange, mode, strategy, filters, tenantId]);
 
   const queryFn = async (): Promise<HistoryRecordViewModel[]> => {
+    if (mode === 'trial') {
+      const res = await fetchTrialRegistrations({
+        fromDate: dateRange?.from,
+        toDate: dateRange?.to,
+        courseId,
+        branchIds: filters.branchIds.length ? filters.branchIds : undefined,
+        shifts: filters.shifts.length ? filters.shifts : undefined,
+        weekdays: filters.weekdays.length ? filters.weekdays : undefined,
+        scheduleLevels: filters.scheduleLevels.length
+          ? filters.scheduleLevels
+          : undefined,
+        locations: filters.locations.length ? filters.locations : undefined,
+        page: 0,
+        size: 50,
+      });
+      return (res?.content ?? []).map(mapTrialRegistrationToHistoryRecord);
+    }
     if (mode === 'student') {
       if (courseId) {
         const res = await sessionAttendanceApi.list({
@@ -194,9 +225,10 @@ export function useAttendanceHistoryQuery({
 
   const visibleRecords = useMemo(() => {
     if (!enabled) return [];
+    if (mode === 'trial') return rawRecords;
     // Apply filterHistoryRecords to filter by client UI parameters (year, quarter, branch, shift)
     return filterHistoryRecords(rawRecords, filters);
-  }, [rawRecords, filters, enabled]);
+  }, [rawRecords, filters, enabled, mode]);
 
   return {
     records: visibleRecords,

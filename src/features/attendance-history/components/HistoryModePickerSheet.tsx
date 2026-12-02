@@ -42,6 +42,12 @@ export function HistoryModePickerSheet({
             icon={<Teacher color={Colors.light.primary} />}
             onPress={() => onSelectMode("coach")}
           />
+          <ModeButton
+            title="Tập thử"
+            description="Lịch sử tập thử"
+            icon={<CheckListNotes color={Colors.light.primary} />}
+            onPress={() => onSelectMode("trial")}
+          />
         </View>
       </View>
     </BottomSheetWindow>

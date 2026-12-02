@@ -143,6 +143,11 @@ export default function ActivitiesScreen() {
         toast.show({ message: "Chưa thể xác nhận trạng thái tính năng. Vui lòng kiểm tra kết nối và thử lại.", variant: "error" });
         return;
       }
+      if (action.id === "marketing-leads") {
+        router.push("/marketing/leads" as Href);
+        return;
+      }
+
       if (action.id === "course-list") {
         router.push("/courses" as Href);
         return;

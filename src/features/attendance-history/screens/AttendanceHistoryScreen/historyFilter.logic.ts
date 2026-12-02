@@ -137,7 +137,7 @@ export function formatGroupDateHeader(dateLabel: string): string {
 
 export function groupHistoryRecordsByDate(
   records: HistoryRecordViewModel[],
-  mode: "student" | "coach" = "student",
+  mode: "student" | "coach" | "trial" = "student",
 ): HistoryDateGroup[] {
   const groups: HistoryDateGroup[] = [];
   const map = new Map<string, HistoryDateGroup>();
@@ -158,7 +158,8 @@ export function groupHistoryRecordsByDate(
     group.records.push(record);
   }
 
-  const unit = mode === "student" ? "buổi" : "ca";
+  const unit =
+    mode === "student" ? "buổi" : mode === "trial" ? "lượt" : "ca";
   for (const group of groups) {
     group.countLabel = `${group.records.length} ${unit}`;
   }

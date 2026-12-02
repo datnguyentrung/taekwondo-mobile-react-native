@@ -143,7 +143,10 @@ export default function AttendanceHistoryScreen({
   const [scoreVisible, setScoreVisible] = useState(false);
   const handoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const records = useMemo(() => getMockHistoryRecords(mode), [mode]);
+  const records = useMemo(
+    () => getMockHistoryRecords(mode === 'coach' ? 'coach' : 'student'),
+    [mode],
+  );
   const filterGroups = useMemo(
     () => getHistoryFilterGroups(records),
     [records],
@@ -197,11 +200,18 @@ export default function AttendanceHistoryScreen({
   const selectedRange = historyActive
     ? routeDateRange ?? getHistoryFilterDateRange(filters)
     : null;
-  const title = mode === "student"
-    ? "Điểm danh"
-    : "Chấm công";
+  const title =
+    mode === "student"
+      ? "Điểm danh"
+      : mode === "trial"
+        ? "Tập thử"
+        : "Chấm công";
   const filterLabel =
-    mode === "student" ? "Lọc lịch sử điểm danh" : "Lọc lịch sử chấm công";
+    mode === "student"
+      ? "Lọc lịch sử điểm danh"
+      : mode === "trial"
+        ? "Lọc lịch sử tập thử"
+        : "Lọc lịch sử chấm công";
 
   useEffect(
     () => () => {

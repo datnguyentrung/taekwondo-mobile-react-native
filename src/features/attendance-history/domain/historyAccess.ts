@@ -1,7 +1,7 @@
 import type { PermissionValue } from '@/features/authorization';
 import { hasPermission, Permission } from '@/features/authorization';
 
-export type AttendanceHistoryMode = 'student' | 'coach';
+export type AttendanceHistoryMode = 'student' | 'coach' | 'trial';
 
 export type AttendanceHistoryNavigationDecision =
   | { type: 'route'; mode: AttendanceHistoryMode }
@@ -11,24 +11,22 @@ export type AttendanceHistoryNavigationDecision =
 export function getAttendanceHistoryNavigationDecision(
   permissions: readonly PermissionValue[] | undefined,
 ): AttendanceHistoryNavigationDecision {
-  const canReadSessionAttendance = hasPermission(
-    permissions,
-    Permission.SESSION_ATTENDANCE_READ,
-  );
-  const canReadCoachTimesheet = hasPermission(
-    permissions,
-    Permission.COACH_TIMESHEET_READ,
-  );
+  const availableModes: AttendanceHistoryMode[] = [];
+  if (hasPermission(permissions, Permission.SESSION_ATTENDANCE_READ)) {
+    availableModes.push('student');
+  }
+  if (hasPermission(permissions, Permission.COACH_TIMESHEET_READ)) {
+    availableModes.push('coach');
+  }
+  if (hasPermission(permissions, Permission.TRIAL_REGISTRATION_READ)) {
+    availableModes.push('trial');
+  }
 
-  if (canReadSessionAttendance && canReadCoachTimesheet) {
+  if (availableModes.length > 1) {
     return { type: 'picker' };
   }
-  if (canReadSessionAttendance) {
-    return { type: 'route', mode: 'student' };
+  if (availableModes.length === 1) {
+    return { type: 'route', mode: availableModes[0] };
   }
-  if (canReadCoachTimesheet) {
-    return { type: 'route', mode: 'coach' };
-  }
-
   return { type: 'forbidden' };
 }
