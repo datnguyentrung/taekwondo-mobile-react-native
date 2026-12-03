@@ -18,6 +18,7 @@ import {
 } from "react";
 import {
   ActivityIndicator,
+  Alert,
   AppState,
   Image,
   Pressable,
@@ -33,6 +34,8 @@ import type {
 } from "../camera/cameraAdapters.types";
 import { loadVisionCamera } from "../camera/visionCameraLoader";
 import { CheckInHeader } from "../components/CheckInHeader";
+import { AttendanceContextSheet } from "../components/AttendanceContextSheet";
+import { EarlyLeaveReasonSheet } from "../components/EarlyLeaveReasonSheet";
 import { CheckInProcessingBanner } from "../components/CheckInProcessingBanner";
 import { CheckInResultSheet } from "../components/CheckInResultSheet";
 import { CheckInSessionHistorySheet } from "../components/CheckInSessionHistorySheet";
@@ -44,10 +47,12 @@ import { VisionCameraErrorBoundary } from "../components/VisionCameraErrorBounda
 import { useCheckInCamera } from "../hooks/useCheckInCamera";
 import { useCheckInCameraLayout } from "../hooks/useCheckInCameraLayout";
 import { useFaceCheckInSession } from "../hooks/useFaceCheckInSession";
+import { attendanceContextActions } from "../services/attendanceContextActions";
 import { useKioskCameraStore } from "../store/kioskCamera.store";
 import type {
   FaceQualityReason,
   ScannerState,
+  BackendFaceCheckInContext,
 } from "../types/faceScanner.types";
 
 const APP_LOGO = require("../../../../assets/logo/android/launchericon-512x512.png");
@@ -114,6 +119,12 @@ export default function CheckInScreen() {
   const [manualReviewVisible, setManualReviewVisible] = useState(false);
   const [scannerPresentation, setScannerPresentation] =
     useState<ScannerPresentation>(DEFAULT_SCANNER_PRESENTATION);
+  const [earlyLeaveContext, setEarlyLeaveContext] =
+    useState<BackendFaceCheckInContext | null>(null);
+  const [contextActionPending, setContextActionPending] = useState<{
+    contextId: string;
+    action: "check-in" | "check-out" | "early-leave";
+  } | null>(null);
 
   const {
     handlePermissionAction,
@@ -240,6 +251,8 @@ export default function CheckInScreen() {
     session.isPending;
   const isCameraSuspended =
     session.isResultSheetVisible ||
+    session.isContextSheetVisible ||
+    earlyLeaveContext != null ||
     session.isHistorySheetVisible ||
     isSubmittingOrProcessing;
   const scannerEnabled = isCameraActive && isCameraReady && !isCameraSuspended;
@@ -263,6 +276,56 @@ export default function CheckInScreen() {
   const canRetryVision =
     fallbackReason === "vision-runtime-error" ||
     fallbackReason === "mlkit-error";
+
+  const contextKey = useCallback(
+    (context: BackendFaceCheckInContext) =>
+      context.classSessionId ?? `${context.participationId}-${context.sessionDate}`,
+    [],
+  );
+  const notifyContextError = useCallback((error: unknown) => {
+    Alert.alert(
+      "Không thể hoàn tất thao tác",
+      error instanceof Error ? error.message : "Vui lòng thử lại.",
+    );
+  }, []);
+  const handleContextAction = useCallback(
+    async (
+      context: BackendFaceCheckInContext,
+      action: "check-in" | "check-out" | "early-leave",
+    ) => {
+      const response = session.currentContextResponse;
+      if (!response) return;
+      if (action === "early-leave") {
+        setEarlyLeaveContext(context);
+        return;
+      }
+      setContextActionPending({ contextId: contextKey(context), action });
+      try {
+        if (action === "check-in") await attendanceContextActions.checkIn(response, context);
+        else await attendanceContextActions.checkOut(context);
+        session.handleNextScan();
+      } catch (error) {
+        notifyContextError(error);
+      } finally {
+        setContextActionPending(null);
+      }
+    },
+    [contextKey, notifyContextError, session],
+  );
+  const confirmEarlyLeave = useCallback(async (reason: string) => {
+    const response = session.currentContextResponse;
+    if (!response || !earlyLeaveContext) return;
+    setContextActionPending({ contextId: contextKey(earlyLeaveContext), action: "early-leave" });
+    try {
+      await attendanceContextActions.earlyLeave(response, earlyLeaveContext, reason);
+      setEarlyLeaveContext(null);
+      session.handleNextScan();
+    } catch (error) {
+      notifyContextError(error);
+    } finally {
+      setContextActionPending(null);
+    }
+  }, [contextKey, earlyLeaveContext, notifyContextError, session]);
 
   const manualScannerState: ScannerState =
     session.status === "submitting"
@@ -485,6 +548,21 @@ export default function CheckInScreen() {
         onNextScan={session.handleNextScan}
         onClose={session.closeResultSheet}
         onCancel={session.cancelCheckIn}
+      />
+      <AttendanceContextSheet
+        visible={session.isContextSheetVisible}
+        response={session.currentContextResponse}
+        pendingAction={contextActionPending}
+        onAction={handleContextAction}
+        onNextScan={session.handleNextScan}
+        onClose={session.closeContextSheet}
+      />
+      <EarlyLeaveReasonSheet
+        visible={earlyLeaveContext != null}
+        context={earlyLeaveContext}
+        pending={contextActionPending?.action === "early-leave"}
+        onCancel={() => setEarlyLeaveContext(null)}
+        onConfirm={(reason) => void confirmEarlyLeave(reason)}
       />
       <CheckInSessionHistorySheet
         visible={session.isHistorySheetVisible}

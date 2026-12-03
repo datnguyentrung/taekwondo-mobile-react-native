@@ -69,7 +69,37 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 
 - Screen gọi hook/query của feature; query hook sở hữu API invocation, query key, mutation, optimistic update và invalidation.
 - List API `PageResponse<T>` dùng infinite scroll qua `useInfinitePageQuery`; screen không gọi API client trực tiếp.
-- List dùng `StackScreenLayout` theo thứ tự mode, search/create, rồi loading/empty/list. Detail dùng `FloatingActionBar`; destructive action cần confirmation, loading, toast và cache invalidation.
+- Root tab screen dùng `BottomTabScreenLayout` (`src/routes/navigation/layouts/BottomTabScreenLayout.tsx`). Pushed/detail/list screen dùng `StackScreenLayout` (`src/routes/navigation/layouts/StackScreenLayout.tsx`).
+
+### Quy ước `StackScreenLayout` & `FloatingActionBar` (tham chiếu màn "Khóa học chi tiết" — `AdminCourseDetailScreen.tsx` & `CourseActionButtons.tsx`)
+- **Padding 4 phía của vùng `content`**: `paddingTop: 12`, `paddingHorizontal: 16`, `paddingBottom: 140` (khi có `floatingContent` để không bị thanh action che nội dung cuối), `gap: 16`.
+- **`FloatingActionBar` (`src/shared/ui/FloatingActionBar.tsx`)**:
+  - Truyền qua prop `floatingContent` của `StackScreenLayout` (mặc định `placement="screen"`, `paddingHorizontal: 20`, `paddingTop: 12`, `paddingBottom: Math.max(insets.bottom, 16)`, nền `hexToRgba(Colors.light.background, 0.94)`).
+  - Bố cục nút chuẩn (như `CourseActionButtons`): nút phụ `variant: "outline"` (`flex: 1`), nút chính `variant: "primary"` (`flex: 1.3`), nút xóa `variant: "ghost"` (`flex: 0`, `width: 44`, `minWidth: 44`, `paddingHorizontal: 0`, `backgroundColor: "transparent"`, `borderWidth: 0`, icon `Trash6` `size={30}` màu `Colors.light.error`).
+  - Destructive action cần confirmation (`ConfirmationDialog`), loading (`CancellableLoadingOverlay`), toast (`useToast`) và cache invalidation.
+
+### Quy ước `BottomSheetWindow` (tham chiếu màn "Chỉnh sửa khóa học" — `CourseEditSheet.tsx` & `BottomSheetWindow.tsx`)
+- **Padding & khoảng cách**:
+  - `BottomSheetWindow` tự quản lý `paddingHorizontal: 20` (qua `contentPaddingHorizontal` mặc định), header cao `60` (`borderBottomWidth: StyleSheet.hairlineWidth`, `borderBottomColor: Colors.light.divider`), bo góc trên `radii.xl`, và `footer` ghim đáy (`left: 20`, `right: 20`, `bottom: 28`).
+  - Vùng `formContainer` bên trong dùng: `paddingTop: 16`, `paddingBottom: 24`, `gap: 16`; mỗi nhóm chọn (`statusSection`) dùng `gap: 10`; lưới card trạng thái (`statusGrid`) `flexDirection: "row"`, `flexWrap: "wrap"`, `gap: 10`; hàng chip (`levelRow`) `gap: 8`.
+- **Kiểu chữ**:
+  - Tiêu đề section (`statusSectionTitle`): `ThemedText type="featureLabel"` với `fontSize: 14`, `fontWeight: "600"`, `color: Colors.light.text`.
+  - Label card/option (`statusCardLabel`): `ThemedText type="bodySmall"` với `fontSize: 13`, `fontWeight: "500"` (khi selected: `fontWeight: "700"`).
+- **Lướt lên khi sử dụng bàn phím**:
+  - `BottomSheetWindow` mặc định dùng `KeyboardAwareScrollView` cho mọi sheet cuộn (`scrollable` mặc định `true`). Không bọc thêm `KeyboardAvoidingView` hay `KeyboardAwareScrollView` khác bên trong children.
+- **Quy tắc `heightRatio`**:
+  - **Tuyệt đối không gắn `heightRatio`** nếu không có yêu cầu chỉ định rõ — để sheet tự co giãn theo nội dung (tối đa 80% viewport).
+- **Action trong `BottomSheetWindow` (`footer` & `FloatingActionBar`)**:
+  - Form 1 nút chính dùng `AdminButton` (`variant="primary"`) truyền vào prop `footer`.
+  - Khi sheet có nhiều action ngang (như nút Hủy/Đặt lại/Áp dụng hoặc nhiều thao tác), dùng `FloatingActionBar` với `placement="sheet"` (tự động bỏ safe-area inset, `paddingHorizontal: 0`, `paddingTop: 0`, `backgroundColor: "transparent"`, `gap: 8`).
+
+### Quy ước màn danh sách (`AdministrationPrimitives.tsx`)
+- Thứ tự bố cục chuẩn: mode/tabs (`AdminTabs`), thanh tìm kiếm + nút thêm mới, rồi loading (`AdminLoadingState`) / empty (`AdminEmptyState`) / list.
+- **Bắt buộc sử dụng** `AdminSearchField` (thanh search) và `AdminAddIconButton` (dấu plus) từ `src/shared/ui/admin/AdministrationPrimitives.tsx` cho mọi màn hình danh sách có tìm kiếm/tạo mới.
+
+### Quy ước bộ lọc (tham chiếu màn "Điểm danh" / "Chấm công" — `HistoryFilterContent.tsx` & `MultiSelectFilterContent.tsx`)
+- **Vị trí icon**: Icon bộ lọc đặt trên header của `StackScreenLayout` (qua `rightContent` / `HeaderActionButton`).
+- **Nội dung & kiểu chữ trong sheet lọc**: Mở bằng `BottomSheetWindow` (không gắn `heightRatio`), nội dung dùng `MultiSelectFilterContent` (chia nhóm theo `ThemedText type="featureLabel"`, các lựa chọn dùng `AdminChip` kèm nút chọn tất cả / xóa chọn), và `footer` dùng `FilterSheetActions` (2 nút Đặt lại / Áp dụng).
 - Form ngắn dùng `KeyboardAvoidingView`, form dài dùng `KeyboardAwareScrollView`, chat dùng `KeyboardStickyView`; mỗi vùng chỉ dùng một cơ chế keyboard layout chính.
 
 ## Gate review

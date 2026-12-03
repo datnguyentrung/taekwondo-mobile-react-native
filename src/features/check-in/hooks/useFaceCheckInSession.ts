@@ -8,12 +8,37 @@ import {
   toCheckInFailure,
 } from '../services/faceCheckInApi';
 import type {
+  BackendFaceCheckInResponse,
   CheckInFailure,
   CheckInRecord,
 } from '../types/faceScanner.types';
 import type { FaceCheckInSessionStatus } from '../types/camera.types';
 
 const INITIAL_PROGRESS = 'Đang gửi ảnh để nhận diện...';
+
+function needsContextChoice(response: BackendFaceCheckInResponse) {
+  const contexts = response.contexts ?? [];
+  return contexts.some(
+    (context) =>
+      Boolean(
+        context.manualCheckInAllowed ||
+          context.checkInAllowed ||
+          context.checkOutAllowed ||
+          context.earlyLeaveAllowed,
+      ),
+  );
+}
+
+function fallbackFromContext(response: BackendFaceCheckInResponse): CheckInFailure {
+  const states = new Set((response.contexts ?? []).map((context) => context.state));
+  if (states.size === 0) {
+    return { errorType: 'NO_ACTIVE_SESSION', title: 'Không có buổi tập hôm nay', message: response.message ?? 'Người này không có lịch học hoặc lịch làm việc hôm nay.', ctaLabel: 'Quét lại' };
+  }
+  if (states.has('BEFORE_WINDOW')) {
+    return { errorType: 'EXPIRED', title: 'Chưa đến giờ điểm danh', message: response.message ?? 'Vui lòng quay lại trong thời gian điểm danh.', ctaLabel: 'Quét lại' };
+  }
+  return { errorType: 'UNSUPPORTED_CONTEXT', title: 'Chưa thể điểm danh', message: response.message ?? 'Buổi tập chưa sẵn sàng để điểm danh.', ctaLabel: 'Quét lại' };
+}
 
 export function useFaceCheckInSession() {
   const [status, setStatus] = useState<FaceCheckInSessionStatus>('idle');
@@ -23,6 +48,9 @@ export function useFaceCheckInSession() {
   const [progressMessage, setProgressMessage] = useState(INITIAL_PROGRESS);
   const [sessionHistory, setSessionHistory] = useState<CheckInRecord[]>([]);
   const [isResultSheetVisible, setIsResultSheetVisible] = useState(false);
+  const [currentContextResponse, setCurrentContextResponse] =
+    useState<BackendFaceCheckInResponse | null>(null);
+  const [isContextSheetVisible, setIsContextSheetVisible] = useState(false);
   const [isHistorySheetVisible, setIsHistorySheetVisible] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resetToken, setResetToken] = useState(0);
@@ -63,6 +91,8 @@ export function useFaceCheckInSession() {
       setErrorMessage(null);
       setCurrentFailure(null);
       setCurrentResult(null);
+      setCurrentContextResponse(null);
+      setIsContextSheetVisible(false);
       setProgressMessage(INITIAL_PROGRESS);
       setStatus('submitting');
       setIsPending(true);
@@ -78,7 +108,30 @@ export function useFaceCheckInSession() {
 
         clearActiveScan(false);
         setIsPending(false);
-        if (result.status === 'SUCCESS') {
+        if (result.decision === 'REVIEW_CONTEXT' && needsContextChoice(result)) {
+          setCurrentContextResponse(result);
+          setCurrentFailure(null);
+          setCurrentResult(null);
+          setStatus('result');
+          setIsResultSheetVisible(false);
+          setIsContextSheetVisible(true);
+          void Haptics.selectionAsync().catch(() => {});
+          return;
+        }
+
+        if (result.decision === 'REVIEW_CONTEXT') {
+          // The existing result sheet already owns the no-schedule/unavailable
+          // presentation, including the recognized-person card and artwork.
+          // Preserve that established UI instead of replacing it with an empty
+          // context sheet.
+          setCurrentResult(
+            result.person ? mapBackendResponseToRecord(result) : null,
+          );
+          applyFailure(fallbackFromContext(result));
+          return;
+        }
+
+        if (result.status === 'SUCCESS' || result.decision === 'AUTO_CHECKED_IN') {
           const record = mapBackendResponseToRecord(result);
           setCurrentResult(record);
           setCurrentFailure(null);
@@ -112,8 +165,10 @@ export function useFaceCheckInSession() {
     clearActiveScan(true);
     setIsPending(false);
     setIsResultSheetVisible(false);
+    setIsContextSheetVisible(false);
     setCurrentResult(null);
     setCurrentFailure(null);
+    setCurrentContextResponse(null);
     setErrorMessage(null);
     setProgressMessage(INITIAL_PROGRESS);
     setStatus('idle');
@@ -122,6 +177,7 @@ export function useFaceCheckInSession() {
 
   const openHistorySheet = useCallback(() => setIsHistorySheetVisible(true), []);
   const closeHistorySheet = useCallback(() => setIsHistorySheetVisible(false), []);
+  const closeContextSheet = useCallback(() => setIsContextSheetVisible(false), []);
 
   return {
     status,
@@ -131,6 +187,8 @@ export function useFaceCheckInSession() {
     progressMessage,
     sessionHistory,
     isResultSheetVisible,
+    currentContextResponse,
+    isContextSheetVisible,
     isHistorySheetVisible,
     errorMessage,
     resetToken,
@@ -138,6 +196,7 @@ export function useFaceCheckInSession() {
     handleNextScan: resetSessionView,
     closeResultSheet: resetSessionView,
     cancelCheckIn: resetSessionView,
+    closeContextSheet,
     openHistorySheet,
     closeHistorySheet,
   };

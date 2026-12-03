@@ -26,7 +26,6 @@ import {
   formatToDateString,
   formatVietnameseDayHeader,
   getDaysOfMonth,
-  getDaysOfWeek,
   parseDateString,
 } from "../../domain/calendarDate";
 import { useClassSessionCalendarQuery } from "../../hooks/useClassSessionCalendarQuery";
@@ -44,27 +43,21 @@ export default function SessionScheduleScreen() {
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const datePositions = useRef<Record<string, number>>({});
 
-  // Determine query range based on selected date & expanded status
-  // Backend allows max 42 days (fromDate <= toDate)
+  const selectedDateObj = useMemo(
+    () => parseDateString(selectedDate),
+    [selectedDate],
+  );
+  const selectedYear = selectedDateObj.getFullYear();
+  const selectedMonth = selectedDateObj.getMonth();
+
+  // Always query the full month grid (up to 42 days) so expanding/collapsing
+  // the calendar strip does not trigger extra API calls.
   const queryRange = useMemo(() => {
-    const selectedObj = parseDateString(selectedDate);
-    if (isExpanded) {
-      // Entire month grid (up to 42 days)
-      const monthDays = getDaysOfMonth(
-        selectedObj.getFullYear(),
-        selectedObj.getMonth(),
-      );
-      const fromDate = monthDays[0].dateString;
-      const toDate = monthDays[monthDays.length - 1].dateString;
-      return { fromDate, toDate };
-    } else {
-      // 7 days of the week
-      const weekDays = getDaysOfWeek(selectedObj);
-      const fromDate = weekDays[0].dateString;
-      const toDate = weekDays[weekDays.length - 1].dateString;
-      return { fromDate, toDate };
-    }
-  }, [selectedDate, isExpanded]);
+    const monthDays = getDaysOfMonth(selectedYear, selectedMonth);
+    const fromDate = monthDays[0].dateString;
+    const toDate = monthDays[monthDays.length - 1].dateString;
+    return { fromDate, toDate };
+  }, [selectedYear, selectedMonth]);
 
   const calendarQuery = useClassSessionCalendarQuery(queryRange);
   const { data: calendarSessions, isLoading, error } = calendarQuery;

@@ -93,6 +93,44 @@ export interface BackendFaceCheckInResponse {
     title?: string | null;
     detail?: string | null;
   } | null;
+  decision?:
+    | 'AUTO_CHECKED_IN'
+    | 'REVIEW_CONTEXT'
+    | 'REJECTED';
+  contexts?: BackendFaceCheckInContext[];
+}
+
+export interface BackendFaceCheckInContext {
+  contextType: 'STUDENT' | 'STAFF';
+  participationId: string;
+  classSessionId?: string | null;
+  courseName: string;
+  sessionDate: string;
+  startTime: string;
+  endTime: string;
+  sessionGenerated: boolean;
+  attendanceClosed: boolean;
+  /** Kept optional while clients roll over from the first context contract. */
+  faceAutoEligible?: boolean;
+  manualCheckInAllowed?: boolean;
+  /** @deprecated Use manualCheckInAllowed. */
+  checkInAllowed?: boolean;
+  checkOutAllowed: boolean;
+  earlyLeaveAllowed?: boolean;
+  disabledReason?: string | null;
+  existingRecordId?: string | null;
+  checkInTime?: string | null;
+  checkOutTime?: string | null;
+  state:
+    | 'AVAILABLE'
+    | 'BEFORE_WINDOW'
+    | 'CHECKED_IN'
+    | 'OPEN'
+    | 'ATTENDANCE_CLOSED'
+    | 'SESSION_NOT_GENERATED'
+    | 'SESSION_UNAVAILABLE'
+    | string;
+  message?: string | null;
 }
 
 // --- Frontend View Model ---

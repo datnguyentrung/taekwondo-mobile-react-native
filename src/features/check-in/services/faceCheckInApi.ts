@@ -303,7 +303,7 @@ export const faceCheckInApi = {
       type: 'image/jpeg',
     });
     const response = await javaApi.post<BackendFaceCheckInResponse>(
-      '/training/face-check-in',
+      '/face-check-in',
       formData,
       { signal },
     );
