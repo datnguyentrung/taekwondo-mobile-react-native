@@ -1,7 +1,5 @@
 import { javaApi } from '@/infrastructure/http/httpClient';
-import { env } from '@/config/env';
-import { File } from 'expo-file-system';
-import { fetch as expoFetch } from 'expo/fetch';
+import { createFileMultipartFormData } from '@/infrastructure/http/multipart';
 import { isAxiosError } from 'axios';
 import type {
   BackendFaceCheckInResponse,
@@ -9,7 +7,6 @@ import type {
   CheckInPersonType,
   CheckInRecord,
   CheckInStatus,
-  FaceCheckInRegistration,
 } from '../types/faceScanner.types';
 
 type BackendProblemDetail = {
@@ -59,13 +56,7 @@ function mapStatusAndLabel(
   action?: BackendFaceCheckInResponse['action'] | null,
   attendanceStatus?: string | null,
 ): { status: CheckInStatus; statusLabel: string } {
-  if (status === 'PENDING') {
-    return { status: 'ON_TIME', statusLabel: 'Đang xử lý' };
-  }
-  if (status === 'PROCESSING') {
-    return { status: 'ON_TIME', statusLabel: 'Đang xử lý' };
-  }
-  if (status === 'REJECTED' || status === 'FAILED' || status === 'EXPIRED') {
+  if (status === 'REJECTED') {
     return { status: 'FAILED', statusLabel: 'Không thể điểm danh' };
   }
   if (action === 'STAFF_TIMESHEET_CHECKED_OUT' || action === 'COACH_CHECKED_OUT') {
@@ -195,14 +186,6 @@ function errorCopy(
         message: detail || 'HLV này đã kết ca trong buổi học hôm nay.',
         ctaLabel: 'Quét người khác',
       };
-    case 'FACE_CHECK_IN_EXPIRED':
-    case 'EXPIRED':
-      return {
-        errorType: 'EXPIRED',
-        title: 'Yêu cầu đã hết hạn',
-        message: detail || 'Yêu cầu điểm danh đã hết thời gian xử lý. Vui lòng quét lại.',
-        ctaLabel: 'Quét lại',
-      };
     case 'ACCESS_DENIED':
     case 'UNAUTHORIZED':
       return {
@@ -307,76 +290,24 @@ export function mapBackendResponseToRecord(raw: BackendFaceCheckInResponse): Che
 }
 
 export const faceCheckInApi = {
-  async registerScan(
-    requestId: string,
-    deviceId: string,
-  ): Promise<FaceCheckInRegistration> {
-    const response = await javaApi.post<FaceCheckInRegistration>(
-      '/training/face-check-in-scans',
-      { requestId, deviceId },
-    );
-    return response.data;
-  },
-
-  async uploadPhotoToFog(
+  async submitPhoto(
     photoFilePath: string,
-    registration: FaceCheckInRegistration,
     signal: AbortSignal,
-    fogApiUrl = '',
-  ): Promise<void> {
+  ): Promise<BackendFaceCheckInResponse> {
     const photoUri = photoFilePath.startsWith('file://')
       ? photoFilePath
       : `file://${photoFilePath}`;
-    const formData = new FormData();
-    formData.append('file', new File(photoUri));
-    formData.append('requestId', registration.requestId);
-    formData.append('deviceId', registration.deviceId);
-    formData.append('uploadTicket', registration.uploadTicket);
-
-    const url = `${fogApiUrl}/face-check-in-scans`;
-    console.log('[FaceCheckIn] uploading photo to Fog', {
-      requestId: registration.requestId,
-      deviceId: registration.deviceId,
-      url,
+    const formData = createFileMultipartFormData({
+      uri: photoUri,
+      name: `face-check-in-${Date.now()}.jpg`,
+      type: 'image/jpeg',
     });
-    let response: Response;
-    try {
-      response = await expoFetch(url, {
-        method: 'POST',
-        body: formData,
-        signal,
-        headers: { Accept: 'application/json' },
-      });
-    } catch (error) {
-      console.error('[FaceCheckIn] Fog upload network failure', {
-        requestId: registration.requestId,
-        url,
-        error: describeError(error),
-      });
-      throw error;
-    }
-    console.log('[FaceCheckIn] Fog upload response', {
-      requestId: registration.requestId,
-      status: response.status,
-      ok: response.ok,
-    });
-    if (response.ok) return;
-
-    let problem: unknown;
-    try {
-      problem = await response.json();
-    } catch {
-      problem = { detail: `Fog trả về HTTP ${response.status}` };
-    }
-    console.warn('[FaceCheckIn] Fog upload rejected', {
-      requestId: registration.requestId,
-      status: response.status,
-      problem: normalizeBackendError(problem),
-    });
-    throw new FaceCheckInTransportError(
-      failureFromBackend(response.status, problem),
-      response.status,
+    const response = await javaApi.post<BackendFaceCheckInResponse>(
+      '/training/face-check-in',
+      formData,
+      { signal },
     );
+    return response.data;
   },
 };
 

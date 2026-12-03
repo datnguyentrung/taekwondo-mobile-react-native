@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -90,40 +90,6 @@ export default function KnowledgeWorkbenchScreen() {
 
   const handleUploadDocument = async () => {
     if (submitting) return;
-    if (Platform.OS === "web" && typeof document !== "undefined") {
-      const input = document.createElement("input");
-      input.type = "file";
-      input.accept = ".docx,.md,.markdown,.txt";
-      input.onchange = async () => {
-        const picked = input.files?.[0];
-        if (!picked) return;
-        setSubmitting(true);
-        try {
-          const formData = new FormData();
-          formData.append("scope_key", scopeKey);
-          formData.append("title", titleOrQuestion.trim() || picked.name);
-          formData.append("file", picked);
-          const { javaApi } = await import("@/infrastructure/http/httpClient");
-          const res = await javaApi.post<KnowledgeItemRecord>("/knowledge/documents", formData, {
-            headers: { "Content-Type": "multipart/form-data" },
-          });
-          toast.show({
-            message: `Đã tải "${picked.name}" (${res.data.status}) — ${res.data.accepted_facts.length} fact hợp lệ.`,
-            variant: "success",
-          });
-          await loadItems(activeStatus);
-        } catch (err) {
-          toast.show({
-            message: err instanceof Error ? err.message : "Tải tài liệu thất bại.",
-            variant: "error",
-          });
-        } finally {
-          setSubmitting(false);
-        }
-      };
-      input.click();
-      return;
-    }
     try {
       const docPicker = await import("expo-document-picker");
       const picked = await docPicker.getDocumentAsync({

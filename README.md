@@ -63,7 +63,7 @@ This command will move the starter code to the **app-example** directory and cre
 To learn more about developing your project with Expo, look at the following resources:
 
 - [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial for building Android and iOS applications.
 
 ## Join the community
 
@@ -122,8 +122,6 @@ taekwondo-mobile-react-native/
 │   │   │   └── wallet/
 │   │   ├── (auth)/
 │   │   ├── (context)/
-│   │   ├── (knee-counter)/
-│   │   │   └── knee-counter/
 │   │   └── (sparring)/
 │   │       ├── practice/
 │   │       └── tkd/
@@ -157,15 +155,6 @@ taekwondo-mobile-react-native/
 │   │   ├── facebook/
 │   │   ├── fitness/
 │   │   ├── home/
-│   │   ├── knee-counter/
-│   │   │   ├── ai/
-│   │   │   ├── components/
-│   │   │   ├── config/
-│   │   │   ├── domain/
-│   │   │   ├── hooks/
-│   │   │   ├── screens/
-│   │   │   ├── types/
-│   │   │   └── utils/
 │   │   ├── leaderboard/
 │   │   ├── notification/
 │   │   ├── permissions/
@@ -265,8 +254,6 @@ taekwondo-mobile-react-native/
     │   │   └── wallet/
     │   ├── (auth)/
     │   ├── (context)/
-    │   ├── (knee-counter)/
-    │   │   └── knee-counter/
     │   └── (sparring)/
     │       ├── practice/
     │       └── tkd/
@@ -422,15 +409,6 @@ taekwondo-mobile-react-native/
     │   │   ├── data/
     │   │   ├── screens/
     │   │   ├── services/
-    │   │   ├── types/
-    │   │   └── utils/
-    │   ├── knee-counter/
-    │   │   ├── ai/
-    │   │   ├── components/
-    │   │   ├── config/
-    │   │   ├── domain/
-    │   │   ├── hooks/
-    │   │   ├── screens/
     │   │   ├── types/
     │   │   └── utils/
     │   ├── leaderboard/

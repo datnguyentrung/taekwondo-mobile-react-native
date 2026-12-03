@@ -85,10 +85,8 @@ export function ManualExpoCheckInCamera({
       try {
         const processed = await processFaceImageForCheckIn({
           photoUri: photo.uri,
-          face: null,
           imageWidth: photo.width,
           imageHeight: photo.height,
-          marginRatio: 0.25,
           maxDimension: 640,
           quality: 0.8,
         });

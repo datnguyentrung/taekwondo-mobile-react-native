@@ -51,7 +51,6 @@ function AuthRouter() {
       </Stack.Protected>
       <Stack.Protected guard={status === 'authenticated'} redirectTo={authenticatedHome}>
         <Stack.Screen name="(app)" />
-        <Stack.Screen name="(knee-counter)" />
       </Stack.Protected>
       <Stack.Screen name="(sparring)" />
     </Stack>

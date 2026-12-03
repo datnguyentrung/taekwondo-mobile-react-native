@@ -9,6 +9,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   name: "Taek Link",
   slug: "taekwondo-mobile",
   version: "2.0.0",
+  platforms: ["ios", "android"],
 
   orientation: "default",
   icon: "./assets/logo/android/launchericon-512x512.png",
@@ -42,11 +43,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
 
     predictiveBackGestureEnabled: false,
-  },
-
-  web: {
-    output: "single",
-    favicon: "./assets/logo/android/launchericon-48x48.png",
   },
 
   plugins: [
@@ -154,8 +150,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       process.env.EXPO_PUBLIC_API_URL_AGENT ??
       process.env.EXPO_PUBLIC_API_URL_FOG ??
       "http://localhost:8000",
-    router: {},
-
     eas: {
       projectId: "e3b24282-1d01-4d4f-981d-4c28cdb43ee1",
     },

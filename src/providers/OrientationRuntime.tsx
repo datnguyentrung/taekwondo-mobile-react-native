@@ -1,5 +1,4 @@
 import { useEffect, type PropsWithChildren } from 'react';
-import { Platform } from 'react-native';
 
 // Expo Go builds that do not contain this native module should still be able
 // to boot the app. A development/release build with the config plugin keeps
@@ -13,7 +12,7 @@ try {
 
 export function OrientationRuntime({ children }: PropsWithChildren) {
   useEffect(() => {
-    if (Platform.OS !== 'web' && ScreenOrientation) {
+    if (ScreenOrientation) {
       void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP);
     }
   }, []);

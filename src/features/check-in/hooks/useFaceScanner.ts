@@ -141,17 +141,15 @@ export function useFaceScanner({
 
         let finalPhotoPath = photoFile.filePath;
         try {
-          // Crop vùng mặt + margin 25%, resize tối đa 640x640, JPEG 80%
+          // Keep the complete photo; only resize and compress before server-side detection.
           const processed = await processFaceImageForCheckIn({
             photoUri: photoFile.filePath,
-            face: lastDetectedFaceRef.current,
-            marginRatio: 0.25,
             maxDimension: 640,
             quality: 0.8,
           });
           finalPhotoPath = processed.uri;
         } catch (procError) {
-          console.warn('[FaceScanner] ⚠️ Lỗi khi xử lý crop/resize ảnh, fallback dùng ảnh gốc:', procError);
+          console.warn('[FaceScanner] ⚠️ Lỗi khi resize ảnh, fallback dùng ảnh gốc:', procError);
         }
 
         console.log('[FaceScanner] 🚀 Gửi ảnh điểm danh (đã xử lý/tối ưu):', finalPhotoPath);

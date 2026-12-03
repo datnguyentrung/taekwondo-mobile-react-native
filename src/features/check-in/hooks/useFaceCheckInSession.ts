@@ -1,23 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { faceCheckInStageMessage } from '../domain/faceCheckInProgress';
 import {
-  failureFromBackend,
   failureFromFaceCheckInResponse,
+  faceCheckInApi,
   mapBackendResponseToRecord,
   toCheckInFailure,
 } from '../services/faceCheckInApi';
-import { runFaceCheckIn } from '../services/faceCheckInFlow';
 import type {
   CheckInFailure,
   CheckInRecord,
-  FaceCheckInEvent,
 } from '../types/faceScanner.types';
 import type { FaceCheckInSessionStatus } from '../types/camera.types';
 
-const SERVER_DEADLINE_GRACE_MS = 5_000;
-const INITIAL_PROGRESS = 'Đang khởi tạo lần quét...';
+const INITIAL_PROGRESS = 'Đang gửi ảnh để nhận diện...';
 
 export function useFaceCheckInSession() {
   const [status, setStatus] = useState<FaceCheckInSessionStatus>('idle');
@@ -33,15 +29,10 @@ export function useFaceCheckInSession() {
 
   const isMountedRef = useRef(true);
   const activeControllerRef = useRef<AbortController | null>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearActiveScan = useCallback((abort: boolean) => {
     const controller = activeControllerRef.current;
     activeControllerRef.current = null;
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
     if (abort) controller?.abort();
   }, []);
 
@@ -52,17 +43,6 @@ export function useFaceCheckInSession() {
       clearActiveScan(true);
     };
   }, [clearActiveScan]);
-
-  const applyProgress = useCallback(
-    (controller: AbortController, event: FaceCheckInEvent) => {
-      if (!isMountedRef.current || activeControllerRef.current !== controller) {
-        return;
-      }
-      setProgressMessage(faceCheckInStageMessage(event.stage));
-      if (event.stage !== 'SUCCEEDED') setStatus('processing');
-    },
-    [],
-  );
 
   const applyFailure = useCallback((failure: CheckInFailure) => {
     setIsPending(false);
@@ -89,50 +69,17 @@ export function useFaceCheckInSession() {
       setIsResultSheetVisible(true);
 
       try {
-        const terminal = await runFaceCheckIn({
-          photoFilePath,
-          signal: controller.signal,
-          onEvent: (event) => applyProgress(controller, event),
-          onRegistered: (registration) => {
-            if (
-              activeControllerRef.current !== controller ||
-              !isMountedRef.current
-            ) {
-              return;
-            }
-            const expiresAt = Date.parse(registration.expiresAt);
-            if (!Number.isFinite(expiresAt)) return;
-
-            const delayMs = Math.max(
-              1_000,
-              expiresAt - Date.now() + SERVER_DEADLINE_GRACE_MS,
-            );
-            timeoutRef.current = setTimeout(() => {
-              if (
-                activeControllerRef.current !== controller ||
-                !isMountedRef.current
-              ) {
-                return;
-              }
-              clearActiveScan(true);
-              applyFailure({
-                errorType: 'UNKNOWN',
-                title: 'Xử lý quá thời gian',
-                message:
-                  'Hệ thống chưa hoàn tất trước thời hạn quét. Vui lòng quét lại hoặc kiểm tra lịch sử điểm danh.',
-                ctaLabel: 'Quét lại',
-              });
-            }, delayMs);
-          },
-        });
+        setProgressMessage('Đang nhận diện và kiểm tra điểm danh...');
+        setStatus('processing');
+        const result = await faceCheckInApi.submitPhoto(photoFilePath, controller.signal);
         if (!isMountedRef.current || activeControllerRef.current !== controller) {
           return;
         }
 
         clearActiveScan(false);
         setIsPending(false);
-        if (terminal.stage === 'SUCCEEDED' && terminal.result) {
-          const record = mapBackendResponseToRecord(terminal.result);
+        if (result.status === 'SUCCESS') {
+          const record = mapBackendResponseToRecord(result);
           setCurrentResult(record);
           setCurrentFailure(null);
           setSessionHistory((previous) => [record, ...previous]);
@@ -143,15 +90,8 @@ export function useFaceCheckInSession() {
           return;
         }
 
-        const record = terminal.result
-          ? mapBackendResponseToRecord(terminal.result)
-          : null;
-        const failure = terminal.result
-          ? failureFromFaceCheckInResponse(terminal.result)
-          : failureFromBackend(undefined, terminal.error ?? {
-              code: terminal.stage,
-              detail: faceCheckInStageMessage(terminal.stage),
-            });
+        const record = result.person ? mapBackendResponseToRecord(result) : null;
+        const failure = failureFromFaceCheckInResponse(result);
         setCurrentResult(record);
         applyFailure(failure);
       } catch (error) {
@@ -165,7 +105,7 @@ export function useFaceCheckInSession() {
         applyFailure(toCheckInFailure(error));
       }
     },
-    [applyFailure, applyProgress, clearActiveScan],
+    [applyFailure, clearActiveScan],
   );
 
   const resetSessionView = useCallback(() => {

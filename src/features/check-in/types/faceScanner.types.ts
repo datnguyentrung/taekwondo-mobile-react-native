@@ -51,12 +51,8 @@ export type FaceDetectionRecord = {
 
 // --- Backend Training DTO: FaceCheckInResponse ---
 export type BackendFaceCheckInStatus =
-  | 'PENDING'
-  | 'PROCESSING'
   | 'SUCCESS'
-  | 'REJECTED'
-  | 'FAILED'
-  | 'EXPIRED';
+  | 'REJECTED';
 
 export type BackendFaceCheckInAction =
   | 'STUDENT_CHECK_IN'
@@ -92,40 +88,6 @@ export interface BackendFaceCheckInResponse {
   confidence?: number | null;
   attendanceStatus?: string | null;
   message?: string | null;
-  error?: {
-    code?: string | null;
-    title?: string | null;
-    detail?: string | null;
-  } | null;
-}
-
-export type FaceCheckInStage =
-  | 'READY'
-  | 'IMAGE_RECEIVED'
-  | 'FACE_DETECTED'
-  | 'EMBEDDING_READY'
-  | 'MATCH_FOUND'
-  | 'ELIGIBILITY_CHECKED'
-  | 'ATTENDANCE_SAVED'
-  | 'SUCCEEDED'
-  | 'REJECTED'
-  | 'FAILED'
-  | 'EXPIRED';
-
-export interface FaceCheckInRegistration {
-  requestId: string;
-  deviceId: string;
-  uploadTicket: string;
-  expiresAt: string;
-}
-
-export interface FaceCheckInEvent {
-  eventId: number;
-  requestId: string;
-  deviceId: string;
-  stage: FaceCheckInStage;
-  occurredAt: string;
-  result?: BackendFaceCheckInResponse | null;
   error?: {
     code?: string | null;
     title?: string | null;
