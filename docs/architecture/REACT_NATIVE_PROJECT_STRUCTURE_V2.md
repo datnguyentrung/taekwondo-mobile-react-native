@@ -96,6 +96,7 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 ### Quy ước màn danh sách (`AdministrationPrimitives.tsx`)
 - Thứ tự bố cục chuẩn: mode/tabs (`AdminTabs`), thanh tìm kiếm + nút thêm mới, rồi loading (`AdminLoadingState`) / empty (`AdminEmptyState`) / list.
 - **Bắt buộc sử dụng** `AdminSearchField` (thanh search) và `AdminAddIconButton` (dấu plus) từ `src/shared/ui/admin/AdministrationPrimitives.tsx` cho mọi màn hình danh sách có tìm kiếm/tạo mới.
+- **Lưu ý layout hàng search + plus**: Khi đặt `AdminSearchField` và `AdminAddIconButton` trong cùng một hàng ngang (`flexDirection: "row"`, `alignItems: "center"`, `gap: 12`), **bắt buộc bọc `AdminSearchField` trong `<View style={{ flex: 1 }}>`** (vì `styles.search` nội bộ của `AdminSearchField` không có `flex: 1` nên sẽ bị co ngắn theo nội dung nếu không bọc).
 
 ### Quy ước bộ lọc (tham chiếu màn "Điểm danh" / "Chấm công" — `HistoryFilterContent.tsx` & `MultiSelectFilterContent.tsx`)
 - **Vị trí icon**: Icon bộ lọc đặt trên header của `StackScreenLayout` (qua `rightContent` / `HeaderActionButton`).

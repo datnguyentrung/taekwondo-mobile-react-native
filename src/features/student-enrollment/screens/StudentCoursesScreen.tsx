@@ -1,7 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   RefreshControl,
   StyleSheet,
@@ -34,6 +33,12 @@ import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHead
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import {
+  AdminAddIconButton,
+  AdminEmptyState,
+  AdminLoadingState,
+  AdminSearchField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
 import {
   FilterSheetActions,
@@ -172,6 +177,7 @@ export function StudentCoursesScreen({
 }: StudentRouteProps) {
   const router = useRouter();
   const [tab, setTab] = useState<StudentCourseTab>("current");
+  const [searchQuery, setSearchQuery] = useState("");
   const [filterVisible, setFilterVisible] = useState(false);
   const [filters, setFilters] = useState<CourseFilterState>(emptyFilters);
   const [draftFilters, setDraftFilters] = useState<CourseFilterState>(emptyFilters);
@@ -234,10 +240,22 @@ export function StudentCoursesScreen({
   }, [allEnrollments]);
 
   const appliedCount =
-    filters.weekdays.length + filters.courseTypes.length;
+    filters.weekdays.length +
+    filters.courseTypes.length +
+    filters.statuses.length;
+
+  const trimmedSearch = searchQuery.trim().toLowerCase();
 
   const visible = useMemo(() => {
     return tabEnrollments.filter((item) => {
+      if (trimmedSearch) {
+        const matchesCourse = item.courseName.toLowerCase().includes(trimmedSearch);
+        const matchesBranch = item.branchName.toLowerCase().includes(trimmedSearch);
+        const matchesSchedule = item.scheduleLabel.toLowerCase().includes(trimmedSearch);
+        if (!matchesCourse && !matchesBranch && !matchesSchedule) {
+          return false;
+        }
+      }
       if (
         filters.weekdays.length > 0 &&
         !item.weekdays.some((w) => filters.weekdays.includes(w))
@@ -258,7 +276,7 @@ export function StudentCoursesScreen({
       }
       return true;
     });
-  }, [tabEnrollments, filters]);
+  }, [tabEnrollments, filters, trimmedSearch]);
 
   const prefetch = useShortListPrefetch({
     identity: `${studentCode}:${tab}`,
@@ -406,6 +424,25 @@ export function StudentCoursesScreen({
                 ]}
                 onChange={setTab}
               />
+              <View style={styles.searchRow}>
+                <View style={styles.searchFieldWrap}>
+                  <AdminSearchField
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    placeholder="Tìm theo tên khóa học, chi nhánh..."
+                  />
+                </View>
+                {personType === "student" ? (
+                  <AdminAddIconButton
+                    accessibilityLabel="Đăng ký khóa học mới"
+                    onPress={() =>
+                      router.push(
+                        asHref(`/students/${studentCode}/course-registration`),
+                      )
+                    }
+                  />
+                ) : null}
+              </View>
               <ThemedText type="title" style={styles.blackText}>
                 {visible.length} khóa học
               </ThemedText>
@@ -413,13 +450,15 @@ export function StudentCoursesScreen({
           }
           ListEmptyComponent={
             query.isInitialLoading ? (
-              <ActivityIndicator color={Colors.light.primary} />
+              <AdminLoadingState />
             ) : (
-              <ThemedText type="bodySmall" style={styles.secondaryText}>
-                {appliedCount > 0
-                  ? "Không tìm thấy khóa học phù hợp với bộ lọc."
-                  : "Chưa có khóa học."}
-              </ThemedText>
+              <AdminEmptyState
+                message={
+                  appliedCount > 0 || trimmedSearch
+                    ? "Không tìm thấy khóa học phù hợp."
+                    : "Chưa có khóa học."
+                }
+              />
             )
           }
           ListFooterComponent={
@@ -455,7 +494,8 @@ export function StudentCoursesScreen({
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 20 },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  searchFieldWrap: { flex: 1 },
   gap: { height: 12 },
   blackText: { color: Colors.light.text },
-  secondaryText: { color: Colors.light.textSecondary },
 });

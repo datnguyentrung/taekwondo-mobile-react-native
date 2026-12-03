@@ -63,9 +63,9 @@ import {
   typography,
 } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
-import { StudentProfileSummaryCard } from "../components/StudentProfileSummaryCard";
+import { StudentProfileSummaryCard } from "@/features/student/components/StudentProfileSummaryCard";
 
-export function StudentDetailScreen({ studentCode, personType = "student" }: StudentRouteProps) {
+export function PersonDetailScreen({ studentCode, personType = "student" }: StudentRouteProps) {
   const router = useRouter();
   const personQuery = usePerson(studentCode);
   const deletePerson = useDeletePerson();
@@ -266,7 +266,7 @@ export function StudentDetailScreen({ studentCode, personType = "student" }: Stu
                   {
                     label: "Nạp tiền",
                     accessibilityLabel: "Nạp tiền cho học viên",
-                    variant: "outline" as const,
+                    variant: "primary" as const,
                     onPress: () =>
                       router.push(
                         asHref(`/students/${activeStudentId}/top-up`),
@@ -274,16 +274,6 @@ export function StudentDetailScreen({ studentCode, personType = "student" }: Stu
                   },
                 ]
               : []),
-            {
-              label: "Đăng ký khóa học",
-              accessibilityLabel: "Đăng ký khóa học cho học viên",
-              variant: "primary",
-              flex: 1.3,
-              onPress: () =>
-                router.push(
-                  asHref(`/students/${activeStudentId}/course-registration`),
-                ),
-            },
             ...(canDelete
               ? [
                   {

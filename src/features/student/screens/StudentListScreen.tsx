@@ -1,17 +1,7 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-import { InfoCircle, Plus, Search, Tuning } from "reicon-react-native";
 
-import { PersonCreateSheet } from "@/features/person/components/PersonCreateSheet";
+import { PersonListView } from "@/features/person/components/PersonListView";
 import type {
   Belt,
   PersonStatus,
@@ -26,24 +16,12 @@ import {
   STUDENT_TABS,
   type StudentListTab,
 } from "@/features/student/utils/studentListViewModel";
-import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infiniteList.config";
 import { useShortListPrefetch } from "@/infrastructure/query/useShortListPrefetch";
-import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
-import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
-import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { useDebounce } from "@/shared/hooks/useDebounce";
-import { AppIcon } from "@/shared/ui/AppIcon";
-import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
-import { SegmentedTabs } from "@/shared/ui/commerce/CommercePrimitives";
-import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
 import {
-  FilterSheetActions,
-  MultiSelectFilterContent,
   toggleMultiSelectFilterValue,
   type MultiSelectFilterGroup,
 } from "@/shared/ui/MultiSelectFilterContent";
-import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors } from "@/theme";
 
 export type StudentMultiFilterState = {
   statuses: readonly PersonStatus[];
@@ -62,8 +40,6 @@ export function StudentListScreen() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<StudentListTab>("all");
-  const [filterVisible, setFilterVisible] = useState(false);
-  const [createVisible, setCreateVisible] = useState(false);
 
   const [filters, setFilters] =
     useState<StudentMultiFilterState>(emptyStudentFilters);
@@ -98,7 +74,6 @@ export function StudentListScreen() {
   const visibleStudents = useMemo(() => {
     let list = rawStudents;
 
-    // Local search filter as fallback if backend pagination/cache is in flight
     if (trimmedSearch) {
       const q = trimmedSearch.toLowerCase();
       list = list.filter(
@@ -108,7 +83,6 @@ export function StudentListScreen() {
       );
     }
 
-    // Filter by tab when status filter not explicitly set
     if (filters.statuses.length === 0) {
       if (activeTab === "learning") {
         list = list.filter((s) => s.status === "ACTIVE");
@@ -119,33 +93,17 @@ export function StudentListScreen() {
       list = list.filter((s) => filters.statuses.includes(s.status));
     }
 
-    // Multiple gender filter
     if (filters.genders.length > 0 && filters.genders.length < 2) {
       const g = filters.genders[0] === "true";
       list = list.filter((s) => Boolean(s.gender) === g);
     }
 
-    // Multiple belt filter
     if (filters.belts.length > 1) {
       list = list.filter((s) => filters.belts.includes(s.currentBelt));
     }
 
     return list;
   }, [rawStudents, activeTab, filters, trimmedSearch]);
-
-  const openFilter = () => {
-    setDraftFilters(filters);
-    setFilterVisible(true);
-  };
-
-  const handleResetFilters = () => {
-    setDraftFilters(emptyStudentFilters);
-  };
-
-  const handleApplyFilters = () => {
-    setFilters(draftFilters);
-    setFilterVisible(false);
-  };
 
   const filterGroups: readonly MultiSelectFilterGroup[] = [
     {
@@ -216,6 +174,7 @@ export function StudentListScreen() {
       onClear: () => setDraftFilters((prev) => ({ ...prev, belts: [] })),
     },
   ];
+
   const shortListPrefetch = useShortListPrefetch({
     identity: JSON.stringify({
       trimmedSearch,
@@ -229,215 +188,45 @@ export function StudentListScreen() {
   });
 
   return (
-    <>
-      <StackScreenLayout
-        title="Học viên"
-        scrollEnabled={false}
-        refreshEnabled={false}
-        rightActions={
-          <>
-            <HeaderActionButton
-              icon={<Tuning />}
-              label="Lọc"
-              badge={appliedCount || undefined}
-              onPress={openFilter}
-              testID="student-list-filter-button"
-            />
-            <DefaultHeaderActions />
-          </>
-        }
-      >
-        <FlatList
-          data={visibleStudents}
-          keyExtractor={(student) => student.personId}
-          renderItem={({ item: student }) => (
-            <StudentListItem
-              student={student}
-              onPress={() =>
-                router.push(
-                  `/students/${student.personId}?title=${encodeURIComponent(student.fullName)}` as any,
-                )
-              }
-            />
-          )}
-          ItemSeparatorComponent={() => <View style={styles.listGap} />}
-          onLayout={shortListPrefetch.onLayout}
-          onContentSizeChange={shortListPrefetch.onContentSizeChange}
-          onEndReached={() => void studentsQuery.loadNextPage()}
-          onEndReachedThreshold={MOBILE_LIST_END_REACHED_THRESHOLD}
-          refreshControl={
-            <RefreshControl
-              refreshing={studentsQuery.isRefreshing}
-              onRefresh={() => void studentsQuery.refreshFirstPage()}
-              tintColor={Colors.light.primary}
-            />
-          }
-          showsVerticalScrollIndicator={false}
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          ListHeaderComponent={
-            <>
-              <SegmentedTabs
-                value={activeTab}
-                tabs={[...STUDENT_TABS]}
-                onChange={setActiveTab}
-              />
-              <View style={styles.searchRow}>
-                <View style={styles.searchContainer}>
-                  <AppIcon
-                    icon={<Search />}
-                    size={20}
-                    color={Colors.light.textSecondary}
-                  />
-                  <TextInput
-                    accessibilityLabel="Tìm kiếm học viên"
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    placeholder="Tìm theo họ tên, mã, SĐT..."
-                    placeholderTextColor={Colors.light.textSecondary}
-                    style={styles.searchInput}
-                    returnKeyType="search"
-                    clearButtonMode="while-editing"
-                  />
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Tạo học viên"
-                  hitSlop={8}
-                  onPress={() => setCreateVisible(true)}
-                  style={({ pressed }) => [
-                    styles.createButton,
-                    pressed && styles.createButtonPressed,
-                  ]}
-                >
-                  <AppIcon
-                    icon={<Plus />}
-                    size={22}
-                    color={Colors.light.surface}
-                  />
-                </Pressable>
-              </View>
-            </>
-          }
-          ListEmptyComponent={
-            studentsQuery.isInitialLoading ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={Colors.light.primary} />
-              </View>
-            ) : (
-              <View style={styles.emptyContainer}>
-                <ThemedText type="bodySmall" style={styles.helperText}>
-                  {appliedCount > 0
-                    ? "Không tìm thấy học viên phù hợp với bộ lọc."
-                    : "Chưa có học viên trong trạng thái này."}
-                </ThemedText>
-              </View>
-            )
-          }
-          ListFooterComponent={
-            <>
-              <InfiniteListFooter
-                hasItems={visibleStudents.length > 0}
-                isLoading={studentsQuery.isFetchingNextPage}
-                isError={studentsQuery.isLoadMoreError}
-                onRetry={() => void studentsQuery.retryNextPage()}
-              />
-              <View style={styles.footerNote}>
-                <AppIcon
-                  icon={<InfoCircle />}
-                  size={22}
-                  color={Colors.light.textSecondary}
-                />
-                <ThemedText type="bodySmall" style={styles.helperText}>
-                  Chọn học viên để xem hồ sơ, ví và khóa học.
-                </ThemedText>
-              </View>
-            </>
-          }
-        />
-      </StackScreenLayout>
-
-      <BottomSheetWindow
-        visible={filterVisible}
-        title="Lọc"
-        accessibilityLabel="Lọc danh sách học viên"
-        backdropAccessibilityLabel="Đóng bộ lọc"
-        onClose={() => setFilterVisible(false)}
-        footer={
-          <FilterSheetActions
-            canApply
-            onReset={handleResetFilters}
-            onApply={handleApplyFilters}
-          />
-        }
-      >
-        <MultiSelectFilterContent groups={filterGroups} />
-      </BottomSheetWindow>
-      <PersonCreateSheet
-        kind="student"
-        visible={createVisible}
-        onClose={() => setCreateVisible(false)}
-      />
-    </>
+    <PersonListView
+      kind="student"
+      title="Học viên"
+      items={visibleStudents}
+      activeTab={activeTab}
+      tabs={STUDENT_TABS}
+      onChangeTab={setActiveTab}
+      searchQuery={searchQuery}
+      onChangeSearchQuery={setSearchQuery}
+      searchPlaceholder="Tìm theo họ tên, mã, SĐT..."
+      searchAccessibilityLabel="Tìm kiếm học viên"
+      createAccessibilityLabel="Tạo học viên"
+      filterButtonTestID="student-list-filter-button"
+      filterAccessibilityLabel="Lọc danh sách học viên"
+      appliedFilterCount={appliedCount}
+      filterGroups={filterGroups}
+      onOpenFilter={() => setDraftFilters(filters)}
+      onResetFilters={() => setDraftFilters(emptyStudentFilters)}
+      onApplyFilters={() => setFilters(draftFilters)}
+      isInitialLoading={studentsQuery.isInitialLoading}
+      isRefreshing={studentsQuery.isRefreshing}
+      onRefresh={() => void studentsQuery.refreshFirstPage()}
+      isFetchingNextPage={studentsQuery.isFetchingNextPage}
+      isLoadMoreError={studentsQuery.isLoadMoreError}
+      onLoadMore={() => void studentsQuery.loadNextPage()}
+      onRetryNextPage={() => void studentsQuery.retryNextPage()}
+      onListLayout={shortListPrefetch.onLayout}
+      onListContentSizeChange={shortListPrefetch.onContentSizeChange}
+      emptyFilteredMessage="Không tìm thấy học viên phù hợp với bộ lọc."
+      emptyDefaultMessage="Chưa có học viên trong trạng thái này."
+      footerNoteText="Chọn học viên để xem hồ sơ, ví và khóa học."
+      onPressItem={(student) =>
+        router.push(
+          `/students/${student.personId}?title=${encodeURIComponent(student.fullName)}` as any,
+        )
+      }
+      renderItem={(student, onPress) => (
+        <StudentListItem student={student} onPress={onPress} />
+      )}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  list: { flex: 1 },
-  listContent: {
-    paddingTop: 12,
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-    gap: 20,
-  },
-  listGap: { height: 12 },
-  searchContainer: {
-    flex: 1,
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: Colors.light.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: Colors.light.divider,
-  },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  createButton: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    backgroundColor: Colors.light.primary,
-  },
-  createButtonPressed: { opacity: 0.82, transform: [{ scale: 0.97 }] },
-  searchInput: {
-    flex: 1,
-    color: Colors.light.text,
-    fontSize: 14,
-    paddingVertical: 10,
-  },
-  studentList: {
-    gap: 12,
-  },
-  loadingContainer: {
-    paddingVertical: 40,
-    alignItems: "center",
-  },
-  emptyContainer: {
-    paddingVertical: 24,
-    alignItems: "center",
-  },
-  footerNote: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 4,
-  },
-  helperText: {
-    flex: 1,
-    color: Colors.light.textSecondary,
-  },
-});

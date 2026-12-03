@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { StudentDetailScreen } from '@/features/student';
+import { PersonDetailScreen } from '@/features/person';
 
 export default function StudentDetailRoute() {
   const { studentCode, personType } = useLocalSearchParams<{ studentCode?: string; personType?: "student" | "coach" }>();
-  return <StudentDetailScreen studentCode={studentCode} personType={personType} />;
+  return <PersonDetailScreen studentCode={studentCode} personType={personType} />;
 }
