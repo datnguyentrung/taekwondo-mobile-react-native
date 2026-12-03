@@ -72,7 +72,7 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 - Root tab screen dùng `BottomTabScreenLayout` (`src/routes/navigation/layouts/BottomTabScreenLayout.tsx`). Pushed/detail/list screen dùng `StackScreenLayout` (`src/routes/navigation/layouts/StackScreenLayout.tsx`).
 
 ### Quy ước `StackScreenLayout` & `FloatingActionBar` (tham chiếu màn "Khóa học chi tiết" — `AdminCourseDetailScreen.tsx` & `CourseActionButtons.tsx`)
-- **Padding 4 phía của vùng `content`**: `paddingTop: 12`, `paddingHorizontal: 16`, `paddingBottom: 140` (khi có `floatingContent` để không bị thanh action che nội dung cuối), `gap: 16`.
+- **Padding 4 phía & khoảng cách của vùng `content` / `list` (áp dụng chung cho mọi màn dùng `StackScreenLayout`)**: `paddingTop: 12`, `paddingHorizontal: 16`, `paddingBottom: 140` (khi có `floatingContent` để không bị thanh action che nội dung cuối; nếu không có `floatingContent` dùng `paddingBottom: 32`), và **`gap: 16`** giữa các component/section lớn.
 - **`FloatingActionBar` (`src/shared/ui/FloatingActionBar.tsx`)**:
   - Truyền qua prop `floatingContent` của `StackScreenLayout` (mặc định `placement="screen"`, `paddingHorizontal: 20`, `paddingTop: 12`, `paddingBottom: Math.max(insets.bottom, 16)`, nền `hexToRgba(Colors.light.background, 0.94)`).
   - Bố cục nút chuẩn (như `CourseActionButtons`): nút phụ `variant: "outline"` (`flex: 1`), nút chính `variant: "primary"` (`flex: 1.3`), nút xóa `variant: "ghost"` (`flex: 0`, `width: 44`, `minWidth: 44`, `paddingHorizontal: 0`, `backgroundColor: "transparent"`, `borderWidth: 0`, icon `Trash6` `size={30}` màu `Colors.light.error`).
@@ -86,12 +86,14 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
   - Tiêu đề section (`statusSectionTitle`): `ThemedText type="featureLabel"` với `fontSize: 14`, `fontWeight: "600"`, `color: Colors.light.text`.
   - Label card/option (`statusCardLabel`): `ThemedText type="bodySmall"` với `fontSize: 13`, `fontWeight: "500"` (khi selected: `fontWeight: "700"`).
 - **Lướt lên khi sử dụng bàn phím**:
-  - `BottomSheetWindow` mặc định dùng `KeyboardAwareScrollView` cho mọi sheet cuộn (`scrollable` mặc định `true`). Không bọc thêm `KeyboardAvoidingView` hay `KeyboardAwareScrollView` khác bên trong children.
+  - `BottomSheetWindow` mặc định dùng `KeyboardAwareScrollView` cho sheet cuộn. Với sheet chủ yếu là danh sách chọn, ưu tiên `keyboardAware={false}` để dùng `ScrollView` native và cuộn tự nhiên; sheet có ô tìm kiếm vẫn có thể dùng cách này, với inset bàn phím tự động trên iOS và bàn phím được đóng khi kéo. Với form cần tự cuộn tới ô nhập khi bàn phím mở, giữ chế độ keyboard-aware mặc định. Không lồng thêm cơ chế keyboard layout trong children; kiểm tra cuộn, chọn và bàn phím trên iOS/Android.
 - **Quy tắc `heightRatio`**:
   - **Tuyệt đối không gắn `heightRatio`** nếu không có yêu cầu chỉ định rõ — để sheet tự co giãn theo nội dung (tối đa 80% viewport).
 - **Action trong `BottomSheetWindow` (`footer` & `FloatingActionBar`)**:
   - Form 1 nút chính dùng `AdminButton` (`variant="primary"`) truyền vào prop `footer`.
   - Khi sheet có nhiều action ngang (như nút Hủy/Đặt lại/Áp dụng hoặc nhiều thao tác), dùng `FloatingActionBar` với `placement="sheet"` (tự động bỏ safe-area inset, `paddingHorizontal: 0`, `paddingTop: 0`, `backgroundColor: "transparent"`, `gap: 8`).
+  - **Sheet lồng nhau (mở modal/sheet đè lên sheet đang mở, tham chiếu `PersonCreateSheet.tsx`)**: Truyền sheet con vào prop `overlay` của `BottomSheetWindow` cha và gắn `presentation="inline"` để không tạo `Modal` lồng `Modal` (tránh lỗi kẹt/che trên iOS/Android).
+  - **Danh sách bên trong `BottomSheetWindow` (tham chiếu "Chọn chức vụ" — `PersonCreateSheet.tsx` & `CreateLeadSheet.tsx`)**: Với danh sách chọn/picker trong sheet, giữ mặc định `scrollable={true}` của `BottomSheetWindow` và render các item bằng `.map(...)` trong một `View` bọc ngoài (chỉ đặt `gap` và `paddingBottom`, **không đặt `flex: 1`** để `ScrollView` cuộn bình thường); tránh lồng `FlatList` vào trong `BottomSheetWindow` đang bật `scrollable={true}` vì sẽ gây lỗi `VirtualizedLists should never be nested inside plain ScrollViews`. Nếu bắt buộc phải dùng `FlatList` cho danh sách quá lớn, phải truyền `scrollable={false}` và `heightRatio` cho `BottomSheetWindow`.
 
 ### Quy ước màn danh sách (`AdministrationPrimitives.tsx`)
 - Thứ tự bố cục chuẩn: mode/tabs (`AdminTabs`), thanh tìm kiếm + nút thêm mới, rồi loading (`AdminLoadingState`) / empty (`AdminEmptyState`) / list.

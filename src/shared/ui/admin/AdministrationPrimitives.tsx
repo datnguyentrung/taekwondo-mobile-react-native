@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Switch,
   TextInput,
+  type TextInputProps,
   View,
   type KeyboardTypeOptions,
   type StyleProp,
@@ -84,20 +85,25 @@ export function AdminSearchField({
   value,
   onChangeText,
   placeholder = "Tìm kiếm",
+  accessibilityLabel,
+  clearButtonMode,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
+  accessibilityLabel?: string;
+  clearButtonMode?: TextInputProps["clearButtonMode"];
 }) {
   return (
     <View style={styles.search}>
       <AppIcon icon={<Search />} size={20} color={Colors.light.textSecondary} />
       <TextInput
-        accessibilityLabel={placeholder}
+        accessibilityLabel={accessibilityLabel ?? placeholder}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={Colors.light.textSecondary}
+        clearButtonMode={clearButtonMode}
         style={styles.searchInput}
         returnKeyType="search"
       />
@@ -495,6 +501,7 @@ export function AdminPickerSheet({
   searchValue,
   onSearchChange,
   loading,
+  presentation,
 }: {
   visible: boolean;
   title: string;
@@ -507,6 +514,7 @@ export function AdminPickerSheet({
   searchValue?: string;
   onSearchChange?: (text: string) => void;
   loading?: boolean;
+  presentation?: "modal" | "inline";
 }) {
   const [internalSearch, setInternalSearch] = useState("");
 
@@ -538,6 +546,8 @@ export function AdminPickerSheet({
       visible={visible}
       title={title}
       heightRatio={searchable ? 0.75 : 0.58}
+      keyboardAware={Boolean(searchable)}
+      presentation={presentation}
       onClose={handleClose}
     >
       <View style={styles.sheetList}>

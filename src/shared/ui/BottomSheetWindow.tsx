@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -50,7 +51,7 @@ export type BottomSheetWindowProps = {
   /** Render within a parent BottomSheetWindow overlay instead of opening another native modal. */
   presentation?: "modal" | "inline";
   scrollable?: boolean;
-  /** @deprecated Keyboard-aware scrolling is enabled for every scrollable bottom sheet. */
+  /** Enable keyboard-aware scrolling when the sheet contains text inputs. */
   keyboardAware?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   contentPaddingHorizontal?: boolean;
@@ -89,6 +90,7 @@ export function BottomSheetWindow({
   overlay,
   presentation = "modal",
   scrollable = true,
+  keyboardAware = true,
   contentContainerStyle,
   contentPaddingHorizontal = true,
   onClose,
@@ -265,7 +267,7 @@ export function BottomSheetWindow({
     <Animated.View
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityViewIsModal
-      style={[styles.sheet, sheetSizingStyle, sheetStyle]}
+      style={[styles.sheet, !scrollable && { paddingBottom: SHEET_BOTTOM_PADDING }, sheetSizingStyle, sheetStyle]}
       onLayout={(event) => {
         sheetHeight.set(event.nativeEvent.layout.height);
       }}
@@ -275,7 +277,19 @@ export function BottomSheetWindow({
       ) : (
         headerContent
       )}
-      {scrollable ? (
+      {scrollable && !keyboardAware ? (
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: SCROLL_CONTENT_BOTTOM_PADDING + Math.max(SHEET_BOTTOM_PADDING, insets.bottom) }, contentPaddingHorizontal ? styles.contentPaddingHorizontal : null, footer ? styles.scrollContentWithFooter : null, contentContainerStyle]}
+          onContentSizeChange={(_, nextHeight) => updateContentHeight(nextHeight)}
+          showsVerticalScrollIndicator
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+        >
+          {children}
+        </ScrollView>
+      ) : scrollable ? (
         <KeyboardAwareScrollView
           style={styles.body}
           bottomOffset={SCROLL_CONTENT_BOTTOM_PADDING}
@@ -283,6 +297,7 @@ export function BottomSheetWindow({
           onContentSizeChange={(_, nextHeight) => updateContentHeight(nextHeight)}
           contentContainerStyle={[
             styles.scrollContent,
+            { paddingBottom: SCROLL_CONTENT_BOTTOM_PADDING + Math.max(SHEET_BOTTOM_PADDING, insets.bottom) },
             contentPaddingHorizontal ? styles.contentPaddingHorizontal : null,
             footer ? styles.scrollContentWithFooter : null,
             contentContainerStyle,
@@ -378,7 +393,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.xl,
     borderTopRightRadius: radii.xl,
     overflow: "hidden",
-    paddingBottom: SHEET_BOTTOM_PADDING,
     ...effects.glass,
   },
   header: {

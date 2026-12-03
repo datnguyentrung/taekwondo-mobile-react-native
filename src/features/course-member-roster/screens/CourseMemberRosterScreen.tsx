@@ -16,6 +16,7 @@ import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infini
 import { useShortListPrefetch } from "@/infrastructure/query/useShortListPrefetch";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
 import {
+  AdminAddIconButton,
   AdminSearchField,
   AdminSectionHeader,
 } from "@/shared/ui/admin/AdministrationPrimitives";
@@ -168,21 +169,10 @@ function CourseStaffRosterScreen({ courseId, memberKind }: { courseId: string; m
                 />
               </View>
               {canAdd ? (
-                <Pressable
-                  accessibilityRole="button"
+                <AdminAddIconButton
                   accessibilityLabel={`Thêm ${config.title.toLowerCase()}`}
                   onPress={() => setSheetVisible(true)}
-                  style={({ pressed }) => [
-                    styles.addButton,
-                    pressed ? styles.pressed : null,
-                  ]}
-                >
-                  <AppIcon
-                    icon={<Plus />}
-                    size={24}
-                    color={Colors.light.surface}
-                  />
-                </Pressable>
+                />
               ) : null}
             </View>
             <AdminSectionHeader

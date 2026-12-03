@@ -22,6 +22,7 @@ import {
   AdminEmptyState,
   AdminListRow,
   AdminPickerField,
+  AdminAddIconButton,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { activeEffect, Colors, effects, radii, Spacing } from "@/theme";
@@ -214,17 +215,10 @@ export function TrainingPlanCoursesListScreen() {
               />
             </View>
             {canCreate ? (
-              <Pressable
-                accessibilityRole="button"
+              <AdminAddIconButton
                 accessibilityLabel="Thêm khóa học áp dụng"
                 onPress={openCreate}
-                style={({ pressed }) => [
-                  styles.addButton,
-                  activeEffect(pressed, "pressed"),
-                ]}
-              >
-                <AppIcon icon={<Plus />} size={24} color={Colors.light.surface} />
-              </Pressable>
+              />
             ) : null}
           </View>
           {ruleGroups.length ? (

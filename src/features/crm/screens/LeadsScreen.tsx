@@ -30,7 +30,6 @@ import {
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, activeEffect, radii } from "@/theme";
 
-import { CreateLeadSheet } from "../components/CreateLeadSheet";
 import { useCrmTenantId, useLeadsQuery } from "../queries/crm.queries";
 import { Tuning } from "reicon-react-native";
 
@@ -60,7 +59,6 @@ export function LeadsScreen({
   >(initialSource);
   const [filterVisible, setFilterVisible] = useState(false);
   const [page, setPage] = useState(0);
-  const [createOpen, setCreateOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -165,7 +163,7 @@ export function LeadsScreen({
           {canCreate ? (
             <AdminAddIconButton
               accessibilityLabel="Thêm ghi danh"
-              onPress={() => setCreateOpen(true)}
+              onPress={() => router.push("/marketing/leads/create")}
               testID="leads-add-button"
             />
           ) : null}
@@ -244,11 +242,6 @@ export function LeadsScreen({
         )}
       </View>
 
-      <CreateLeadSheet
-        key={tenantId}
-        visible={createOpen}
-        onClose={() => setCreateOpen(false)}
-      />
       <BottomSheetWindow
         visible={filterVisible}
         title="Lọc ghi danh"
@@ -270,7 +263,7 @@ export function LeadsScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, gap: 12 },
+  container: { flex: 1, padding: 16, gap: 16 },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   searchField: { flex: 1, minWidth: 0 },
   loader: { marginTop: 32 },

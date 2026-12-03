@@ -327,7 +327,7 @@ export function TeamTab({
 
       <BottomSheetWindow
         visible={sortSheetOpen}
-        title="Xếp hạng theo tiêu chí"
+        title="Xếp hạng theo tiêu chí" keyboardAware={false}
         onClose={() => setSortSheetOpen(false)}
       >
         <View style={styles.sheetList}>

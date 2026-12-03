@@ -18,6 +18,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { ChevronLeft } from "reicon-react-native";
 import { DefaultHeaderActions } from "../components/DefaultHeaderActions";
 import { HeaderActionButton } from "../components/HeaderActionButton";
@@ -41,6 +42,8 @@ export type StackScreenLayoutProps = {
   contentContainerStyle?: StyleProp<ViewStyle>;
   floatingContent?: ReactNode;
   scrollEnabled?: boolean;
+  keyboardAware?: boolean;
+  keyboardBottomOffset?: number;
   refreshEnabled?: boolean;
   refreshing?: boolean;
   onRefresh?: () => Promise<void> | void;
@@ -54,6 +57,8 @@ export default function StackScreenLayout({
   contentContainerStyle,
   floatingContent,
   scrollEnabled = true,
+  keyboardAware = false,
+  keyboardBottomOffset = 24,
   refreshEnabled = true,
   refreshing: controlledRefreshing,
   onRefresh: customOnRefresh,
@@ -125,24 +130,32 @@ export default function StackScreenLayout({
       </View>
 
       {scrollEnabled ? (
-        <ScrollView
-          style={styles.scroll}
-          contentInsetAdjustmentBehavior="never"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[styles.content, contentContainerStyle]}
-          refreshControl={
-            refreshEnabled ? (
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={Colors.light.primary}
-                colors={[Colors.light.primary]}
-              />
-            ) : undefined
-          }
-        >
-          {children}
-        </ScrollView>
+        keyboardAware ? (
+          <KeyboardAwareScrollView
+            style={styles.scroll}
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustKeyboardInsets={false}
+            bottomOffset={keyboardBottomOffset}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.content, contentContainerStyle]}
+            refreshControl={refreshEnabled ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
+          >
+            {children}
+          </KeyboardAwareScrollView>
+        ) : (
+          <ScrollView
+            style={styles.scroll}
+            contentInsetAdjustmentBehavior="never"
+            automaticallyAdjustKeyboardInsets
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={[styles.content, contentContainerStyle]}
+            refreshControl={refreshEnabled ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
+          >
+            {children}
+          </ScrollView>
+        )
       ) : (
         <View style={[styles.scroll, styles.content, contentContainerStyle]}>
           {children}

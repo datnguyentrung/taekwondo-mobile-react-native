@@ -36,6 +36,7 @@ import {
   AdminField,
   AdminListRow,
   AdminPickerField,
+  AdminAddIconButton,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
@@ -357,18 +358,10 @@ export function PersonCreateSheet({
                     placeholder="Tìm chức vụ..."
                   />
                 </View>
-                <Pressable
-                  accessibilityRole="button"
+                <AdminAddIconButton
                   accessibilityLabel="Thêm chức vụ mới"
                   onPress={() => setQuickCreateOpen((v) => !v)}
-                  style={styles.positionAddBtn}
-                >
-                  <AppIcon
-                    icon={<Plus />}
-                    size={20}
-                    color={Colors.light.surface}
-                  />
-                </Pressable>
+                />
               </View>
               {quickCreateOpen ? (
                 <View style={styles.quickCreateBox}>
@@ -510,7 +503,7 @@ const WHEEL_VISIBLE_ITEMS = 5;
 const WHEEL_HEIGHT = WHEEL_ITEM_HEIGHT * WHEEL_VISIBLE_ITEMS;
 const WHEEL_PADDING = ((WHEEL_VISIBLE_ITEMS - 1) / 2) * WHEEL_ITEM_HEIGHT;
 
-function WheelColumn({
+export function WheelColumn({
   label,
   items,
   selectedValue,

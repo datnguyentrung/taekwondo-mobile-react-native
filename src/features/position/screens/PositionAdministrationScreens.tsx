@@ -25,6 +25,7 @@ import {
   AdminIntro,
   AdminListRow,
   AdminLoadingState,
+  AdminAddIconButton,
   AdminSearchField,
   AdminSectionHeader,
   AdminSwitchField,
@@ -197,7 +198,7 @@ export function PositionStaffScreen() {
           <AdminCard><ThemedText type="title">{position.data?.name ?? 'Chức vụ'}</ThemedText><ThemedText type="bodySmall" style={adminStyles.muted}>{staffCount} nhân sự</ThemedText></AdminCard>
           <View style={styles.searchRow}>
             <View style={adminStyles.grow}><AdminSearchField value={search} onChangeText={setSearch} placeholder="Tìm tên hoặc mã nhân sự" /></View>
-            {canAssign ? <Pressable accessibilityRole="button" accessibilityLabel="Thêm nhân sự" onPress={() => setPickerVisible(true)} style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}><AppIcon icon={<Plus />} size={22} color={Colors.light.surface} /></Pressable> : null}
+            {canAssign ? <AdminAddIconButton accessibilityLabel="Thêm nhân sự" onPress={() => setPickerVisible(true)} /> : null}
           </View>
           {people.isPending ? <AdminLoadingState /> : visible.length === 0 ? <AdminEmptyState message="Chưa có nhân sự ở chức vụ này" /> : <View style={styles.list}>{visible.map((person) => <AdminListRow key={person.personId} leading={<Avatar name={person.fullName} />} title={person.fullName} subtitle={person.personCode} meta={<AdminChip label={person.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'} tone={person.status === 'ACTIVE' ? 'success' : 'neutral'} />} />)}</View>}
         </View>

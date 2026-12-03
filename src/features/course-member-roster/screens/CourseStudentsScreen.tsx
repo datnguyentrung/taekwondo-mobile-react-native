@@ -11,7 +11,7 @@ import { BottomSheetWindow } from '@/shared/ui/BottomSheetWindow';
 import { AppIcon } from '@/shared/ui/AppIcon';
 import { UserAvatar } from '@/shared/ui/UserAvatar';
 import { ThemedText } from '@/shared/ui/ThemedText';
-import { AdminListRow, AdminSearchField, AdminSectionHeader } from '@/shared/ui/admin/AdministrationPrimitives';
+import { AdminAddIconButton, AdminListRow, AdminSearchField, AdminSectionHeader } from '@/shared/ui/admin/AdministrationPrimitives';
 import { PrimaryActionButton } from '@/shared/ui/commerce/CommercePrimitives';
 import { Colors, effects, radii, Spacing } from '@/theme';
 import { useCourseStudents } from '../queries/courseMemberRosterQueries';
@@ -84,9 +84,10 @@ export function CourseStudentsScreen({ courseId }: { courseId: string }) {
                 <AdminSearchField value={search} onChangeText={setSearch} placeholder="Tìm học viên" />
               </View>
               {canAdd ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Thêm học viên" onPress={() => router.push(`/courses/${courseId}/register`)} style={({ pressed }) => [styles.add, pressed && effects.pressed]}>
-                  <AppIcon icon={<Plus />} size={22} color={Colors.light.surface} />
-                </Pressable>
+                <AdminAddIconButton
+                  accessibilityLabel="Thêm học viên"
+                  onPress={() => router.push(`/courses/${courseId}/register`)}
+                />
               ) : null}
             </View>
             <AdminSectionHeader title="Danh sách học viên" />
@@ -118,7 +119,7 @@ export function CourseStudentsScreen({ courseId }: { courseId: string }) {
       <BottomSheetWindow
         visible={Boolean(pickerState)}
         onClose={() => setPickerState(null)}
-        title={pickerState ? `Chọn lượt đăng ký — ${pickerState.studentName}` : 'Chọn lượt đăng ký'}
+        title={pickerState ? `Chọn lượt đăng ký — ${pickerState.studentName}` : 'Chọn lượt đăng ký'} keyboardAware={false}
       >
         <View style={styles.pickerList}>
           {(pickerState?.enrollments ?? []).map((item) => (

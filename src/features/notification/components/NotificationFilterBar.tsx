@@ -1,12 +1,11 @@
-import { Filter } from "reicon-react-native";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { useDebounce } from "@/shared/hooks/useDebounce";
-import { AppIcon } from "@/shared/ui/AppIcon";
+import { AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, effects, hexToRgba, radii, typography } from "@/theme";
+import { Colors, effects, hexToRgba, radii } from "@/theme";
 
 import {
   NotificationTypeLabel,
@@ -65,17 +64,11 @@ export function NotificationFilterBar({
         onChange={onTabChange}
       />
 
-      <View style={styles.searchBox}>
-        <AppIcon icon={<Filter />} size={18} color={Colors.light.textSecondary} />
-        <TextInput
-          value={draftSearch}
-          onChangeText={setDraftSearch}
-          placeholder="Tìm theo tiêu đề, nội dung..."
-          placeholderTextColor={Colors.light.textSecondary}
-          returnKeyType="search"
-          style={styles.searchInput}
-        />
-      </View>
+      <AdminSearchField
+        value={draftSearch}
+        onChangeText={setDraftSearch}
+        placeholder="Tìm theo tiêu đề, nội dung..."
+      />
 
       <ScrollView
         horizontal
@@ -120,24 +113,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.surface,
     padding: 12,
     ...effects.soft,
-  },
-  searchBox: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 9,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.light.divider,
-    borderRadius: radii.md,
-    backgroundColor: Colors.light.surface,
-    paddingHorizontal: 12,
-  },
-  searchInput: {
-    flex: 1,
-    minWidth: 0,
-    color: Colors.light.text,
-    paddingVertical: 0,
-    ...typography.bodySmall,
   },
   typeScroller: {
     gap: 8,

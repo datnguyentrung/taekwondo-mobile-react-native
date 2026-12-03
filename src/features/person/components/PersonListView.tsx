@@ -3,13 +3,11 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
-import { InfoCircle, Plus, Search, Tuning } from "reicon-react-native";
+import { InfoCircle, Tuning } from "reicon-react-native";
 
 import type { PersonResponse } from "@/features/person/api/person.dto";
 import { PersonCreateSheet } from "@/features/person/components/PersonCreateSheet";
@@ -18,6 +16,10 @@ import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infini
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
+import {
+  AdminAddIconButton,
+  AdminSearchField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { SegmentedTabs } from "@/shared/ui/commerce/CommercePrimitives";
@@ -178,39 +180,19 @@ export function PersonListView<
                 onChange={onChangeTab}
               />
               <View style={styles.searchRow}>
-                <View style={styles.searchContainer}>
-                  <AppIcon
-                    icon={<Search />}
-                    size={20}
-                    color={Colors.light.textSecondary}
-                  />
-                  <TextInput
+                <View style={styles.searchFieldWrap}>
+                  <AdminSearchField
                     accessibilityLabel={searchAccessibilityLabel}
                     value={searchQuery}
                     onChangeText={onChangeSearchQuery}
                     placeholder={searchPlaceholder}
-                    placeholderTextColor={Colors.light.textSecondary}
-                    style={styles.searchInput}
-                    returnKeyType="search"
                     clearButtonMode="while-editing"
                   />
                 </View>
-                <Pressable
-                  accessibilityRole="button"
+                <AdminAddIconButton
                   accessibilityLabel={createAccessibilityLabel}
-                  hitSlop={8}
                   onPress={() => setCreateVisible(true)}
-                  style={({ pressed }) => [
-                    styles.createButton,
-                    pressed && styles.createButtonPressed,
-                  ]}
-                >
-                  <AppIcon
-                    icon={<Plus />}
-                    size={22}
-                    color={Colors.light.surface}
-                  />
-                </Pressable>
+                />
               </View>
             </>
           }
@@ -297,35 +279,8 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginBottom: 20,
   },
-  searchContainer: {
+  searchFieldWrap: {
     flex: 1,
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: Colors.light.surface,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: Colors.light.divider,
-  },
-  createButton: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 10,
-    backgroundColor: Colors.light.primary,
-  },
-  createButtonPressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.97 }],
-  },
-  searchInput: {
-    flex: 1,
-    color: Colors.light.text,
-    fontSize: 14,
-    paddingVertical: 10,
   },
   loadingContainer: {
     paddingVertical: 40,

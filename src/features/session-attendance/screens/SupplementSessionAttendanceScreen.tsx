@@ -211,7 +211,7 @@ export function SupplementSessionAttendanceScreen({
 
           <BottomSheetWindow
             visible={picker === "attendance" || picker === "evaluation"}
-            title={pickerTitle}
+            title={pickerTitle} keyboardAware={false}
             accessibilityLabel={pickerTitle}
             onClose={() => setPicker(null)}
           >

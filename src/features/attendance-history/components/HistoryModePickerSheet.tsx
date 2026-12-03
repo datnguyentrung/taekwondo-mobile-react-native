@@ -23,7 +23,7 @@ export function HistoryModePickerSheet({
   return (
     <BottomSheetWindow
       visible={visible}
-      title="Chọn lịch sử"
+      title="Chọn lịch sử" keyboardAware={false}
       heightRatio={3 / 10}
       accessibilityLabel="Chọn loại lịch sử điểm danh"
       onClose={onClose}

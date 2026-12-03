@@ -22,6 +22,7 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import {
   AdminEmptyState,
+  AdminAddIconButton,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors, effects, radii, Spacing } from "@/theme";
@@ -155,23 +156,10 @@ export function CourseTrainingPlansScreen() {
                 />
               </View>
               {canCreate ? (
-                <Pressable
-                  accessibilityRole="button"
+                <AdminAddIconButton
                   accessibilityLabel="Thêm gói học"
-                  hitSlop={8}
-                  pressRetentionOffset={12}
                   onPress={openPicker}
-                  style={({ pressed }) => [
-                    styles.add,
-                    pressed && styles.addPressed,
-                  ]}
-                >
-                  <AppIcon
-                    icon={<Plus />}
-                    size={26}
-                    color={Colors.light.surface}
-                  />
-                </Pressable>
+                />
               ) : null}
             </View>
           }

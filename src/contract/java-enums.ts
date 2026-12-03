@@ -192,14 +192,14 @@ export type Weekday = (typeof WeekdayContract.codes)[number];
 
 // Source: Crm/LeadAcquisitionSource.java
 export const LeadAcquisitionSourceContract = createEnumContract([
-  { code: "FACEBOOK", label: "FACEBOOK" },
-  { code: "TIKTOK", label: "TIKTOK" },
-  { code: "YOUTUBE", label: "YOUTUBE" },
-  { code: "ZALO", label: "ZALO" },
-  { code: "REFERRAL", label: "REFERRAL" },
-  { code: "DIRECT", label: "DIRECT" },
-  { code: "OTHER", label: "OTHER" },
-  { code: "UNKNOWN", label: "UNKNOWN" },
+  { code: "FACEBOOK", label: "Facebook" },
+  { code: "TIKTOK", label: "TikTok" },
+  { code: "YOUTUBE", label: "YouTube" },
+  { code: "ZALO", label: "Zalo" },
+  { code: "REFERRAL", label: "Giới thiệu" },
+  { code: "DIRECT", label: "Trực tiếp" },
+  { code: "OTHER", label: "Khác" },
+  { code: "UNKNOWN", label: "Chưa rõ" },
 ] as const);
 export type LeadAcquisitionSource = (typeof LeadAcquisitionSourceContract.codes)[number];
 
@@ -357,15 +357,15 @@ export const MarketingContentTypeContract = createEnumContract([
   { code: "SHORT_VIDEO", label: "SHORT_VIDEO" },
   { code: "ARTICLE", label: "ARTICLE" },
   { code: "IMAGE", label: "IMAGE" },
-  { code: "OTHER", label: "OTHER" },
+  { code: "OTHER", label: "Khác" },
 ] as const);
 export type MarketingContentType = (typeof MarketingContentTypeContract.codes)[number];
 
 // Source: Marketing/MarketingPlatform.java
 export const MarketingPlatformContract = createEnumContract([
-  { code: "FACEBOOK", label: "FACEBOOK" },
-  { code: "TIKTOK", label: "TIKTOK" },
-  { code: "YOUTUBE", label: "YOUTUBE" },
+  { code: "FACEBOOK", label: "Facebook" },
+  { code: "TIKTOK", label: "TikTok" },
+  { code: "YOUTUBE", label: "YouTube" },
 ] as const);
 export type MarketingPlatform = (typeof MarketingPlatformContract.codes)[number];
 

@@ -493,7 +493,7 @@ export function StudentCoursesScreen({
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 20 },
+  list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 16 },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   searchFieldWrap: { flex: 1 },
   gap: { height: 12 },

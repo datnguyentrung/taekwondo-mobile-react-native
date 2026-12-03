@@ -16,7 +16,10 @@ import BottomTabScreenLayout, {
   BOTTOM_TAB_SPACE,
 } from "@/routes/navigation/layouts/BottomTabScreenLayout";
 import { useDebounce } from "@/shared/hooks/useDebounce";
-import { AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
+import {
+  AdminAddIconButton,
+  AdminSearchField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
@@ -222,27 +225,15 @@ export default function NotificationScreen() {
                   placeholder="Tìm theo tiêu đề, nội dung..."
                 />
               </View>
-              <Pressable
-                accessibilityRole="button"
+              <AdminAddIconButton
                 accessibilityLabel="Tạo thông báo"
-                hitSlop={8}
                 onPress={() =>
                   toast.show({
                     message: "Tính năng tạo thông báo đang được phát triển.",
                     variant: "info",
                   })
                 }
-                style={({ pressed }) => [
-                  styles.createButton,
-                  pressed && styles.createButtonPressed,
-                ]}
-              >
-                <AppIcon
-                  icon={<Plus />}
-                  size={22}
-                  color={Colors.light.surface}
-                />
-              </Pressable>
+              />
             </View>
           </View>
         }

@@ -480,7 +480,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
 
       <BottomSheetWindow
         visible={studentSheet}
-        title="Chọn học viên"
+        title="Chọn học viên" keyboardAware={false}
         heightRatio={0.72}
         onClose={() => setStudentSheet(false)}
       >
@@ -515,7 +515,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
       </BottomSheetWindow>
       <BottomSheetWindow
         visible={planSheet}
-        title="Chọn gói học"
+        title="Chọn gói học" keyboardAware={false}
         onClose={() => setPlanSheet(false)}
       >
         <PickerSheetState

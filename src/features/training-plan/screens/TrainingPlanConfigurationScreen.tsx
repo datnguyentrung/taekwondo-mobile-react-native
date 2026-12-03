@@ -1,28 +1,25 @@
 import { useLocalSearchParams } from "expo-router";
 import { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { Plus } from "reicon-react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { Permission, useCan } from "@/features/authorization";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { useToast } from "@/shared/ui/Toast";
 import {
+  AdminAddIconButton,
   AdminButton,
   AdminChip,
   AdminEmptyState,
   AdminField,
   AdminListRow,
+  AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import {
-  FormField,
-  SegmentedTabs,
-} from "@/shared/ui/commerce/CommercePrimitives";
-import { Colors, radii } from "@/theme";
+import { SegmentedTabs } from "@/shared/ui/commerce/CommercePrimitives";
+import { Colors } from "@/theme";
 
 import type { SessionType } from "../api/trainingPlan.dto";
 import {
@@ -245,7 +242,7 @@ export function TrainingPlanConfigurationScreen() {
           />
           <View style={styles.searchRow}>
             <View style={styles.grow}>
-              <FormField
+              <AdminSearchField
                 value={search}
                 onChangeText={setSearch}
                 placeholder={
@@ -253,7 +250,6 @@ export function TrainingPlanConfigurationScreen() {
                     ? "Tìm loại yêu cầu"
                     : "Tìm tên add-on"
                 }
-                returnKeyType="search"
                 accessibilityLabel={
                   mode === "requirements"
                     ? "Tìm kiếm yêu cầu"
@@ -262,22 +258,10 @@ export function TrainingPlanConfigurationScreen() {
               />
             </View>
             {canCreate ? (
-              <Pressable
-                accessibilityRole="button"
+              <AdminAddIconButton
                 accessibilityLabel={createLabel}
-                hitSlop={8}
                 onPress={() => setSheet(mode)}
-                style={({ pressed }) => [
-                  styles.addButton,
-                  pressed && styles.addPressed,
-                ]}
-              >
-                <AppIcon
-                  icon={<Plus />}
-                  size={22}
-                  color={Colors.light.surface}
-                />
-              </Pressable>
+              />
             ) : null}
           </View>
           {mode === "requirements" ? (
@@ -485,17 +469,8 @@ const styles = StyleSheet.create({
     gap: 20,
   },
   loading: { alignItems: "center", paddingVertical: 48 },
-  searchRow: { flexDirection: "row", alignItems: "flex-end", gap: 12 },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
-  addButton: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.md,
-    backgroundColor: Colors.light.primary,
-  },
-  addPressed: { opacity: 0.82, transform: [{ scale: 0.97 }] },
   sheet: { gap: 16, paddingTop: 14, paddingBottom: 12 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

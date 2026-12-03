@@ -289,7 +289,7 @@ export default function KnowledgeWorkbenchScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 12 },
+  content: { padding: 16, gap: 16 },
   card: {
     backgroundColor: Colors.light.surface,
     borderRadius: radii.md,

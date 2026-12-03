@@ -101,7 +101,7 @@ export function DevelopmentFeaturesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 20 },
+  content: { padding: 16, gap: 16 },
   group: { gap: 10 },
   groupHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
   groupBar: { width: 3, height: 16, borderRadius: 2, backgroundColor: Colors.light.primary },

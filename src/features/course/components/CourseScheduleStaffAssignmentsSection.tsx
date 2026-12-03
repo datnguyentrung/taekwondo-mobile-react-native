@@ -25,6 +25,7 @@ import { AppIcon } from "@/shared/ui/AppIcon";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import type { FloatingActionItem } from "@/shared/ui/FloatingActionBar";
 import {
+  AdminAddIconButton,
   AdminButton,
   AdminChip,
   AdminField,
@@ -276,9 +277,10 @@ export function CourseScheduleStaffAssignmentsSection({
         <View style={styles.headerRow}>
           <ThemedText type="bodySmall" style={styles.heading}>Nhân sự phụ trách</ThemedText>
           {canCreate ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Thêm phân công" onPress={openCreate} style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}>
-              <AppIcon icon={<Plus />} size={20} color={Colors.light.surface} />
-            </Pressable>
+            <AdminAddIconButton
+              accessibilityLabel="Thêm phân công"
+              onPress={openCreate}
+            />
           ) : null}
         </View>
         {canRead && assignmentsQuery.isLoading ? <AdminLoadingState /> : null}

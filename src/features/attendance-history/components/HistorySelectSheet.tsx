@@ -75,7 +75,7 @@ export function HistorySelectSheet<T extends string | number>({
   return (
     <BottomSheetWindow
       visible={visible}
-      title={title}
+      title={title} keyboardAware={false}
       heightRatio={0.4}
       contentContainerStyle={styles.options}
       onClose={handleClose}

@@ -1,4 +1,5 @@
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
+import { AdminAddIconButton } from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -7,7 +8,7 @@ import { Colors, Spacing, radii } from "@/theme";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Plus, Trash6, Wifi, WifiOff } from "reicon-react-native";
+import { Trash6, Wifi, WifiOff } from "reicon-react-native";
 import { usePermissions } from '@/features/authorization';
 import { Permission } from '@/features/authorization/domain/permissions';
 import { mqttClient } from '@/infrastructure/mqtt/mqttClient';
@@ -75,7 +76,7 @@ export function DeviceManagementScreen() {
       onRefresh={async () => {
         await devices.refetch();
       }}
-      rightActions={canCreate ? [<Pressable key="create-device" accessibilityRole="button" accessibilityLabel="Đăng ký thiết bị" hitSlop={8} onPress={() => setCreateVisible(true)} style={styles.createButton}><AppIcon icon={<Plus />} size={22} color={Colors.light.surface} /></Pressable>] : []}
+      rightActions={canCreate ? [<AdminAddIconButton key="create-device" accessibilityLabel="Đăng ký thiết bị" onPress={() => setCreateVisible(true)} />] : []}
     >
       <View style={styles.content}>
         <View style={styles.summary}>

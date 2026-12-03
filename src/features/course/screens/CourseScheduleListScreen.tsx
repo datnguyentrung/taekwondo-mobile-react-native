@@ -14,7 +14,10 @@ import { useAddCourseSchedule, useCourseDetail, useDeleteCourseSchedule, useUpda
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
+import {
+  AdminAddIconButton,
+  AdminSearchField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { formatDateYMD } from "@/shared/utils/dateTime";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -111,14 +114,10 @@ export function CourseScheduleListScreen({ courseId }: { courseId: string }) {
               />
             </View>
             {canUpdate ? (
-              <Pressable
-                accessibilityRole="button"
+              <AdminAddIconButton
                 accessibilityLabel="Thêm lịch học"
                 onPress={() => setIsCreateOpen(true)}
-                style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
-              >
-                <AppIcon icon={<Plus />} size={24} color={Colors.light.surface} />
-              </Pressable>
+              />
             ) : null}
           </View>
         </View>
@@ -186,7 +185,7 @@ function matchesSearch(schedule: CourseScheduleView, search: string) {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.four, gap: 20 },
+  content: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.four, gap: 16 },
   header: { paddingBottom: Spacing.two },
   searchRow: { flexDirection: "row", alignItems: "center", gap: Spacing.three },
   searchField: { flex: 1, minWidth: 0 },

@@ -153,7 +153,7 @@ export function LeadDetailScreen({ leadId }: { leadId: string }) {
       {/* Sheet: Đổi người phụ trách */}
       <BottomSheetWindow
         visible={reassignOpen}
-        title="Đổi người phụ trách"
+        title="Đổi người phụ trách" keyboardAware={false}
         onClose={() => setReassignOpen(false)}
       >
         <View style={styles.sheetList}>

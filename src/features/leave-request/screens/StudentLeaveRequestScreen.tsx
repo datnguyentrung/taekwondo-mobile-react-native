@@ -37,10 +37,10 @@ export function StudentLeaveRequestScreen({ enrollmentId }: { enrollmentId: stri
         <PrimaryActionButton title="Gửi yêu cầu" disabled={!canSubmit} onPress={() => setConfirmSheet(true)} />
       </View>
     </StackScreenLayout>
-    <BottomSheetWindow visible={sourceSheet} title="Chọn buổi xin nghỉ" heightRatio={0.68} onClose={() => setSourceSheet(false)}>
+    <BottomSheetWindow visible={sourceSheet} title="Chọn buổi xin nghỉ" keyboardAware={false} heightRatio={0.68} onClose={() => setSourceSheet(false)}>
       {sources.data?.map((booking) => <Row key={booking.bookingId} title={`Buổi ${booking.classSessionId.slice(0, 8)}`} subtitle="Booking còn hiệu lực" onPress={() => { setLeaveBooking(booking); setMakeupSession(undefined); setSourceSheet(false); }} />)}
     </BottomSheetWindow>
-    <BottomSheetWindow visible={makeupSheet} title="Chọn buổi học bù" heightRatio={0.75} onClose={() => setMakeupSheet(false)}>
+    <BottomSheetWindow visible={makeupSheet} title="Chọn buổi học bù" keyboardAware={false} heightRatio={0.75} onClose={() => setMakeupSheet(false)}>
       {makeup.data?.map((session) => <Row key={session.classSessionId} title={`${session.sessionDate} · ${session.startTime}–${session.endTime}`} subtitle={`${session.courseName} · còn ${session.remainingCapacity} chỗ${session.bookable ? '' : ` · ${session.unavailableReason}`}`} disabled={!session.bookable} onPress={() => { setMakeupSession(session); setMakeupSheet(false); }} />)}
     </BottomSheetWindow>
     <BottomSheetWindow visible={confirmSheet} title="Xác nhận giữ chỗ" heightRatio={0.46} onClose={() => setConfirmSheet(false)} footer={<PrimaryActionButton title="Gửi đơn và giữ chỗ" loading={create.isPending} onPress={() => create.mutate()} />}>

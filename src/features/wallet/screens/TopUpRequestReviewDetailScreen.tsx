@@ -171,7 +171,7 @@ export function TopUpRequestReviewDetailScreen({ requestId }: { requestId?: stri
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 20, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 32 },
+  content: { gap: 16, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 32 },
   scrollCenter: { flexGrow: 1 },
   center: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 16 },
   proofCard: { gap: 12 },

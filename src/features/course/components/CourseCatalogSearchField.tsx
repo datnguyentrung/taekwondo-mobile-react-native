@@ -1,9 +1,9 @@
-import { FormField } from "@/shared/ui/commerce/CommercePrimitives";
+import {
+  AdminAddIconButton,
+  AdminSearchField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import type { CourseCatalogTab } from "@/features/course/domain/course.types";
-import { AppIcon } from "@/shared/ui/AppIcon";
-import { Colors, radii } from "@/theme";
-import { Plus } from "reicon-react-native";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { getCourseSearchPlaceholder } from "../utils/courseCatalogViewModel";
 
@@ -21,29 +21,19 @@ export function CourseCatalogSearchField({
   return (
     <View style={styles.row}>
       <View style={styles.field}>
-        <FormField
+        <AdminSearchField
           accessibilityLabel="Tìm kiếm khóa học"
           value={value}
           onChangeText={onChangeText}
           placeholder={getCourseSearchPlaceholder(tab)}
-          returnKeyType="search"
           clearButtonMode="while-editing"
         />
       </View>
       {onCreatePress ? (
-        <Pressable
-          accessibilityRole="button"
+        <AdminAddIconButton
           accessibilityLabel="Tạo khóa học"
-          hitSlop={8}
-          pressRetentionOffset={12}
           onPress={onCreatePress}
-          style={({ pressed }) => [
-            styles.createButton,
-            pressed ? styles.createButtonPressed : null,
-          ]}
-        >
-          <AppIcon icon={<Plus />} size={22} color={Colors.light.surface} />
-        </Pressable>
+        />
       ) : null}
     </View>
   );
@@ -52,22 +42,10 @@ export function CourseCatalogSearchField({
 const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "center",
     gap: 12,
   },
   field: {
     flex: 1,
-  },
-  createButton: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.md,
-    backgroundColor: Colors.light.primary,
-  },
-  createButtonPressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.97 }],
   },
 });

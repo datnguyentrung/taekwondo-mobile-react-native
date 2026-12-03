@@ -2,7 +2,10 @@ import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
+import {
+  AdminAddIconButton,
+  AdminSearchField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -121,23 +124,10 @@ export function TrainingPlanManagementScreen() {
                   />
                 </View>
                 {canCreate ? (
-                  <Pressable
-                    accessibilityRole="button"
+                  <AdminAddIconButton
                     accessibilityLabel="Tạo gói học"
-                    hitSlop={8}
-                    pressRetentionOffset={12}
                     onPress={() => setIsCreateOpen(true)}
-                    style={({ pressed }) => [
-                      styles.add,
-                      pressed && styles.addPressed,
-                    ]}
-                  >
-                    <AppIcon
-                      icon={<Plus />}
-                      size={22}
-                      color={Colors.light.surface}
-                    />
-                  </Pressable>
+                  />
                 ) : null}
               </View>
             </View>
