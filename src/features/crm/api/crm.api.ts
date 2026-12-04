@@ -58,10 +58,27 @@ export type CreateLeadPayload = {
   fullName: string;
   birthDate: string;
   phoneNumber: string;
+  email?: string | null;
   status: LeadStatus;
   note: string | null;
   referredByUserId: string | null;
   acquisitionSource: LeadAcquisitionSource;
+};
+
+export type UpdateLeadPayload = {
+  fullName: string;
+  birthDate: string;
+  phoneNumber: string;
+  email?: string | null;
+  status: LeadStatus;
+  assignedUserId?: string | null;
+  nextFollowUpAt?: string | null;
+  lastContactedAt?: string | null;
+  note: string | null;
+  convertedPersonId?: string | null;
+  convertedAt?: string | null;
+  acquisitionSource: LeadAcquisitionSource | null;
+  marketingContentId?: string | null;
 };
 
 export type ReferrerOption = {
@@ -166,6 +183,21 @@ export async function createLead(
 ): Promise<LeadDetail> {
   const { data } = await apiClient.post<LeadDetail>("/leads", payload);
   return data;
+}
+
+export async function updateLead(
+  leadId: string,
+  payload: UpdateLeadPayload,
+): Promise<LeadDetail> {
+  const { data } = await apiClient.put<LeadDetail>(`/leads/${leadId}`, payload);
+  return data;
+}
+
+export async function deleteLead(
+  leadId: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  await apiClient.delete(`/leads/${leadId}`, { signal });
 }
 
 export async function fetchLeadReferrers(params: {

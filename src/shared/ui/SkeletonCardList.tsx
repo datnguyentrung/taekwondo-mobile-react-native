@@ -10,7 +10,7 @@ import Animated, {
 import { Colors, effects, radii } from '@/theme';
 
 export interface SkeletonCardListProps {
-  variant?: 'branch' | 'schedule';
+  variant?: 'branch' | 'schedule' | 'lead';
   count?: number;
 }
 
@@ -44,6 +44,22 @@ export function SkeletonCardList({
                   <View style={[styles.bar, styles.barBadge]} />
                 </View>
                 <View style={[styles.bar, styles.barMedium]} />
+              </View>
+            </View>
+          ) : variant === 'lead' ? (
+            <View style={styles.lines}>
+              <View style={styles.leadHeaderRow}>
+                <View style={[styles.bar, styles.barTitle]} />
+                <View style={[styles.bar, styles.barBadge]} />
+              </View>
+              <View style={styles.leadHeaderRow}>
+                <View style={[styles.bar, styles.barShort]} />
+                <View style={[styles.bar, styles.barTag]} />
+              </View>
+              <View style={styles.leadDivider} />
+              <View style={styles.leadHeaderRow}>
+                <View style={[styles.bar, styles.barShort]} />
+                <View style={[styles.bar, styles.barShort]} />
               </View>
             </View>
           ) : (
@@ -119,5 +135,21 @@ const styles = StyleSheet.create({
   },
   barShort: {
     width: '42%',
+  },
+  barTag: {
+    width: 68,
+    height: 20,
+    borderRadius: 6,
+  },
+  leadHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  leadDivider: {
+    height: 1,
+    backgroundColor: '#F2F4F7',
+    marginVertical: 2,
   },
 });

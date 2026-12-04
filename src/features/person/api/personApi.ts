@@ -14,6 +14,9 @@ import type {
   PersonUpdateRequest,
 } from './person.dto';
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const personApi = {
   async list(params?: PersonSearchParams, options?: { signal?: AbortSignal }): Promise<PageResponse<PersonSimpleResponse>> {
     const response = await javaApi.get<PageResponse<PersonSimpleResponse>>('/persons', { params, signal: options?.signal });
@@ -23,8 +26,19 @@ export const personApi = {
     const response = await javaApi.get<PageResponse<PersonSearchItem>>('/persons', { params });
     return response.data;
   },
-  async get(personId: string): Promise<PersonResponse> {
-    const response = await javaApi.get<PersonResponse>(`/persons/${personId}`);
+  async get(personIdOrCode: string): Promise<PersonResponse> {
+    if (UUID_REGEX.test(personIdOrCode)) {
+      const response = await javaApi.get<PersonResponse>(
+        `/persons/${personIdOrCode}`,
+      );
+      return response.data;
+    }
+    return this.getByCode(personIdOrCode);
+  },
+  async getByCode(personCode: string): Promise<PersonResponse> {
+    const response = await javaApi.get<PersonResponse>(
+      `/persons/by-code/${encodeURIComponent(personCode)}`,
+    );
     return response.data;
   },
   async create(request: PersonCreateRequest): Promise<PersonResponse> {

@@ -3,6 +3,7 @@ import type { PageResponse } from '@/infrastructure/http/pagination.types';
 
 import type {
   CoursePurchaseCreateRequest,
+  CoursePurchaseHistoryGroupResponse,
   CoursePurchaseListParams,
   CoursePurchaseResponse,
   CoursePurchaseSimpleResponse,
@@ -24,6 +25,14 @@ export const coursePurchaseApi = {
   },
   async update(coursePurchaseId: string, request: CoursePurchaseUpdateRequest): Promise<CoursePurchaseResponse> {
     const response = await javaApi.put<CoursePurchaseResponse>(`/course-purchases/${coursePurchaseId}`, request);
+    return response.data;
+  },
+  async historyByPerson(
+    personId: string,
+  ): Promise<CoursePurchaseHistoryGroupResponse[]> {
+    const response = await javaApi.get<CoursePurchaseHistoryGroupResponse[]>(
+      `/course-purchases/history/persons/${personId}`,
+    );
     return response.data;
   },
   async remove(coursePurchaseId: string): Promise<void> {

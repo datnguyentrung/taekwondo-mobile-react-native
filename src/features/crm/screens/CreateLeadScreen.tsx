@@ -5,16 +5,20 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import {
   type LeadAcquisitionSource,
   LeadAcquisitionSourceContract,
+  type LeadStatus,
+  LeadStatusContract,
 } from "@/contract/java-enums";
 import { useAuthStore } from "@/features/authentication/store/auth.store";
 import { WheelColumn } from "@/features/person/components/PersonCreateSheet";
 import { useUsers } from "@/features/user/queries/userQueries";
+import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
   AdminButton,
   AdminEmptyState,
   AdminField,
   AdminListRow,
+  AdminLoadingState,
   AdminPickerField,
   AdminPickerSheet,
   AdminSearchField,
@@ -24,13 +28,19 @@ import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { useToast } from "@/shared/ui/Toast";
 import { Colors } from "@/theme";
 
-import type { ReferrerOption } from "../api/crm.api";
+import type { LeadDetail, ReferrerOption } from "../api/crm.api";
 import {
   buildLeadNote,
   DEFAULT_PARENT_WISHES,
   ParentWishesField,
+  parseLeadNote,
 } from "../components/ParentWishesField";
-import { useCreateLeadMutation } from "../queries/crm.queries";
+import { getLeadStatusBadge } from "../domain/leadList.domain";
+import {
+  useCreateLeadMutation,
+  useLeadDetailQuery,
+  useUpdateLeadMutation,
+} from "../queries/crm.queries";
 
 export { buildLeadNote, DEFAULT_PARENT_WISHES };
 
@@ -38,14 +48,26 @@ export function normalizePhoneNumber(raw: string): string {
   return raw.replace(/[^\d+]/g, "").slice(0, 20);
 }
 
-export function CreateLeadScreen() {
+export interface CreateLeadScreenProps {
+  leadId?: string;
+}
+
+export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
+  const isEditing = Boolean(leadId);
   const router = useRouter();
   const toast = useToast();
   const currentUser = useAuthStore((s) => s.user);
   const createMutation = useCreateLeadMutation();
+  const updateMutation = useUpdateLeadMutation();
+  const detailQuery = useLeadDetailQuery(leadId ?? "");
+  const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
+  const [hydratedLeadId, setHydratedLeadId] = useState<string | null>(null);
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState<LeadStatus>("NEW");
+  const [statusPickerOpen, setStatusPickerOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [year, setYear] = useState(2000);
   const [month, setMonth] = useState(1);
@@ -102,6 +124,56 @@ export function CreateLeadScreen() {
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
+  const hasChanges = useMemo(() => {
+    if (!isEditing || !detailQuery.data) return true;
+    const original = detailQuery.data;
+    const currentNote = buildLeadNote(selectedWishes, otherWish, otherSelected) ?? "";
+    const originalNote = original.note?.trim() ?? "";
+
+    return (
+      fullName.trim() !== (original.fullName ?? "").trim() ||
+      birthDate.trim() !== (original.birthDate ?? "").trim() ||
+      normalizePhoneNumber(phoneNumber) !==
+        normalizePhoneNumber(original.phoneNumber ?? "") ||
+      email.trim() !== (original.email ?? "").trim() ||
+      status !== (original.status ?? "NEW") ||
+      currentNote !== originalNote ||
+      acquisitionSource !== (original.acquisitionSource ?? "DIRECT")
+    );
+  }, [
+    acquisitionSource,
+    birthDate,
+    detailQuery.data,
+    email,
+    fullName,
+    isEditing,
+    otherSelected,
+    otherWish,
+    phoneNumber,
+    selectedWishes,
+    status,
+  ]);
+
+  const applyLeadSnapshot = (lead: LeadDetail) => {
+    setFullName(lead.fullName ?? "");
+    setBirthDate(lead.birthDate ?? "");
+    setPhoneNumber(lead.phoneNumber ?? "");
+    setEmail(lead.email ?? "");
+    setStatus(lead.status ?? "NEW");
+    const parsed = parseLeadNote(lead.note);
+    setSelectedWishes(parsed.selectedWishes);
+    setOtherSelected(parsed.otherSelected);
+    setOtherWish(parsed.otherWish);
+    setAcquisitionSource(lead.acquisitionSource ?? "DIRECT");
+  };
+
+  useEffect(() => {
+    if (!isEditing || !detailQuery.data) return;
+    if (hydratedLeadId === detailQuery.data.leadId) return;
+    applyLeadSnapshot(detailQuery.data);
+    setHydratedLeadId(detailQuery.data.leadId);
+  }, [detailQuery.data, hydratedLeadId, isEditing]);
+
   const toggleWish = (wish: string) => {
     setSelectedWishes((prev) =>
       prev.includes(wish) ? prev.filter((w) => w !== wish) : [...prev, wish],
@@ -109,9 +181,16 @@ export function CreateLeadScreen() {
   };
 
   const resetForm = () => {
+    if (isEditing && detailQuery.data) {
+      applyLeadSnapshot(detailQuery.data);
+      toast.show({ message: "Đã hoàn tác thay đổi.", variant: "info" });
+      return;
+    }
     setFullName("");
     setBirthDate("");
     setPhoneNumber("");
+    setEmail("");
+    setStatus("NEW");
     setSelectedWishes([]);
     setOtherSelected(false);
     setOtherWish("");
@@ -157,20 +236,48 @@ export function CreateLeadScreen() {
     }
 
     try {
-      await createMutation.mutateAsync({
-        fullName: trimmedName,
-        birthDate: trimmedBirth,
-        phoneNumber: normalizedPhone,
-        status: "NEW",
-        note: buildLeadNote(selectedWishes, otherWish),
-        referredByUserId: referrer?.userId ?? null,
-        acquisitionSource,
-      });
-      toast.show({ message: "Đã thêm ghi danh mới.", variant: "success" });
+      const noteValue = buildLeadNote(selectedWishes, otherWish, otherSelected);
+      if (isEditing && leadId && detailQuery.data) {
+        const existing = detailQuery.data;
+        await updateMutation.mutateAsync({
+          leadId,
+          payload: {
+            fullName: trimmedName,
+            birthDate: trimmedBirth,
+            phoneNumber: normalizedPhone,
+            email: email.trim() || null,
+            status,
+            assignedUserId: existing.assignedUserId,
+            nextFollowUpAt: existing.nextFollowUpAt,
+            lastContactedAt: existing.lastContactedAt,
+            note: noteValue,
+            convertedPersonId: existing.convertedPersonId,
+            convertedAt: existing.convertedAt,
+            acquisitionSource,
+            marketingContentId: existing.marketingContentId,
+          },
+        });
+        toast.show({ message: "Đã cập nhật ghi danh.", variant: "success" });
+      } else {
+        await createMutation.mutateAsync({
+          fullName: trimmedName,
+          birthDate: trimmedBirth,
+          phoneNumber: normalizedPhone,
+          email: email.trim() || null,
+          status: "NEW",
+          note: noteValue,
+          referredByUserId: referrer?.userId ?? null,
+          acquisitionSource,
+        });
+        toast.show({ message: "Đã thêm ghi danh mới.", variant: "success" });
+      }
       router.back();
-    } catch {
+    } catch (error) {
       toast.show({
-        message: "Không thể lưu ghi danh. Vui lòng thử lại.",
+        message: getApiErrorMessage(
+          error,
+          "Không thể lưu ghi danh. Vui lòng thử lại.",
+        ),
         variant: "error",
       });
     }
@@ -179,27 +286,38 @@ export function CreateLeadScreen() {
   return (
     <>
       <StackScreenLayout
-        title="Thêm ghi danh"
+        title={isEditing ? "Chỉnh sửa ghi danh" : "Thêm ghi danh"}
         keyboardAware
+        refreshEnabled={false}
         floatingContent={
           <FloatingActionBar
             actions={[
               {
                 label: "Hoàn tác",
                 variant: "secondary",
-                disabled: createMutation.isPending,
+                disabled:
+                  isSubmitting ||
+                  (isEditing && (detailQuery.isLoading || !hasChanges)),
                 onPress: resetForm,
               },
               {
-                label: "Lưu ghi danh",
+                label: isEditing ? "Lưu thay đổi" : "Lưu ghi danh",
                 variant: "primary",
-                loading: createMutation.isPending,
+                loading: isSubmitting,
+                disabled:
+                  isSubmitting ||
+                  (isEditing && (detailQuery.isLoading || !hasChanges)),
                 onPress: () => void handleSubmit(),
               },
             ]}
           />
         }
       >
+        {isEditing && detailQuery.isLoading ? (
+          <View style={styles.content}>
+            <AdminLoadingState />
+          </View>
+        ) : (
         <View style={styles.content}>
           <AdminField
             label="Họ tên *"
@@ -225,6 +343,23 @@ export function CreateLeadScreen() {
             keyboardType="phone-pad"
           />
 
+          <AdminField
+            label="Email"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="example@email.com"
+            keyboardType="email-address"
+          />
+
+          {isEditing ? (
+            <AdminPickerField
+              label="Trạng thái"
+              valueLabel={getLeadStatusBadge(status).label}
+              placeholder="Chọn trạng thái"
+              onPress={() => setStatusPickerOpen(true)}
+            />
+          ) : null}
+
           <ParentWishesField
             selectedWishes={selectedWishes}
             onToggleWish={toggleWish}
@@ -234,12 +369,14 @@ export function CreateLeadScreen() {
             onChangeOtherWish={setOtherWish}
           />
 
-          <AdminPickerField
-            label="Người giới thiệu"
-            valueLabel={referrer?.displayName}
-            placeholder="Chọn người giới thiệu"
-            onPress={() => setReferrerPickerOpen(true)}
-          />
+          {!isEditing ? (
+            <AdminPickerField
+              label="Người giới thiệu"
+              valueLabel={referrer?.displayName}
+              placeholder="Chọn người giới thiệu"
+              onPress={() => setReferrerPickerOpen(true)}
+            />
+          ) : null}
 
           <AdminPickerField
             label="Nền tảng tiếp cận"
@@ -250,6 +387,7 @@ export function CreateLeadScreen() {
             onPress={() => setSourcePickerOpen(true)}
           />
         </View>
+        )}
       </StackScreenLayout>
 
       <BottomSheetWindow
@@ -346,6 +484,18 @@ export function CreateLeadScreen() {
           setAcquisitionSource(value as LeadAcquisitionSource)
         }
         onClose={() => setSourcePickerOpen(false)}
+      />
+
+      <AdminPickerSheet
+        visible={statusPickerOpen}
+        title="Trạng thái ghi danh"
+        options={LeadStatusContract.options.map((option) => ({
+          value: option.code,
+          label: getLeadStatusBadge(option.code).label,
+        }))}
+        selectedValue={status}
+        onSelect={(value) => setStatus(value as LeadStatus)}
+        onClose={() => setStatusPickerOpen(false)}
       />
     </>
   );

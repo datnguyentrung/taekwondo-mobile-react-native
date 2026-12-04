@@ -7,14 +7,17 @@ import {
   type CreateLeadPayload,
   type CreateTrialRegistrationPayload,
   type TrialRegistrationListParams,
+  type UpdateLeadPayload,
   type UpdateTrialRegistrationPayload,
   createLead,
   createTrialRegistration,
+  deleteLead,
   fetchLeadById,
   fetchLeadReferrers,
   fetchLeads,
   fetchTrialRegistrationById,
   fetchTrialRegistrations,
+  updateLead,
   updateTrialRegistration,
 } from "../api/crm.api";
 
@@ -91,6 +94,53 @@ export function useCreateLeadMutation() {
   return useMutation({
     mutationFn: (payload: CreateLeadPayload) => createLead(payload),
     onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: crmKeys.all(tenantId) }),
+        queryClient.invalidateQueries({ queryKey: ["marketing", tenantId] }),
+      ]);
+    },
+  });
+}
+
+export function useUpdateLeadMutation() {
+  const tenantId = useCrmTenantId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      leadId,
+      payload,
+    }: {
+      leadId: string;
+      payload: UpdateLeadPayload;
+    }) => updateLead(leadId, payload),
+    onSuccess: async (updated, variables) => {
+      queryClient.setQueryData(
+        crmKeys.leadDetail(tenantId, variables.leadId),
+        updated,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: crmKeys.all(tenantId) }),
+        queryClient.invalidateQueries({ queryKey: ["marketing", tenantId] }),
+      ]);
+    },
+  });
+}
+
+export function useDeleteLeadMutation() {
+  const tenantId = useCrmTenantId();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      leadId,
+      signal,
+    }: {
+      leadId: string;
+      signal?: AbortSignal;
+    }) => deleteLead(leadId, signal),
+    onSuccess: async (_data, variables) => {
+      queryClient.removeQueries({
+        queryKey: crmKeys.leadDetail(tenantId, variables.leadId),
+      });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: crmKeys.all(tenantId) }),
         queryClient.invalidateQueries({ queryKey: ["marketing", tenantId] }),

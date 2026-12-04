@@ -27,3 +27,27 @@ export interface CoursePurchaseListParams {
   size?: number;
   sort?: string | string[];
 }
+
+export interface CoursePurchaseCourseBrief {
+  courseId: string;
+  name: string;
+  level?: string | null;
+  status?: string | null;
+}
+
+export interface CoursePurchaseBriefResponse {
+  coursePurchaseId: string;
+  studentEnrollmentId?: string | null;
+  trainingPlanId: string;
+  trainingPlanName: string;
+  debitTransactionId: string;
+  purchasedAt: string;
+  startDate?: string | null;
+  endDate?: string | null;
+  enrollmentStatus?: string | null;
+}
+
+export interface CoursePurchaseHistoryGroupResponse {
+  course: CoursePurchaseCourseBrief;
+  purchases: CoursePurchaseBriefResponse[];
+}

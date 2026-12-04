@@ -356,11 +356,11 @@ export function EnrollmentTab({
             filteredLeads.map((lead, idx) => {
               const statusMeta = LEAD_STATUS_META[lead.status];
               const statusColor =
-                statusMeta.tone === "success"
+                statusMeta?.tone === "success"
                   ? Colors.light.success
-                  : statusMeta.tone === "error"
+                  : statusMeta?.tone === "error"
                     ? Colors.light.error
-                    : statusMeta.tone === "warning"
+                    : statusMeta?.tone === "warning"
                       ? Colors.light.warning
                       : Colors.light.textSecondary;
 
@@ -395,7 +395,7 @@ export function EnrollmentTab({
                     >
                       {lead.status === "trial_in_progress"
                         ? `Đã tập thử ${lead.trialProgress}`
-                        : statusMeta.label}
+                        : (statusMeta?.label ?? lead.status)}
                     </ThemedText>
                   </View>
                   <View style={styles.leadRight}>

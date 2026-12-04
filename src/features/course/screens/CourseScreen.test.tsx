@@ -16,6 +16,17 @@ jest.mock("@tanstack/react-query", () => ({
   useQuery: () => ({
     data: { content: [] },
     isLoading: false,
+    isRefetching: false,
+    refetch: jest.fn(),
+  }),
+  useInfiniteQuery: () => ({
+    data: { pages: [{ content: [], last: true, totalPages: 1 }] },
+    isLoading: false,
+    isError: false,
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: jest.fn(),
+    refetch: jest.fn(),
   }),
   useQueryClient: () => ({
     setQueryData: mockSetQueryData,
@@ -23,8 +34,48 @@ jest.mock("@tanstack/react-query", () => ({
   }),
 }));
 
+jest.mock("@/routes/navigation/components/DefaultHeaderActions", () => ({
+  DefaultHeaderActions: () => null,
+}));
+
+jest.mock("@/routes/navigation/components/HeaderActionButton", () => {
+  const React = require("react");
+  const { Pressable, Text } = require("react-native");
+  return {
+    HeaderActionButton: ({
+      label,
+      onPress,
+    }: {
+      label: string;
+      onPress?: () => void;
+    }) =>
+      React.createElement(
+        Pressable,
+        { accessibilityLabel: label, onPress },
+        React.createElement(Text, null, label),
+      ),
+  };
+});
+
+jest.mock("@/shared/ui/BottomSheetWindow", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  return {
+    BottomSheetWindow: ({ children }: { children?: React.ReactNode }) =>
+      React.createElement(View, null, children),
+  };
+});
+
+jest.mock("@/features/authentication", () => ({
+  useAuthSession: () => ({ activeContext: { personId: "person-1" } }),
+}));
+
 jest.mock("@/features/authorization", () => ({
-  Permission: { COURSE_CREATE: "COURSE_CREATE" },
+  Permission: {
+    COURSE_CREATE: "COURSE_CREATE",
+    COURSE_UPDATE: "COURSE_UPDATE",
+    COURSE_DELETE: "COURSE_DELETE",
+  },
   useCan: () => mockCanCreateCourse,
 }));
 

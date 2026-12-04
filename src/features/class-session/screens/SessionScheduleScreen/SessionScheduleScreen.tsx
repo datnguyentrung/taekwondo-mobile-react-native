@@ -156,6 +156,7 @@ export default function SessionScheduleScreen() {
         activeTab="schedule"
         contentContainerStyle={styles.layoutContent}
         scrollEnabled={false}
+        rightActions={[]}
       >
         <View style={styles.fixedHeader}>
           <ExpandableCalendarStrip
@@ -170,6 +171,7 @@ export default function SessionScheduleScreen() {
         <ScrollView
           ref={scrollViewRef}
           style={styles.scrollList}
+          alwaysBounceVertical
           contentContainerStyle={[
             styles.scrollContent,
             { paddingBottom: BOTTOM_TAB_SPACE + Math.max(insets.bottom, 10) },
@@ -281,6 +283,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 20,
     paddingTop: 16,
   },

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { isAxiosError } from "axios";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
-import { ACTIVITIES_GROUPS } from "../components/activities.constants";
+import { DEVELOPMENT_FEATURE_GROUPS } from "../components/activities.constants";
 import { useFeatureFlags, useUpdateFeatureFlag, retryFeatureFlagSync } from "../featureFlags";
 import { useAuthSession } from "@/features/authentication";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -20,7 +20,7 @@ export function DevelopmentFeaturesScreen() {
   const update = useUpdateFeatureFlag();
   const toast = useToast();
   const [search, setSearch] = useState("");
-  const action = ACTIVITIES_GROUPS.flatMap((group) => group.actions).find((item) => item.id === id);
+  const action = DEVELOPMENT_FEATURE_GROUPS.flatMap((group) => group.actions).find((item) => item.id === id);
   const toggle = async (featureId: string, label: string, enabled: boolean) => {
     try {
       await update.mutateAsync({ id: featureId, enabled });
@@ -60,7 +60,7 @@ export function DevelopmentFeaturesScreen() {
         ) : <AdminEmptyState message="Không tìm thấy tính năng." /> : (
           <>
             <AdminSearchField value={search} onChangeText={setSearch} placeholder="Tìm tính năng" />
-            {ACTIVITIES_GROUPS.map((group) => {
+            {DEVELOPMENT_FEATURE_GROUPS.map((group) => {
               const actions = group.actions.filter((item) => item.label.toLocaleLowerCase("vi-VN").includes(search.trim().toLocaleLowerCase("vi-VN")));
               if (!actions.length) return null;
               return <View key={group.title} style={styles.group}>
@@ -92,7 +92,7 @@ export function DevelopmentFeaturesScreen() {
                 </AdminCard>
               </View>;
             })}
-            {search.trim() && !ACTIVITIES_GROUPS.some((group) => group.actions.some((item) => item.label.toLocaleLowerCase("vi-VN").includes(search.trim().toLocaleLowerCase("vi-VN")))) ? <AdminEmptyState message="Không tìm thấy tính năng." /> : null}
+            {search.trim() && !DEVELOPMENT_FEATURE_GROUPS.some((group) => group.actions.some((item) => item.label.toLocaleLowerCase("vi-VN").includes(search.trim().toLocaleLowerCase("vi-VN")))) ? <AdminEmptyState message="Không tìm thấy tính năng." /> : null}
           </>
         )}
       </View>

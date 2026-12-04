@@ -1,7 +1,6 @@
 import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -24,14 +23,23 @@ import {
   MultiSelectFilterContent,
   type MultiSelectFilterGroup,
 } from "@/shared/ui/MultiSelectFilterContent";
+import { SkeletonCardList } from "@/shared/ui/SkeletonCardList";
 import {
   AdminAddIconButton,
+  AdminButton,
+  AdminCard,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, activeEffect, radii } from "@/theme";
+import { Colors } from "@/theme";
 
-import { useCrmTenantId, useLeadsQuery } from "../queries/crm.queries";
+import { LeadListCard } from "../components/LeadListCard";
+import {
+  filterLeadsLocally,
+  getLeadStatusBadge,
+  sortLeadsForList,
+} from "../domain/leadList.domain";
+import { useLeadsQuery } from "../queries/crm.queries";
 import { Tuning } from "reicon-react-native";
 
 type LeadsScreenProps = {
@@ -43,7 +51,6 @@ export function LeadsScreen({
   initialStatus,
   initialSource,
 }: LeadsScreenProps) {
-  const tenantId = useCrmTenantId();
   const canCreate = useCan(Permission.LEAD_CREATE);
 
   const [search, setSearch] = useState("");
@@ -77,15 +84,20 @@ export function LeadsScreen({
     size: 20,
   });
 
-  const leads = query.data?.content ?? [];
+  const rawLeads = query.data?.content ?? [];
+  const leads = useMemo(
+    () => sortLeadsForList(filterLeadsLocally(rawLeads, search)),
+    [rawLeads, search],
+  );
   const appliedFilterCount = Number(Boolean(status)) + Number(Boolean(source));
+  const hasActiveFilterOrSearch = Boolean(search.trim()) || appliedFilterCount > 0;
   const filterGroups: MultiSelectFilterGroup[] = [
     {
       key: "status",
       title: "Trạng thái",
       options: LeadStatusContract.options.map((option) => ({
         value: option.code,
-        label: option.label,
+        label: getLeadStatusBadge(option.code).label,
       })),
       selectedValues: draftStatus ? [draftStatus] : [],
       onToggle: (value) => {
@@ -186,48 +198,60 @@ export function LeadsScreen({
           </View>
         }
         renderItem={({ item }) => (
-          <Pressable
-            onPress={() => router.push(`/marketing/leads/${item.leadId}`)}
-            style={({ pressed }) => [
-              styles.card,
-              activeEffect(pressed, "pressedScale"),
-            ]}
-          >
-            <View style={styles.cardTop}>
-              <ThemedText style={styles.name}>{item.fullName}</ThemedText>
-              <ThemedText type="caption" style={styles.badge}>
-                {LeadStatusContract.getLabel(item.status)}
-              </ThemedText>
-            </View>
-            <ThemedText type="caption" style={styles.meta}>
-              {item.phoneNumber}
-              {item.referredByUserName
-                ? ` • GT: ${item.referredByUserName}`
-                : ""}
-            </ThemedText>
-          </Pressable>
+          <LeadListCard
+            lead={item}
+            onPress={() =>
+              router.push(
+                `/marketing/leads/${item.leadId}?name=${encodeURIComponent(item.fullName)}`,
+              )
+            }
+          />
         )}
         ListEmptyComponent={
           query.isLoading ? (
-            <ActivityIndicator
-              style={styles.loader}
-              color={Colors.light.primary}
-            />
+            <SkeletonCardList variant="lead" count={4} />
           ) : query.isError ? (
-            <Pressable
-              onPress={() => void query.refetch()}
-              style={styles.emptyBox}
-            >
-              <ThemedText style={styles.errorText}>
-                Không tải được danh sách ghi danh. Chạm để thử lại.
+            <AdminCard style={styles.emptyCard}>
+              <ThemedText type="bodySmall" style={styles.errorText}>
+                Không tải được danh sách ghi danh. Vui lòng thử lại.
               </ThemedText>
-            </Pressable>
+              <AdminButton
+                label="Thử lại"
+                variant="secondary"
+                onPress={() => void query.refetch()}
+              />
+            </AdminCard>
+          ) : hasActiveFilterOrSearch ? (
+            <AdminCard style={styles.emptyCard}>
+              <ThemedText type="bodySmall" style={styles.meta}>
+                Không tìm thấy hồ sơ ghi danh phù hợp.
+              </ThemedText>
+              <AdminButton
+                label="Xóa bộ lọc"
+                variant="secondary"
+                onPress={() => {
+                  setSearch("");
+                  setStatus(undefined);
+                  setSource(undefined);
+                  setDraftStatus(undefined);
+                  setDraftSource(undefined);
+                  setPage(0);
+                }}
+              />
+            </AdminCard>
           ) : (
-            <View style={styles.emptyBox}>
-              <ThemedText style={styles.meta}>
-                Chưa có hồ sơ ghi danh phù hợp.
+            <AdminCard style={styles.emptyCard}>
+              <ThemedText type="bodySmall" style={styles.meta}>
+                Chưa có hồ sơ ghi danh nào.
               </ThemedText>
-            </View>
+              {canCreate ? (
+                <AdminButton
+                  label="+ Thêm ghi danh"
+                  variant="primary"
+                  onPress={() => router.push("/marketing/leads/create")}
+                />
+              ) : null}
+            </AdminCard>
           )
         }
         ListFooterComponent={
@@ -288,25 +312,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   searchField: { flex: 1, minWidth: 0 },
-  loader: { marginTop: 32 },
-  card: {
-    backgroundColor: Colors.light.surface,
-    borderRadius: radii.lg,
-    padding: 14,
-    gap: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.light.divider,
-  },
-  cardTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
+  emptyCard: {
     alignItems: "center",
+    gap: 12,
+    paddingVertical: 24,
   },
-  name: { fontWeight: "700", fontSize: 16 },
-  badge: { color: Colors.light.primary, fontWeight: "700" },
   meta: { color: Colors.light.textSecondary },
-  emptyBox: { paddingVertical: 32, alignItems: "center" },
-  errorText: { color: Colors.light.primary },
+  errorText: { color: Colors.light.error },
   pagination: {
     flexDirection: "row",
     justifyContent: "space-between",

@@ -11,8 +11,8 @@ import {
   Setting,
   ShieldUser,
   SignalStream,
-  Teacher,
   Target,
+  Teacher,
   TrendUp,
   Users2,
   VideoPlay,
@@ -21,7 +21,7 @@ import {
 
 export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
   {
-    title: "Hoạt động & thành tích",
+    title: "Đào tạo & hoạt động",
     actions: [
       {
         id: "attendance-history",
@@ -40,11 +40,6 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         label: "Đối kháng",
         icon: <Target />,
       },
-    ],
-  },
-  {
-    title: "Quản lý đào tạo",
-    actions: [
       {
         id: "student-list",
         label: "Học viên",
@@ -71,7 +66,7 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
     ],
   },
   {
-    title: "Vận hành",
+    title: "Vận hành & Marketing",
     actions: [
       {
         id: "branch-list",
@@ -84,11 +79,6 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         icon: <SignalStream />,
         requiredPermissions: [Permission.DEVICE_READ],
       },
-    ],
-  },
-  {
-    title: "Quản lý Marketing",
-    actions: [
       {
         id: "marketing-overview",
         label: "Tổng quan",
@@ -146,3 +136,21 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
     ],
   },
 ];
+
+// Includes features opened within another screen rather than from the activity grid.
+export const DEVELOPMENT_FEATURE_GROUPS: ActivitiesActionGroup[] =
+  ACTIVITIES_GROUPS.map((group) =>
+    group.actions.some((action) => action.id === "attendance-history")
+      ? {
+          ...group,
+          actions: [
+            ...group.actions,
+            {
+              id: "training-score",
+              label: "Điểm rèn luyện",
+              icon: <Ranking />,
+            },
+          ],
+        }
+      : group,
+  );

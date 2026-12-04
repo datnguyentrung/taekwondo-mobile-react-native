@@ -34,6 +34,8 @@ export type UseAttendanceHistoryQueryParams = {
   mode: AttendanceHistoryMode;
   filters: HistoryFilterState;
   courseId?: string;
+  leadId?: string;
+  trialRegistrationId?: string;
   dateRangeOverride?: HistoryDateRange;
   enabled?: boolean;
 };
@@ -50,6 +52,8 @@ export function useAttendanceHistoryQuery({
   mode,
   filters,
   courseId,
+  leadId,
+  trialRegistrationId,
   dateRangeOverride,
   enabled = true,
 }: UseAttendanceHistoryQueryParams): UseAttendanceHistoryQueryResult {
@@ -79,7 +83,17 @@ export function useAttendanceHistoryQuery({
 
   const queryKey = useMemo(() => {
     if (mode === 'trial') {
-      return ['crm', tenantId, 'trials', 'history', dateRange, filters, courseId];
+      return [
+        'crm',
+        tenantId,
+        'trials',
+        'history',
+        dateRange,
+        filters,
+        courseId,
+        leadId,
+        trialRegistrationId,
+      ];
     }
     if (courseId) {
       return ['session-attendances', 'course', courseId, dateRange, filters];
@@ -96,7 +110,16 @@ export function useAttendanceHistoryQuery({
       'server-filter',
       filters,
     ];
-  }, [courseId, dateRange, mode, strategy, filters, tenantId]);
+  }, [
+    courseId,
+    dateRange,
+    mode,
+    strategy,
+    filters,
+    tenantId,
+    leadId,
+    trialRegistrationId,
+  ]);
 
   const queryFn = async (): Promise<HistoryRecordViewModel[]> => {
     if (mode === 'trial') {
@@ -104,6 +127,7 @@ export function useAttendanceHistoryQuery({
         fromDate: dateRange?.from,
         toDate: dateRange?.to,
         courseId,
+        leadId,
         branchIds: filters.branchIds.length ? filters.branchIds : undefined,
         shifts: filters.shifts.length ? filters.shifts : undefined,
         weekdays: filters.weekdays.length ? filters.weekdays : undefined,
@@ -114,7 +138,11 @@ export function useAttendanceHistoryQuery({
         page: 0,
         size: 50,
       });
-      return (res?.content ?? []).map(mapTrialRegistrationToHistoryRecord);
+      const items = res?.content ?? [];
+      const filtered = trialRegistrationId
+        ? items.filter((item) => item.trialRegistrationId === trialRegistrationId)
+        : items;
+      return filtered.map(mapTrialRegistrationToHistoryRecord);
     }
     if (mode === 'student') {
       if (courseId) {

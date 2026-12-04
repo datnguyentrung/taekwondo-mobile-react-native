@@ -14,19 +14,40 @@ export const courseCatalogKeys = {
   detail: (courseId: string) => [...courseCatalogKeys.all, courseId] as const,
 };
 
-export function useCourseCatalog(tab: CourseCatalogTab, search: string) {
+export function useCourseCatalog(
+  tabOrTabs: CourseCatalogTab | readonly CourseCatalogTab[],
+  search: string,
+) {
   const queryClient = useQueryClient();
-  const status = tab === "registration" ? "OPEN" : tab === "active" ? "ACTIVE" : undefined;
+  const tabs = useMemo(
+    () => (Array.isArray(tabOrTabs) ? tabOrTabs : [tabOrTabs]) as readonly CourseCatalogTab[],
+    [tabOrTabs],
+  );
+  const singleTab = tabs.length === 1 ? tabs[0] : undefined;
+  const status =
+    singleTab === "registration"
+      ? "OPEN"
+      : singleTab === "active"
+        ? "ACTIVE"
+        : undefined;
   const normalizedSearch = search.trim();
   const query = useInfinitePageQuery({
-    queryKey: [...courseCatalogKeys.list(), "infinite", { tab, status, search: normalizedSearch || undefined }],
-    fetchPage: ({ page, size, signal }) => courseApi.list({ page, size, status, search: normalizedSearch || undefined, sort: "name,asc" }, { signal }),
+    queryKey: [
+      ...courseCatalogKeys.list(),
+      "infinite",
+      { tabs, status, search: normalizedSearch || undefined },
+    ],
+    fetchPage: ({ page, size, signal }) =>
+      courseApi.list(
+        { page, size, status, search: normalizedSearch || undefined, sort: "name,asc" },
+        { signal },
+      ),
     getItemId: (course) => course.courseId,
   });
   const courses = useMemo(() => {
     const rawList = query.items.map((item) => mapCourseApiToView(item));
-    return rawList.filter((course) => course.catalogStatus === tab);
-  }, [query.items, tab]);
+    return rawList.filter((course) => tabs.includes(course.catalogStatus));
+  }, [query.items, tabs]);
   const registerCreatedCourse = useCallback(
     async (createdCourse: CourseResponse) => {
       queryClient.setQueryData(

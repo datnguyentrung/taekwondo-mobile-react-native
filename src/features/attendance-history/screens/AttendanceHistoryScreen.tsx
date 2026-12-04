@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Calendar, Tuning, X } from "reicon-react-native";
 
+import { useFeatureFlag } from "@/features/activities";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -45,6 +46,9 @@ type AttendanceHistoryScreenProps = {
   mode: AttendanceHistoryMode;
   initialCourseId?: string;
   initialCourseName?: string;
+  initialLeadId?: string;
+  initialLeadName?: string;
+  initialTrialRegistrationId?: string;
   initialFrom?: string;
   initialTo?: string;
 };
@@ -109,15 +113,28 @@ export default function AttendanceHistoryScreen({
   mode,
   initialCourseId,
   initialCourseName,
+  initialLeadId,
+  initialLeadName,
+  initialTrialRegistrationId,
   initialFrom,
   initialTo,
 }: AttendanceHistoryScreenProps) {
+  const trainingScoreEnabled = useFeatureFlag("training-score") !== false;
   const [activeCourseId, setActiveCourseId] = useState<string | undefined>(
     initialCourseId,
   );
   const [activeCourseName, setActiveCourseName] = useState<string | undefined>(
     initialCourseName,
   );
+  const [activeLeadId, setActiveLeadId] = useState<string | undefined>(
+    initialLeadId,
+  );
+  const [activeLeadName, setActiveLeadName] = useState<string | undefined>(
+    initialLeadName,
+  );
+  const [activeTrialRegistrationId, setActiveTrialRegistrationId] = useState<
+    string | undefined
+  >(initialTrialRegistrationId);
   const initialYear = getInitialYear(initialFrom);
   const initialQuarter = getInitialQuarter(initialFrom);
   const [selectedYear, setSelectedYear] = useState<number | undefined>(
@@ -137,7 +154,11 @@ export default function AttendanceHistoryScreen({
   const initialDateRange =
     initialFrom && initialTo ? { from: initialFrom, to: initialTo } : undefined;
   const [routeDateRange, setRouteDateRange] = useState(initialDateRange);
-  const hasInitialServerFilter = Boolean(activeCourseId && initialDateRange);
+  const hasInitialServerFilter = Boolean(
+    (activeCourseId && initialDateRange) ||
+      activeLeadId ||
+      activeTrialRegistrationId,
+  );
   const [hasSearched, setHasSearched] = useState(hasInitialServerFilter);
   const historyActive = hasSearched || hasInitialServerFilter;
   const [scoreVisible, setScoreVisible] = useState(false);
@@ -170,6 +191,8 @@ export default function AttendanceHistoryScreen({
     mode,
     filters,
     courseId: activeCourseId,
+    leadId: activeLeadId,
+    trialRegistrationId: activeTrialRegistrationId,
     dateRangeOverride: routeDateRange,
     enabled: historyActive,
   });
@@ -177,6 +200,12 @@ export default function AttendanceHistoryScreen({
   const handleClearCourseScope = () => {
     setActiveCourseId(undefined);
     setActiveCourseName(undefined);
+  };
+
+  const handleClearTrialScope = () => {
+    setActiveLeadId(undefined);
+    setActiveLeadName(undefined);
+    setActiveTrialRegistrationId(undefined);
   };
 
   const groupedRecords = useMemo(
@@ -313,7 +342,7 @@ export default function AttendanceHistoryScreen({
           </>
         }
         floatingContent={
-          historyActive && mode === "student" ? (
+          historyActive && mode === "student" && trainingScoreEnabled ? (
             <TrainingScoreFloatingButton
               onPress={() => setScoreVisible(true)}
             />
@@ -334,6 +363,35 @@ export default function AttendanceHistoryScreen({
                     courseName={activeCourseName}
                     onClear={handleClearCourseScope}
                   />
+                ) : null}
+                {mode === "trial" && (activeLeadId || activeTrialRegistrationId) ? (
+                  <View style={styles.courseScopeBanner}>
+                    <View style={styles.courseScopeContent}>
+                      <ThemedText type="caption" style={styles.courseScopeLabel}>
+                        Đang lọc theo ghi danh tập thử
+                      </ThemedText>
+                      <ThemedText
+                        type="subtitle"
+                        numberOfLines={1}
+                        style={styles.courseScopeName}
+                      >
+                        {activeLeadName || "Hồ sơ tập thử"}
+                      </ThemedText>
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Xem tất cả lịch sử tập thử"
+                      onPress={handleClearTrialScope}
+                      style={({ pressed }) => [
+                        styles.courseScopeClearButton,
+                        pressed ? styles.pressed : null,
+                      ]}
+                    >
+                      <ThemedText type="bodySmall" style={styles.courseScopeClearText}>
+                        Xem tất cả
+                      </ThemedText>
+                    </Pressable>
+                  </View>
                 ) : null}
                 <HistoryPeriodSearchForm
                   selectedYear={selectedYear}
@@ -577,7 +635,7 @@ export default function AttendanceHistoryScreen({
       </BottomSheetWindow>
 
       <TrainingScoreSheet
-        visible={scoreVisible}
+        visible={scoreVisible && trainingScoreEnabled}
         onClose={() => setScoreVisible(false)}
       />
     </>

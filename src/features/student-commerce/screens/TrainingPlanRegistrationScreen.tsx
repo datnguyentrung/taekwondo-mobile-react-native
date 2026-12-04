@@ -113,7 +113,19 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
   const toast = useToast();
   const context = useAuthStore((state) => state.activeContext);
   const user = useAuthStore((state) => state.user);
-  const routedStudentQuery = usePerson(studentCode);
+  // Auth store is hydrated from Secure Storage. Reuse only a complete,
+  // matching profile; never substitute it for a different routed student.
+  const hasCompleteContext = Boolean(
+    context?.personId?.trim() &&
+      context.personCode?.trim() &&
+      context.displayName?.trim(),
+  );
+  const canReuseContext = hasCompleteContext && (
+    !studentCode || studentCode === context?.personCode || studentCode === context?.personId
+  );
+  const routedStudentQuery = usePerson(
+    canReuseContext ? undefined : studentCode ?? context?.personId,
+  );
   const canChooseStudent = Boolean(
     user?.roles.some(
       (role) =>
@@ -135,7 +147,9 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
   );
   const routedStudent = useMemo<Student | undefined>(
     () =>
-      routedStudentQuery.data
+      canReuseContext && studentCode && contextStudent
+        ? contextStudent
+        : routedStudentQuery.data
         ? {
             personId: routedStudentQuery.data.personId,
             personCode:
@@ -144,7 +158,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
             fullName: routedStudentQuery.data.fullName,
           }
         : undefined,
-    [routedStudentQuery.data],
+    [canReuseContext, studentCode, contextStudent, routedStudentQuery.data],
   );
   // User's manual pick — external sources (routed/context) are merged via derivation below
   const [internalStudent, setInternalStudent] = useState<Student | undefined>(

@@ -1,25 +1,58 @@
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from "react-native";
+import { Plus, Tuning } from "reicon-react-native";
 
+import { useAuthSession } from "@/features/authentication";
+import { Permission, useCan } from "@/features/authorization";
 import type { CourseResponse } from "@/features/course/api/course.dto";
-import { CourseCatalogCard } from "@/features/student-commerce/components/StudentCommercePrimitives";
 import { CourseCatalogSearchField } from "@/features/course/components/CourseCatalogSearchField";
 import { CourseCreateSheet } from "@/features/course/components/CourseCreateSheet";
-import { Permission, useCan } from "@/features/authorization";
-import { COURSE_CATALOG_TABS } from "@/features/course/utils/courseCatalogViewModel";
-import { SegmentedTabs } from "@/shared/ui/commerce/CommercePrimitives";
+import { MyCoursePurchaseGroupCard } from "@/features/course/components/MyCoursePurchaseGroupCard";
 import type { CourseCatalogTab } from "@/features/course/domain/course.types";
+import { useCourseCatalog } from "@/features/course/queries/courseCatalogQueries";
+import { COURSE_CATALOG_TABS } from "@/features/course/utils/courseCatalogViewModel";
+import type { CoursePurchaseHistoryGroupResponse } from "@/features/course-purchase/api/course-purchase.dto";
+import { usePersonCoursePurchaseHistory } from "@/features/course-purchase/queries/coursePurchaseQueries";
+import { CourseCatalogCard } from "@/features/student-commerce/components/StudentCommercePrimitives";
 import { asHref } from "@/features/student-commerce/utils/studentCommerceUtils";
-import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infiniteList.config";
 import { useShortListPrefetch } from "@/infrastructure/query/useShortListPrefetch";
+import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
+import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
+import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { useDebounce } from "@/shared/hooks/useDebounce";
+import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
+import {
+  FilterSheetActions,
+  MultiSelectFilterContent,
+  type MultiSelectFilterGroup,
+} from "@/shared/ui/MultiSelectFilterContent";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ThemedText } from "@/shared/ui/ThemedText";
+import { normalizeVietnameseSearch } from "@/shared/utils/string";
 import { Colors } from "@/theme";
 
-import { useCourseCatalog } from "@/features/course/queries/courseCatalogQueries";
+type ReadOnlyCourseMode = "explore" | "mine";
+
+const READ_ONLY_TABS: readonly { value: ReadOnlyCourseMode; label: string }[] = [
+  { value: "explore", label: "Khám phá" },
+  { value: "mine", label: "Khóa học của tôi" },
+];
+
+const EXPLORE_DEFAULT_STATUSES: readonly CourseCatalogTab[] = [
+  "registration",
+  "active",
+];
 
 export function CourseCatalogScreen({
   initialTab = "active",
@@ -27,17 +60,59 @@ export function CourseCatalogScreen({
   initialTab?: CourseCatalogTab;
 }) {
   const router = useRouter();
-  const [tab, setTab] = useState<CourseCatalogTab>(initialTab);
+  const insets = useSafeAreaInsets();
+  const { activeContext } = useAuthSession();
+  const canCreateCourse = useCan(Permission.COURSE_CREATE);
+  const canUpdateCourse = useCan(Permission.COURSE_UPDATE);
+  const canDeleteCourse = useCan(Permission.COURSE_DELETE);
+  const isReadOnlyCourseUser =
+    !canCreateCourse && !canUpdateCourse && !canDeleteCourse;
+
+  const [readOnlyMode, setReadOnlyMode] =
+    useState<ReadOnlyCourseMode>("explore");
+  const defaultStatuses = useMemo<readonly CourseCatalogTab[]>(
+    () => (isReadOnlyCourseUser ? EXPLORE_DEFAULT_STATUSES : [initialTab]),
+    [initialTab, isReadOnlyCourseUser],
+  );
+  const [selectedStatuses, setSelectedStatuses] =
+    useState<readonly CourseCatalogTab[]>(defaultStatuses);
+  const [draftStatuses, setDraftStatuses] =
+    useState<readonly CourseCatalogTab[]>(defaultStatuses);
+  const [filterVisible, setFilterVisible] = useState(false);
+
   const [search, setSearch] = useState("");
   const [isCreateSheetVisible, setIsCreateSheetVisible] = useState(false);
-  const canCreateCourse = useCan(Permission.COURSE_CREATE);
 
   const debouncedSearch = useDebounce(search, 400);
-  const coursesQuery = useCourseCatalog(tab, debouncedSearch);
+  const activeStatuses =
+    selectedStatuses.length > 0 ? selectedStatuses : defaultStatuses;
+
+  const coursesQuery = useCourseCatalog(activeStatuses, debouncedSearch);
   const { courses, registerCreatedCourse } = coursesQuery;
 
+  const isMyCoursesMode = isReadOnlyCourseUser && readOnlyMode === "mine";
+  const myPurchasesQuery = usePersonCoursePurchaseHistory(
+    activeContext?.personId,
+    isMyCoursesMode,
+  );
+
+  const filteredMyPurchaseGroups = useMemo(() => {
+    const groups = myPurchasesQuery.data ?? [];
+    const query = normalizeVietnameseSearch(search);
+    if (!query) return groups;
+    return groups.filter((group) => {
+      const courseMatch = normalizeVietnameseSearch(group.course.name).includes(
+        query,
+      );
+      const planMatch = group.purchases.some((p) =>
+        normalizeVietnameseSearch(p.trainingPlanName).includes(query),
+      );
+      return courseMatch || planMatch;
+    });
+  }, [myPurchasesQuery.data, search]);
+
   const shortListPrefetch = useShortListPrefetch({
-    identity: `${tab}:${debouncedSearch}`,
+    identity: `${activeStatuses.join(",")}:${debouncedSearch}`,
     hasNextPage: Boolean(coursesQuery.hasNextPage),
     isFetchingNextPage: coursesQuery.isFetchingNextPage,
     loadNextPage: coursesQuery.loadNextPage,
@@ -49,30 +124,221 @@ export function CourseCatalogScreen({
     router.push(asHref(`/courses/${createdCourse.courseId}`));
   };
 
+  const availableFilterTabs = isReadOnlyCourseUser
+    ? COURSE_CATALOG_TABS.filter((item) => item.value !== "ended")
+    : COURSE_CATALOG_TABS;
+
+  const appliedFilterCount = useMemo(() => {
+    if (isMyCoursesMode) return 0;
+    const isSameAsDefault =
+      activeStatuses.length === defaultStatuses.length &&
+      defaultStatuses.every((s) => activeStatuses.includes(s));
+    return isSameAsDefault ? 0 : activeStatuses.length;
+  }, [activeStatuses, defaultStatuses, isMyCoursesMode]);
+
+  const filterGroups: MultiSelectFilterGroup[] = [
+    {
+      key: "status",
+      title: "Trạng thái khóa học",
+      options: availableFilterTabs.map((item) => ({
+        value: item.value,
+        label: item.label,
+      })),
+      selectedValues: [...draftStatuses],
+      onToggle: (value) => {
+        const statusValue = value as CourseCatalogTab;
+        setDraftStatuses((current) =>
+          current.includes(statusValue)
+            ? current.filter((item) => item !== statusValue)
+            : [...current, statusValue],
+        );
+      },
+      onSelectAll: () =>
+        setDraftStatuses(availableFilterTabs.map((item) => item.value)),
+      onClear: () => setDraftStatuses([]),
+    },
+  ];
+
+  const openFilter = () => {
+    setDraftStatuses(activeStatuses);
+    setFilterVisible(true);
+  };
+
+  const primarySearchTab = activeStatuses[0] ?? "active";
+
+  const listHeader = (
+    <View style={styles.headerContainer}>
+      {isReadOnlyCourseUser ? (
+        <SegmentedControl<ReadOnlyCourseMode>
+          value={readOnlyMode}
+          options={READ_ONLY_TABS}
+          onChange={setReadOnlyMode}
+        />
+      ) : null}
+      <CourseCatalogSearchField
+        tab={primarySearchTab}
+        value={search}
+        onChangeText={setSearch}
+        onCreatePress={
+          canCreateCourse ? () => setIsCreateSheetVisible(true) : undefined
+        }
+      />
+    </View>
+  );
+
   return (
     <>
       <StackScreenLayout
         title="Khóa học"
+        floatingContent={
+          isMyCoursesMode && activeContext?.personCode ? (
+            <FloatingActionButton
+              icon={<Plus />}
+              accessibilityLabel="Đăng ký gói học"
+              testID="my-courses-register-button"
+              style={{ bottom: Math.max(insets.bottom, 16) + 16 }}
+              onPress={() => router.push(asHref(
+                `/students/${encodeURIComponent(activeContext.personCode!)}/course-registration`,
+              ))}
+            />
+          ) : undefined
+        }
         scrollEnabled={false}
         refreshEnabled={false}
+        rightActions={
+          <>
+            {!isMyCoursesMode ? (
+              <HeaderActionButton
+                icon={<Tuning />}
+                label="Lọc khóa học"
+                badge={appliedFilterCount || undefined}
+                onPress={openFilter}
+                testID="courses-filter-button"
+              />
+            ) : null}
+            <DefaultHeaderActions />
+          </>
+        }
       >
-        <FlatList
-          data={courses}
-          keyExtractor={(course) => course.courseId}
-          renderItem={({ item }) => <CourseCatalogCard course={item} onPress={() => router.push(asHref(`/courses/${item.courseId}`))} />}
-          showsVerticalScrollIndicator={false}
-          ItemSeparatorComponent={() => <View style={styles.gap} />}
-          onLayout={shortListPrefetch.onLayout}
-          onContentSizeChange={shortListPrefetch.onContentSizeChange}
-          onEndReached={() => void coursesQuery.loadNextPage()}
-          onEndReachedThreshold={MOBILE_LIST_END_REACHED_THRESHOLD}
-          refreshControl={<RefreshControl refreshing={coursesQuery.isRefreshing} onRefresh={() => void coursesQuery.refreshFirstPage()} tintColor={Colors.light.primary} />}
-          contentContainerStyle={styles.list}
-          ListHeaderComponent={<><SegmentedTabs value={tab} tabs={COURSE_CATALOG_TABS} onChange={setTab} /><CourseCatalogSearchField tab={tab} value={search} onChangeText={setSearch} onCreatePress={canCreateCourse ? () => setIsCreateSheetVisible(true) : undefined} /></>}
-          ListEmptyComponent={coursesQuery.isInitialLoading ? <View style={styles.loadingContainer}><ActivityIndicator size="large" color={Colors.light.primary} /></View> : <View style={styles.loadingContainer}><ThemedText type="bodySmall">Không có khóa học phù hợp.</ThemedText></View>}
-          ListFooterComponent={<InfiniteListFooter hasItems={courses.length > 0} isLoading={coursesQuery.isFetchingNextPage} isError={coursesQuery.isLoadMoreError} onRetry={() => void coursesQuery.retryNextPage()} />}
-        />
+        {isMyCoursesMode ? (
+          <FlatList<CoursePurchaseHistoryGroupResponse>
+            data={myPurchasesQuery.isLoading ? [] : filteredMyPurchaseGroups}
+            keyExtractor={(group) => group.course.courseId}
+            renderItem={({ item }) => (
+              <MyCoursePurchaseGroupCard
+                group={item}
+                onPressCourse={(courseId) =>
+                  router.push(asHref(`/courses/${courseId}`))
+                }
+                onPressPurchase={(purchase, courseId) => {
+                  if (purchase.studentEnrollmentId) {
+                    router.push(
+                      asHref(`/account/courses/${purchase.studentEnrollmentId}`),
+                    );
+                    return;
+                  }
+                  router.push(asHref(`/courses/${courseId}`));
+                }}
+              />
+            )}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={
+              <RefreshControl
+                refreshing={myPurchasesQuery.isRefetching}
+                onRefresh={() => void myPurchasesQuery.refetch()}
+                tintColor={Colors.light.primary}
+              />
+            }
+            contentContainerStyle={[styles.list, { paddingBottom: 100 + insets.bottom }]}
+            ListHeaderComponent={listHeader}
+            ListEmptyComponent={
+              myPurchasesQuery.isLoading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="large" color={Colors.light.primary} />
+                </View>
+              ) : (
+                <View style={styles.loadingContainer}>
+                  <ThemedText type="bodySmall">
+                    {activeContext?.personId
+                      ? "Bạn chưa có khóa học đã mua nào."
+                      : "Chưa chọn hồ sơ học viên để xem khóa học của tôi."}
+                  </ThemedText>
+                </View>
+              )
+            }
+          />
+        ) : (
+          <FlatList
+            data={courses}
+            keyExtractor={(course) => course.courseId}
+            renderItem={({ item }) => (
+              <CourseCatalogCard
+                course={item}
+                onPress={() => router.push(asHref(`/courses/${item.courseId}`))}
+              />
+            )}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            onLayout={shortListPrefetch.onLayout}
+            onContentSizeChange={shortListPrefetch.onContentSizeChange}
+            onEndReached={() => void coursesQuery.loadNextPage()}
+            onEndReachedThreshold={MOBILE_LIST_END_REACHED_THRESHOLD}
+            refreshControl={
+              <RefreshControl
+                refreshing={coursesQuery.isRefreshing}
+                onRefresh={() => void coursesQuery.refreshFirstPage()}
+                tintColor={Colors.light.primary}
+              />
+            }
+            contentContainerStyle={styles.list}
+            ListHeaderComponent={listHeader}
+            ListEmptyComponent={
+              coursesQuery.isInitialLoading ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="large" color={Colors.light.primary} />
+                </View>
+              ) : (
+                <View style={styles.loadingContainer}>
+                  <ThemedText type="bodySmall">
+                    Không có khóa học phù hợp.
+                  </ThemedText>
+                </View>
+              )
+            }
+            ListFooterComponent={
+              <InfiniteListFooter
+                hasItems={courses.length > 0}
+                isLoading={coursesQuery.isFetchingNextPage}
+                isError={coursesQuery.isLoadMoreError}
+                onRetry={() => void coursesQuery.retryNextPage()}
+              />
+            }
+          />
+        )}
       </StackScreenLayout>
+
+      <BottomSheetWindow
+        visible={filterVisible}
+        title="Lọc khóa học"
+        accessibilityLabel="Lọc danh sách khóa học"
+        backdropAccessibilityLabel="Đóng lọc khóa học"
+        onClose={() => setFilterVisible(false)}
+        footer={
+          <FilterSheetActions
+            canApply={draftStatuses.length > 0}
+            onReset={() => setDraftStatuses(defaultStatuses)}
+            onApply={() => {
+              setSelectedStatuses(
+                draftStatuses.length > 0 ? draftStatuses : defaultStatuses,
+              );
+              setFilterVisible(false);
+            }}
+          />
+        }
+      >
+        <MultiSelectFilterContent groups={filterGroups} />
+      </BottomSheetWindow>
 
       <CourseCreateSheet
         visible={isCreateSheetVisible}
@@ -84,8 +350,15 @@ export function CourseCatalogScreen({
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 16 },
-  gap: { height: 12 },
+  list: {
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+    gap: 16,
+  },
+  headerContainer: {
+    gap: 16,
+  },
   loadingContainer: {
     paddingVertical: 48,
     alignItems: "center",
