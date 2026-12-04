@@ -2,6 +2,40 @@
 
 > Trạng thái: nguồn chuẩn hiện hành cho Expo SDK 58, React Native 0.88 và Expo Router 58 trên iOS và Android.
 
+## Quy tắc tối thượng: Tái sử dụng First (Reuse First)
+
+- **Tuyệt đối đặt việc tái sử dụng lên hàng đầu, việc tạo mới để sau.**
+- Trước khi tạo bất kỳ component UI mới nào trong `features/` hoặc `shared/`, **bắt buộc rà soát danh mục component đang có trong `src/shared/ui/`**. Nếu đã có component đáp ứng phù hợp mục đích (hoặc chỉ cần mở rộng props nhẹ mà không phá vỡ caller cũ), **sử dụng luôn** — không tự viết lại bản sao cục bộ.
+- **Ưu tiên dùng token từ `@/theme` (`src/theme/`)**: Luôn sử dụng `typography` (qua `ThemedText` hoặc `typography.*`), `effects` (`effects.soft`, v.v.), `Colors`, `radii`, `Spacing`, `Gradients` thay vì tự hard-code `fontSize`/`fontFamily`, `shadow*`/`elevation`, màu hex, bo góc hay khoảng cách lặp lại.
+
+### Danh mục toàn bộ component trong `src/shared/ui/`
+- **Cơ bản & Typography / Icon / Media**:
+  - `src/shared/ui/ThemedText.tsx` — Text chuẩn theo theme & typography.
+  - `src/shared/ui/ThemedView.tsx` — View nền theo theme.
+  - `src/shared/ui/AppIcon.tsx` — Wrapper render icon (`reicon-react-native`).
+  - `src/shared/ui/MarkdownText.tsx` — Hiển thị nội dung Markdown.
+  - `src/shared/ui/UserAvatar.tsx` — Avatar người dùng.
+  - `src/shared/ui/StatusBadge.tsx` — Nhãn trạng thái (pill/badge).
+  - `src/shared/ui/ExternalLink.tsx` — Mở liên kết ngoài.
+- **Sheet, Dialog, Popover, Toast & Loading**:
+  - `src/shared/ui/BottomSheetWindow.tsx` — Bottom sheet chuẩn (hỗ trợ `scrollable`, `footer`, `overlay`, `presentation="inline"`).
+  - `src/shared/ui/ConfirmationDialog.tsx` — Hộp thoại xác nhận (đặc biệt cho destructive action).
+  - `src/shared/ui/PickerPopover.tsx` — Popover chọn nhanh.
+  - `src/shared/ui/DatePickerSheet.tsx` — Sheet chọn ngày.
+  - `src/shared/ui/CancellableLoadingOverlay.tsx` — Overlay loading có thể hủy.
+  - `src/shared/ui/Toast/` (`index.ts`, `Toast.tsx`, `ToastProvider.tsx`) — Hệ thống thông báo toast (`useToast`).
+- **Action Bar, Tabs, Filter & List**:
+  - `src/shared/ui/FloatingActionBar.tsx` — Thanh action ghim đáy (`placement="screen" | "sheet"`).
+  - `src/shared/ui/FloatingActionButton.tsx` — Nút FAB nổi.
+  - `src/shared/ui/SegmentedControl.tsx` — Tab/segmented control lớn (`variant="surface" | "primary"`).
+  - `src/shared/ui/MultiSelectFilterContent.tsx` — Nội dung bộ lọc đa chọn trong sheet.
+  - `src/shared/ui/InfiniteListFooter.tsx` — Footer cho danh sách infinite scroll (`FlatList`).
+- **Primitives theo nhóm nghiệp vụ & Navigation / Platform**:
+  - `src/shared/ui/admin/AdministrationPrimitives.tsx` — Bộ primitive cho màn quản trị/danh sách (`AdminTabs`, `AdminSearchField`, `AdminAddIconButton`, `AdminButton`, `AdminChip`, `AdminLoadingState`, `AdminEmptyState`, `FilterSheetActions`, v.v.).
+  - `src/shared/ui/commerce/CommercePrimitives.tsx` — Bộ primitive dùng chung cho commerce/list (`SegmentedTabs`, `RootLikeScreen`, v.v.).
+  - `src/shared/ui/NavigationMenu/` (`index.ts`, `NavigationMenu.tsx`) — Menu điều hướng.
+  - `src/shared/ui/platform/WebUnsupportedScreen.tsx` — Màn hình thông báo không hỗ trợ trên web.
+
 ## Mục tiêu
 
 Mỗi quyết định đặt file phải trả lời được: ai sở hữu hành vi, interface được cung cấp là gì, phần nào phụ thuộc nền tảng và thay đổi implementation có ảnh hưởng caller không. Không tách file theo số dòng; chỉ tách khi có từ hai trách nhiệm thay đổi độc lập.
@@ -71,6 +105,12 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 - List API `PageResponse<T>` dùng infinite scroll qua `useInfinitePageQuery`; screen không gọi API client trực tiếp.
 - Root tab screen dùng `BottomTabScreenLayout` (`src/routes/navigation/layouts/BottomTabScreenLayout.tsx`). Pushed/detail/list screen dùng `StackScreenLayout` (`src/routes/navigation/layouts/StackScreenLayout.tsx`).
 
+### Quy ước Pull-to-Refresh (Bắt buộc & Cô lập theo màn)
+- **Bắt buộc có Pull-to-Refresh**: Mọi màn hình/sheet có tải dữ liệu từ API sử dụng `StackScreenLayout`, `BottomTabScreenLayout`, hoặc `BottomSheetWindow` đều **bắt buộc** hỗ trợ Pull-to-Refresh (`onRefresh` + `refreshing`).
+- **Tuyệt đối cô lập theo màn hiện tại**: `onRefresh` chỉ được gọi lại API/query của **chính màn hình hoặc sheet đang mở** (ví dụ `query.refetch()` / `refreshFirstPage()`). **Tuyệt đối không** dùng cơ chế refetch toàn bộ active queries (`useActiveQueriesRefresh` hoặc `queryClient.refetchQueries({ type: "active" })`) làm gọi lại các API của những màn hình đã mở trước đó.
+- **Trường hợp `FlatList` / `SectionList` bên trong `StackScreenLayout` (`scrollEnabled={false}`)**: Gắn `RefreshControl` trực tiếp vào list và truyền `onRefresh` / `refreshing` của query thuộc màn đó.
+- **Trường hợp `BottomSheetWindow`**: Truyền `onRefresh` và `refreshing` (kèm `refreshEnabled` nếu cần) khi sheet có dữ liệu tải từ API.
+
 ### Quy ước `StackScreenLayout` & `FloatingActionBar` (tham chiếu màn "Khóa học chi tiết" — `AdminCourseDetailScreen.tsx` & `CourseActionButtons.tsx`)
 - **Padding 4 phía & khoảng cách của vùng `content` / `list` (áp dụng chung cho mọi màn dùng `StackScreenLayout`)**: `paddingTop: 12`, `paddingHorizontal: 16`, `paddingBottom: 140` (khi có `floatingContent` để không bị thanh action che nội dung cuối; nếu không có `floatingContent` dùng `paddingBottom: 32`), và **`gap: 16`** giữa các component/section lớn.
 - **`FloatingActionBar` (`src/shared/ui/FloatingActionBar.tsx`)**:
@@ -95,10 +135,23 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
   - **Sheet lồng nhau (mở modal/sheet đè lên sheet đang mở, tham chiếu `PersonCreateSheet.tsx`)**: Truyền sheet con vào prop `overlay` của `BottomSheetWindow` cha và gắn `presentation="inline"` để không tạo `Modal` lồng `Modal` (tránh lỗi kẹt/che trên iOS/Android).
   - **Danh sách bên trong `BottomSheetWindow` (tham chiếu "Chọn chức vụ" — `PersonCreateSheet.tsx` & `CreateLeadSheet.tsx`)**: Với danh sách chọn/picker trong sheet, giữ mặc định `scrollable={true}` của `BottomSheetWindow` và render các item bằng `.map(...)` trong một `View` bọc ngoài (chỉ đặt `gap` và `paddingBottom`, **không đặt `flex: 1`** để `ScrollView` cuộn bình thường); tránh lồng `FlatList` vào trong `BottomSheetWindow` đang bật `scrollable={true}` vì sẽ gây lỗi `VirtualizedLists should never be nested inside plain ScrollViews`. Nếu bắt buộc phải dùng `FlatList` cho danh sách quá lớn, phải truyền `scrollable={false}` và `heightRatio` cho `BottomSheetWindow`.
 
-### Quy ước màn danh sách (`AdministrationPrimitives.tsx`)
-- Thứ tự bố cục chuẩn: mode/tabs (`AdminTabs`), thanh tìm kiếm + nút thêm mới, rồi loading (`AdminLoadingState`) / empty (`AdminEmptyState`) / list.
+### Quy ước màn danh sách (`AdministrationPrimitives.tsx`, tham chiếu `PersonListView.tsx`)
+- Thứ tự bố cục chuẩn: mode/tabs (`SegmentedControl` / `AdminTabs`), thanh tìm kiếm + nút thêm mới, rồi loading / error / empty / list.
+- **Đặt tab + thanh tìm kiếm + nút thêm mới vào `ListHeaderComponent` của `FlatList`** (trên `StackScreenLayout` với `scrollEnabled={false}`, `refreshEnabled={false}` và `RefreshControl` gắn trực tiếp lên `FlatList`) — **không đặt cố định bên ngoài `FlatList`**, để khi cuộn hoặc pull-to-refresh toàn bộ vùng nội dung (kể cả tab và thanh tìm kiếm) kéo theo đồng bộ. Xử lý loading/error/empty trong `ListEmptyComponent` để `FlatList` và `ListHeaderComponent` luôn được mount và kéo làm mới được ở mọi trạng thái.
 - **Bắt buộc sử dụng** `AdminSearchField` (thanh search) và `AdminAddIconButton` (dấu plus) từ `src/shared/ui/admin/AdministrationPrimitives.tsx` cho mọi màn hình danh sách có tìm kiếm/tạo mới.
 - **Lưu ý layout hàng search + plus**: Khi đặt `AdminSearchField` và `AdminAddIconButton` trong cùng một hàng ngang (`flexDirection: "row"`, `alignItems: "center"`, `gap: 12`), **bắt buộc bọc `AdminSearchField` trong `<View style={{ flex: 1 }}>`** (vì `styles.search` nội bộ của `AdminSearchField` không có `flex: 1` nên sẽ bị co ngắn theo nội dung nếu không bọc).
+
+### Quy ước tab filter lớn trên màn `StackScreenLayout` (tham chiếu "Tất cả / Đang học / Bảo lưu" — `StudentListScreen.tsx`, `PersonListView.tsx`, `SegmentedTabs` & `SegmentedControl.tsx`)
+- **Component được share**:
+  - Màn danh sách học viên (`src/features/student/screens/StudentListScreen.tsx`) dùng `PersonListView` (`src/features/person/components/PersonListView.tsx`), truyền `tabs={STUDENT_TABS}` (`Tất cả`, `Đang học`, `Bảo lưu`) vào `SegmentedTabs` (`src/shared/ui/commerce/CommercePrimitives.tsx`).
+  - `SegmentedTabs` là wrapper mỏng bọc `SegmentedControl` (`src/shared/ui/SegmentedControl.tsx`) với `variant="surface"` (mặc định) và `accessibilityRole="button"`.
+- **Vị trí trong `StackScreenLayout`**: Đặt ở đầu vùng nội dung (trong `ListHeaderComponent` của `FlatList` hoặc đầu `ScrollView` của `StackScreenLayout`), ngay phía trên hàng tìm kiếm (`AdminSearchField` + `AdminAddIconButton`).
+- **Style & token chi tiết (`SegmentedControl.tsx`, `variant="surface"` mặc định)**:
+  - **Khung bọc (`root`)**: `width: "100%"`, `minHeight: 52`, `flexDirection: "row"`, `gap: 4`, `padding: 4`, `borderRadius: radii.pill`, `backgroundColor: Colors.light.backgroundElement`, `...effects.soft`, `marginVertical: 10`, `accessibilityRole="tablist"`.
+  - **Từng tab (`item`)**: `flex: 1`, `minHeight: 36`, `alignItems: "center"`, `justifyContent: "center"`, `borderRadius: radii.pill`, `paddingHorizontal: 12`; khi nhấn (`pressed`) giảm `opacity: 0.75`.
+  - **Tab đang chọn (`surfaceItemSelected`)**: `backgroundColor: Colors.light.surface`, `...effects.soft`.
+  - **Kiểu chữ**: `ThemedText type="featureLabel"`; chưa chọn dùng `Colors.light.textSecondary` (`surfaceText`), đang chọn dùng `Colors.light.primary` (`surfaceTextSelected`).
+  - **Biến thể `variant="primary"`** (khi cần các pill tách rời): `root` bỏ nền/shadow (`gap: 8`, `padding: 0`, `backgroundColor: "transparent"`), `primaryItem` dùng `minHeight: 44`, `paddingHorizontal: 14`, nền `Colors.light.backgroundElement`; khi chọn đổi nền `Colors.light.primary` và chữ `Colors.light.surface`.
 
 ### Quy ước bộ lọc (tham chiếu màn "Điểm danh" / "Chấm công" — `HistoryFilterContent.tsx` & `MultiSelectFilterContent.tsx`)
 - **Vị trí icon**: Icon bộ lọc đặt trên header của `StackScreenLayout` (qua `rightContent` / `HeaderActionButton`).

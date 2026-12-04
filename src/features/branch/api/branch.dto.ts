@@ -1,10 +1,11 @@
-﻿import type { BranchStatus } from '../constants/branch.constants';
+﻿import type { BranchLocation, BranchStatus } from '../constants/branch.constants';
 
 export interface BranchCreateRequest {
   name: string;
   address: string;
   hotline: string;
   openedDate: string;
+  branchLocation?: BranchLocation;
   status: BranchStatus;
 }
 
@@ -16,6 +17,7 @@ export interface BranchResponse {
   address: string;
   hotline: string;
   openedDate: string;
+  branchLocation?: BranchLocation;
   status: BranchStatus;
   createdAt: string;
   updatedAt: string;
@@ -26,6 +28,7 @@ export interface BranchSimpleResponse {
   name: string;
   address: string;
   hotline: string;
+  branchLocation?: BranchLocation;
   status: BranchStatus;
 }
 

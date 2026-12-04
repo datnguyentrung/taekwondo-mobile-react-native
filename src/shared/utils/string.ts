@@ -2,6 +2,18 @@ export function normalizeSearch(value: string) {
   return value.trim().toLocaleLowerCase("vi-VN");
 }
 
+/**
+ * Normalizes Vietnamese text for accent-insensitive search matching.
+ */
+export function normalizeVietnameseSearch(value: string): string {
+  return value
+    .trim()
+    .toLocaleLowerCase("vi-VN")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+}
+
 export function containsSearch(
   search: string,
   ...values: (string | null | undefined)[]

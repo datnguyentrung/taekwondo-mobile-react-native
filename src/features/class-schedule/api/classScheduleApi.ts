@@ -36,7 +36,7 @@ export const classScheduleApi = {
     return response.data;
   },
 
-  async remove(scheduleId: string): Promise<void> {
-    await javaApi.delete(`/class-schedules/${scheduleId}`);
+  async remove(scheduleId: string, signal?: AbortSignal): Promise<void> {
+    await javaApi.delete(`/class-schedules/${scheduleId}`, { signal });
   },
 };

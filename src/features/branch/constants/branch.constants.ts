@@ -1,3 +1,15 @@
+import type { BranchLocation } from '@/contract/java-enums';
+
+export type { BranchLocation };
+
+export const BranchLocationValues = ['INDOOR', 'OUTDOOR', 'ONLINE'] as const satisfies readonly BranchLocation[];
+
+export const BranchLocationLabel: Record<BranchLocation, string> = {
+  INDOOR: 'Trong nhà',
+  OUTDOOR: 'Ngoài trời',
+  ONLINE: 'Trực tuyến',
+};
+
 export type BranchStatus = 'OPERATING' | 'CLOSED' | 'MAINTENANCE';
 
 export const BranchStatusValues = ['OPERATING', 'CLOSED', 'MAINTENANCE'] as const satisfies readonly BranchStatus[];

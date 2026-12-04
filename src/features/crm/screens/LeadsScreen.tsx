@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   View,
 } from "react-native";
@@ -151,96 +152,106 @@ export function LeadsScreen({
         </>
       }
     >
-      <View style={styles.container}>
-        <View style={styles.searchRow}>
-          <View style={styles.searchField}>
-            <AdminSearchField
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Tìm theo họ tên hoặc SĐT..."
-            />
-          </View>
-          {canCreate ? (
-            <AdminAddIconButton
-              accessibilityLabel="Thêm ghi danh"
-              onPress={() => router.push("/marketing/leads/create")}
-              testID="leads-add-button"
-            />
-          ) : null}
-        </View>
-
-        {query.isLoading ? (
-          <ActivityIndicator
-            style={styles.loader}
-            color={Colors.light.primary}
+      <FlatList
+        data={query.isLoading || query.isError ? [] : leads}
+        keyExtractor={(item) => item.leadId}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={query.isRefetching}
+            onRefresh={() => void query.refetch()}
+            tintColor={Colors.light.primary}
+            colors={[Colors.light.primary]}
           />
-        ) : query.isError ? (
+        }
+        ListHeaderComponent={
+          <View style={styles.searchRow}>
+            <View style={styles.searchField}>
+              <AdminSearchField
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Tìm theo họ tên hoặc SĐT..."
+              />
+            </View>
+            {canCreate ? (
+              <AdminAddIconButton
+                accessibilityLabel="Thêm ghi danh"
+                onPress={() => router.push("/marketing/leads/create")}
+                testID="leads-add-button"
+              />
+            ) : null}
+          </View>
+        }
+        renderItem={({ item }) => (
           <Pressable
-            onPress={() => void query.refetch()}
-            style={styles.emptyBox}
+            onPress={() => router.push(`/marketing/leads/${item.leadId}`)}
+            style={({ pressed }) => [
+              styles.card,
+              activeEffect(pressed, "pressedScale"),
+            ]}
           >
-            <ThemedText style={styles.errorText}>
-              Không tải được danh sách ghi danh. Chạm để thử lại.
+            <View style={styles.cardTop}>
+              <ThemedText style={styles.name}>{item.fullName}</ThemedText>
+              <ThemedText type="caption" style={styles.badge}>
+                {LeadStatusContract.getLabel(item.status)}
+              </ThemedText>
+            </View>
+            <ThemedText type="caption" style={styles.meta}>
+              {item.phoneNumber}
+              {item.referredByUserName
+                ? ` • GT: ${item.referredByUserName}`
+                : ""}
             </ThemedText>
           </Pressable>
-        ) : (
-          <FlatList
-            data={leads}
-            keyExtractor={(item) => item.leadId}
-            contentContainerStyle={styles.listContent}
-            renderItem={({ item }) => (
-              <Pressable
-                onPress={() => router.push(`/marketing/leads/${item.leadId}`)}
-                style={({ pressed }) => [
-                  styles.card,
-                  activeEffect(pressed, "pressedScale"),
-                ]}
-              >
-                <View style={styles.cardTop}>
-                  <ThemedText style={styles.name}>{item.fullName}</ThemedText>
-                  <ThemedText type="caption" style={styles.badge}>
-                    {LeadStatusContract.getLabel(item.status)}
-                  </ThemedText>
-                </View>
-                <ThemedText type="caption" style={styles.meta}>
-                  {item.phoneNumber}
-                  {item.referredByUserName
-                    ? ` • GT: ${item.referredByUserName}`
-                    : ""}
-                </ThemedText>
-              </Pressable>
-            )}
-            ListEmptyComponent={
-              <View style={styles.emptyBox}>
-                <ThemedText style={styles.meta}>
-                  Chưa có hồ sơ ghi danh phù hợp.
-                </ThemedText>
-              </View>
-            }
-            ListFooterComponent={
-              query.data && query.data.totalPages > 1 ? (
-                <View style={styles.pagination}>
-                  <Pressable
-                    disabled={query.data.first}
-                    onPress={() => setPage((p) => Math.max(0, p - 1))}
-                  >
-                    <ThemedText style={styles.pageBtn}>Trang trước</ThemedText>
-                  </Pressable>
-                  <ThemedText type="caption">
-                    Trang {query.data.pageNumber + 1} / {query.data.totalPages}
-                  </ThemedText>
-                  <Pressable
-                    disabled={query.data.last}
-                    onPress={() => setPage((p) => p + 1)}
-                  >
-                    <ThemedText style={styles.pageBtn}>Trang sau</ThemedText>
-                  </Pressable>
-                </View>
-              ) : undefined
-            }
-          />
         )}
-      </View>
+        ListEmptyComponent={
+          query.isLoading ? (
+            <ActivityIndicator
+              style={styles.loader}
+              color={Colors.light.primary}
+            />
+          ) : query.isError ? (
+            <Pressable
+              onPress={() => void query.refetch()}
+              style={styles.emptyBox}
+            >
+              <ThemedText style={styles.errorText}>
+                Không tải được danh sách ghi danh. Chạm để thử lại.
+              </ThemedText>
+            </Pressable>
+          ) : (
+            <View style={styles.emptyBox}>
+              <ThemedText style={styles.meta}>
+                Chưa có hồ sơ ghi danh phù hợp.
+              </ThemedText>
+            </View>
+          )
+        }
+        ListFooterComponent={
+          !query.isLoading && !query.isError && query.data && query.data.totalPages > 1 ? (
+            <View style={styles.pagination}>
+              <Pressable
+                disabled={query.data.first}
+                onPress={() => setPage((p) => Math.max(0, p - 1))}
+              >
+                <ThemedText style={styles.pageBtn}>Trang trước</ThemedText>
+              </Pressable>
+              <ThemedText type="caption">
+                Trang {query.data.pageNumber + 1} / {query.data.totalPages}
+              </ThemedText>
+              <Pressable
+                disabled={query.data.last}
+                onPress={() => setPage((p) => p + 1)}
+              >
+                <ThemedText style={styles.pageBtn}>Trang sau</ThemedText>
+              </Pressable>
+            </View>
+          ) : undefined
+        }
+      />
 
       <BottomSheetWindow
         visible={filterVisible}
@@ -263,11 +274,21 @@ export function LeadsScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, gap: 16 },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  list: { flex: 1 },
+  listContent: {
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+    gap: 12,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 4,
+  },
   searchField: { flex: 1, minWidth: 0 },
   loader: { marginTop: 32 },
-  listContent: { gap: 10, paddingBottom: 24 },
   card: {
     backgroundColor: Colors.light.surface,
     borderRadius: radii.lg,

@@ -26,7 +26,7 @@ export const branchApi = {
     const response = await javaApi.put<BranchResponse>(`/branches/${branchId}`, request);
     return response.data;
   },
-  async remove(branchId: number): Promise<void> {
-    await javaApi.delete(`/branches/${branchId}`);
+  async remove(branchId: number, signal?: AbortSignal): Promise<void> {
+    await javaApi.delete(`/branches/${branchId}`, { signal });
   },
 };

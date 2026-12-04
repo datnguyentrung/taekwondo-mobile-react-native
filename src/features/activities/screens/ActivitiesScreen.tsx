@@ -188,6 +188,11 @@ export default function ActivitiesScreen() {
         return;
       }
 
+      if (action.id === "branch-list") {
+        router.push("/branches" as Href);
+        return;
+      }
+
       if (action.id === "sparring") {
         router.push("/tkd" as Href);
         return;

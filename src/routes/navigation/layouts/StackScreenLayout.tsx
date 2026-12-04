@@ -1,4 +1,3 @@
-import { useActiveQueriesRefresh } from "@/infrastructure/query/useActiveQueriesRefresh";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { getWindowDimensions } from "@/shared/utils/windowDimensions";
@@ -68,9 +67,8 @@ export default function StackScreenLayout({
   const insets = useSafeAreaInsets();
   const isDarkHeader = headerVariant === "dark";
   const actionColor = isDarkHeader ? Colors.light.surface : Colors.light.text;
-  const defaultRefresh = useActiveQueriesRefresh();
-  const refreshing = controlledRefreshing ?? defaultRefresh.refreshing;
-  const onRefresh = customOnRefresh ?? defaultRefresh.onRefresh;
+  const refreshing = controlledRefreshing ?? false;
+  const onRefresh = customOnRefresh;
 
   return (
     <SafeAreaView edges={["left", "right"]} style={styles.safeArea}>

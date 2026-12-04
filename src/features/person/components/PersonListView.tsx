@@ -1,3 +1,4 @@
+import { useRouter, type Href } from "expo-router";
 import type { ReactElement } from "react";
 import { useState } from "react";
 import {
@@ -112,6 +113,7 @@ export function PersonListView<
   onPressItem,
   renderItem,
 }: PersonListViewProps<TItem, TTab>) {
+  const router = useRouter();
   const [filterVisible, setFilterVisible] = useState(false);
   const [createVisible, setCreateVisible] = useState(false);
 
@@ -191,7 +193,13 @@ export function PersonListView<
                 </View>
                 <AdminAddIconButton
                   accessibilityLabel={createAccessibilityLabel}
-                  onPress={() => setCreateVisible(true)}
+                  onPress={() => {
+                    if (kind === "student") {
+                      router.push("/students/create?kind=student" as Href);
+                      return;
+                    }
+                    setCreateVisible(true);
+                  }}
                 />
               </View>
             </>

@@ -5,6 +5,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   useWindowDimensions,
@@ -55,6 +56,9 @@ export type BottomSheetWindowProps = {
   keyboardAware?: boolean;
   contentContainerStyle?: StyleProp<ViewStyle>;
   contentPaddingHorizontal?: boolean;
+  refreshEnabled?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => Promise<void> | void;
   onClose: () => void;
 };
 
@@ -93,6 +97,9 @@ export function BottomSheetWindow({
   keyboardAware = true,
   contentContainerStyle,
   contentPaddingHorizontal = true,
+  refreshEnabled,
+  refreshing = false,
+  onRefresh,
   onClose,
 }: BottomSheetWindowProps) {
   const toastContext = useContext(ToastContext);
@@ -286,6 +293,11 @@ export function BottomSheetWindow({
           automaticallyAdjustKeyboardInsets
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            (refreshEnabled ?? Boolean(onRefresh)) && onRefresh ? (
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            ) : undefined
+          }
         >
           {children}
         </ScrollView>
@@ -304,7 +316,12 @@ export function BottomSheetWindow({
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          bounces={false}
+          bounces={Boolean((refreshEnabled ?? Boolean(onRefresh)) && onRefresh)}
+          refreshControl={
+            (refreshEnabled ?? Boolean(onRefresh)) && onRefresh ? (
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            ) : undefined
+          }
         >
           {children}
         </KeyboardAwareScrollView>
