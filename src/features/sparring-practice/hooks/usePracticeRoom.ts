@@ -5,7 +5,10 @@ import { PracticeSocketClient } from '../infrastructure/PracticeSocketClient';
 
 export function usePracticeRoom(roomCode: string, role: 'judge' | 'operator' = 'judge') {
   const client = useRef(new PracticeSocketClient());
-  const [snapshot, setSnapshot] = useState<PracticeSnapshot>(EMPTY_PRACTICE);
+  const [synced, setSynced] = useState<{ snapshot: PracticeSnapshot; receivedAt: number }>({
+    snapshot: EMPTY_PRACTICE,
+    receivedAt: 0,
+  });
   const [operator, setOperator] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(true);
@@ -15,7 +18,7 @@ export function usePracticeRoom(roomCode: string, role: 'judge' | 'operator' = '
     const socketClient = client.current;
     const unsubscribe = socketClient.subscribe(event => {
       if (event.type === 'snapshot') {
-        setSnapshot(event.data.snapshot);
+        setSynced({ snapshot: event.data.snapshot, receivedAt: performance.now() });
         setError(null);
         setConnecting(false);
       } else {
@@ -42,7 +45,8 @@ export function usePracticeRoom(roomCode: string, role: 'judge' | 'operator' = '
   }, [role, roomCode]);
 
   return {
-    snapshot,
+    snapshot: synced.snapshot,
+    receivedAt: synced.receivedAt,
     operator,
     error,
     connecting,

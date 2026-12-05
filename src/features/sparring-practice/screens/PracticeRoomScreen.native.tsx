@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
@@ -7,14 +7,12 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { HelpCircle, LogOut } from 'lucide-react-native';
 
 import { ThemedText } from '@/shared/ui/ThemedText';
+import { usePracticeCountdown } from '../hooks/usePracticeCountdown';
 import { usePracticeRoom } from '../hooks/usePracticeRoom';
 import type { PracticeSide } from '../domain/practice.types';
+import { createPracticeVideoSync } from '../domain/practiceVideoSync';
 
 type ScorePoint = 1 | 2 | 3;
-
-function seekPlayer(player: { currentTime: number }, timeInSeconds: number) {
-  player.currentTime = timeInSeconds;
-}
 
 function ScoreButton({ side, point, compact = false, enabled, onScore }: {
   side: PracticeSide;
@@ -48,10 +46,19 @@ export function PracticeRoomScreen() {
   const router = useRouter();
   const { roomCode: raw } = useLocalSearchParams<{ roomCode: string }>();
   const roomCode = Array.isArray(raw) ? raw[0] : raw ?? '';
-  const { snapshot, error, connecting, send } = usePracticeRoom(roomCode);
+  const { snapshot, receivedAt, error, connecting, send } = usePracticeRoom(roomCode);
   const player = useVideoPlayer(snapshot.videoUrl ?? null, (videoPlayer) => { videoPlayer.loop = false; });
   const enabled = snapshot.status === 'RUNNING';
+  const isCountdown = snapshot.status === 'COUNTDOWN';
+  const countdownSeconds = usePracticeCountdown(snapshot.status, snapshot.countdownEndsAtEpochMs);
   const [isReady, setIsReady] = useState(false);
+  const syncVideo = useMemo(() => createPracticeVideoSync(player), [player]);
+  const latestRef = useRef({ status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, source: snapshot.videoUrl });
+
+  useEffect(() => {
+    latestRef.current = { status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, source: snapshot.videoUrl };
+    syncVideo(latestRef.current);
+  }, [snapshot.status, snapshot.mediaOffsetMs, snapshot.videoUrl, receivedAt, syncVideo]);
 
   useEffect(() => {
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -59,16 +66,15 @@ export function PracticeRoomScreen() {
   }, []);
 
   useEffect(() => {
-    if (snapshot.status === 'RUNNING') {
-      seekPlayer(player, snapshot.mediaOffsetMs / 1000);
-      player.play();
-      return;
-    }
-    player.pause();
-    if (snapshot.status === 'PAUSED' || snapshot.status === 'WAITING') {
-      seekPlayer(player, snapshot.mediaOffsetMs / 1000);
-    }
-  }, [player, snapshot.mediaOffsetMs, snapshot.status]);
+    const sync = () => syncVideo(latestRef.current);
+    const subscription = player.addListener('statusChange', sync);
+    const id = setInterval(sync, 500);
+    return () => {
+      clearInterval(id);
+      subscription.remove();
+      player.playbackRate = 1;
+    };
+  }, [player, syncVideo]);
 
   const score = (side: PracticeSide, point: ScorePoint) => {
     if (!enabled) return;
@@ -106,10 +112,49 @@ export function PracticeRoomScreen() {
           <ScoreButton side="blue" point={3} enabled={enabled} onScore={score} />
           <ScoreButton side="blue" point={2} enabled={enabled} onScore={score} />
         </View>
-        {!enabled ? <View style={styles.waitingOverlay} pointerEvents="box-none">
-          <ThemedText style={styles.waitingText}>{snapshot.status === 'PAUSED' ? 'Đã tạm dừng — chờ đủ trọng tài sẵn sàng' : 'Tải video xong rồi nhấn Sẵn sàng'}</ThemedText>
-          <Pressable accessibilityRole="button" accessibilityLabel={isReady ? 'Hủy sẵn sàng' : 'Sẵn sàng'} accessibilityState={{ disabled: !snapshot.videoUploaded, selected: isReady }} disabled={!snapshot.videoUploaded} onPress={toggleReady} style={({ pressed }) => [styles.readyButton, isReady && styles.readyButtonActive, !snapshot.videoUploaded && styles.readyButtonDisabled, pressed && snapshot.videoUploaded && styles.topScoreButtonPressed]}><ThemedText style={styles.readyButtonText}>{isReady ? 'ĐÃ SẴN SÀNG — NHẤN ĐỂ HỦY' : 'SẴN SÀNG'}</ThemedText></Pressable>
-        </View> : null}
+        {!enabled ? (
+          <View
+            style={[styles.waitingOverlay, isCountdown && styles.countdownOverlay]}
+            pointerEvents={isCountdown ? 'auto' : 'box-none'}
+          >
+            {isCountdown ? (
+              <>
+                <ThemedText style={styles.countdownEyebrow}>CHUẨN BỊ BẮT ĐẦU</ThemedText>
+                <View style={styles.countdownRing}>
+                  <ThemedText style={styles.countdownDigit}>{countdownSeconds ?? 3}</ThemedText>
+                </View>
+                <ThemedText style={styles.countdownSubtext}>
+                  Video và chấm điểm sẽ bắt đầu ngay
+                </ThemedText>
+              </>
+            ) : (
+              <>
+                <ThemedText style={styles.waitingText}>
+                  {snapshot.status === 'PAUSED'
+                    ? 'Đã tạm dừng — chờ đủ trọng tài sẵn sàng'
+                    : 'Tải video xong rồi nhấn Sẵn sàng'}
+                </ThemedText>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={isReady ? 'Hủy sẵn sàng' : 'Sẵn sàng'}
+                  accessibilityState={{ disabled: !snapshot.videoUploaded, selected: isReady }}
+                  disabled={!snapshot.videoUploaded}
+                  onPress={toggleReady}
+                  style={({ pressed }) => [
+                    styles.readyButton,
+                    isReady && styles.readyButtonActive,
+                    !snapshot.videoUploaded && styles.readyButtonDisabled,
+                    pressed && snapshot.videoUploaded && styles.topScoreButtonPressed,
+                  ]}
+                >
+                  <ThemedText style={styles.readyButtonText}>
+                    {isReady ? 'ĐÃ SẴN SÀNG — NHẤN ĐỂ HỦY' : 'SẴN SÀNG'}
+                  </ThemedText>
+                </Pressable>
+              </>
+            )}
+          </View>
+        ) : null}
       </View>
 
       <View style={styles.footer} pointerEvents="none"><ThemedText style={styles.footerScore}>ĐỎ {snapshot.redScore} — {snapshot.blueScore} XANH</ThemedText>{error ? <ThemedText style={styles.errorText}>{error}</ThemedText> : null}</View>
@@ -141,6 +186,20 @@ const styles = StyleSheet.create({
   judgeCardText: { fontSize: 64, fontWeight: '900', color: '#FFFFFF', lineHeight: 72 },
   scoreButtonDisabled: { opacity: 0.55 },
   waitingOverlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: '28%', backgroundColor: 'rgba(0, 0, 0, 0.38)' },
+  countdownOverlay: { backgroundColor: 'rgba(17, 24, 39, 0.56)', gap: 12 },
+  countdownEyebrow: { color: '#FDE68A', fontSize: 13, fontWeight: '800', letterSpacing: 1.5 },
+  countdownRing: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    borderWidth: 4,
+    borderColor: '#FACC15',
+    backgroundColor: 'rgba(250, 204, 21, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  countdownDigit: { color: '#FFFFFF', fontSize: 48, lineHeight: 54, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  countdownSubtext: { color: '#E5E7EB', fontSize: 13, fontWeight: '600', textAlign: 'center' },
   waitingText: { color: '#FFFFFF', fontSize: 22, fontWeight: '800', textAlign: 'center', textShadowColor: 'rgba(0, 0, 0, 0.8)', textShadowRadius: 6 },
   readyButton: { backgroundColor: '#16A34A', paddingHorizontal: 28, paddingVertical: 16, borderRadius: 10 },
   readyButtonActive: { backgroundColor: '#0F766E', borderWidth: 2, borderColor: '#A7F3D0' },
