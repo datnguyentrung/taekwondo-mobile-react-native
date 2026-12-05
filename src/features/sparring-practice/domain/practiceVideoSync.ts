@@ -11,13 +11,15 @@ type Player = {
   pause(): void;
 };
 
-type Timeline = { status: PracticeStatus; mediaOffsetMs: number; receivedAt: number; source?: string | null };
+type Timeline = { status: PracticeStatus; mediaOffsetMs: number; receivedAt: number; timelineVersion?: number; source?: string | null };
 
 /** One controller per video source; snapshots and the timer share the same seek guard. */
 export function createPracticeVideoSync(player: Player, now: () => number = () => performance.now()) {
   let phase: PracticeStatus | undefined;
   let alignStart = false;
   let lastSeekAt = -Infinity;
+  let version: number | undefined;
+  let alignControl = false;
   let source: string | null | undefined;
 
   const rate = (value: number) => {
@@ -31,7 +33,12 @@ export function createPracticeVideoSync(player: Player, now: () => number = () =
       lastSeekAt = -Infinity;
       rate(1);
     }
+    if (timeline.timelineVersion !== version) {
+      version = timeline.timelineVersion;
+      alignControl = true;
+    }
     if (timeline.status !== phase) {
+      alignControl = true;
       alignStart = timeline.status === 'RUNNING';
       phase = timeline.status;
     }
@@ -46,6 +53,17 @@ export function createPracticeVideoSync(player: Player, now: () => number = () =
     const current = player.currentTime * 1000;
     const sinceSeek = time - lastSeekAt;
 
+    if (alignControl) {
+      rate(1);
+      if (Math.abs(current - target) > 50) {
+        lastSeekAt = time;
+        player.currentTime = Math.max(0, target) / 1000;
+      }
+      alignControl = false;
+      alignStart = false;
+      if (timeline.status === 'RUNNING' && !player.playing) player.play();
+      return;
+    }
     if (timeline.status !== 'RUNNING') {
       if (timeline.status !== 'FINISHED' && timeline.status !== 'CLOSED'
         && Math.abs(current - target) > 50 && sinceSeek >= RESEEK_COOLDOWN_MS) {

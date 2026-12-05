@@ -12,6 +12,45 @@ function setup() {
 }
 
 describe('native practice video synchronization', () => {
+  it('applies control revisions immediately, including small repeated seeks and seek back from end', () => {
+    const { player, sync, time } = setup();
+    sync({ status: 'RUNNING', mediaOffsetMs: 10000, receivedAt: 0, timelineVersion: 1 });
+    time(100);
+    sync({ status: 'RUNNING', mediaOffsetMs: 10400, receivedAt: 100, timelineVersion: 2 });
+    expect(player.currentTime).toBe(10.4);
+    time(200);
+    sync({ status: 'PAUSED', mediaOffsetMs: 10200, receivedAt: 200, timelineVersion: 3 });
+    expect(player.currentTime).toBe(10.2);
+    expect(player.playing).toBe(false);
+    time(250);
+    sync({ status: 'PAUSED', mediaOffsetMs: 11000, receivedAt: 250, timelineVersion: 4 });
+    expect(player.currentTime).toBe(11);
+    time(300);
+    sync({ status: 'RUNNING', mediaOffsetMs: 11000, receivedAt: 300, timelineVersion: 5 });
+    expect(player.playing).toBe(true);
+    player.currentTime = 120;
+    player.playing = false;
+    time(400);
+    sync({ status: 'RUNNING', mediaOffsetMs: 20000, receivedAt: 400, timelineVersion: 6 });
+    expect(player.currentTime).toBe(20);
+    expect(player.playing).toBe(true);
+  });
+
+  it('retains the latest pending control while buffering, without replaying it on heartbeat', () => {
+    const { player, sync, time } = setup();
+    player.status = 'loading';
+    sync({ status: 'RUNNING', mediaOffsetMs: 10000, receivedAt: 0, timelineVersion: 1 });
+    sync({ status: 'RUNNING', mediaOffsetMs: 20000, receivedAt: 0, timelineVersion: 2 });
+    time(500);
+    player.status = 'readyToPlay';
+    sync({ status: 'RUNNING', mediaOffsetMs: 20000, receivedAt: 0, timelineVersion: 2 });
+    expect(player.currentTime).toBe(20.5);
+    player.currentTime = 20.3;
+    time(600);
+    sync({ status: 'RUNNING', mediaOffsetMs: 20600, receivedAt: 600, timelineVersion: 2 });
+    expect(player.currentTime).toBe(20.3);
+  });
+
   it('absorbs repeated heartbeat jitter with rate changes instead of seeks', () => {
     const { player, sync, time } = setup();
     sync({ status: 'RUNNING', mediaOffsetMs: 0, receivedAt: 0 });

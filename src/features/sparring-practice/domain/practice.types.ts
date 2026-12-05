@@ -2,6 +2,7 @@ export type PracticeSide = 'red' | 'blue';
 export type PracticeStatus = 'WAITING' | 'COUNTDOWN' | 'RUNNING' | 'PAUSED' | 'FINISHED' | 'CLOSED';
 
 export type PracticeSnapshot = {
+  timelineVersion?: number;
   roomCode: string; maximumJudges: number; consensusJudges: number; scoringWindowSeconds: number | null;
   redScore: number; blueScore: number; status: PracticeStatus; countdownEndsAtEpochMs: number;
   mediaOffsetMs: number; videoUrl: string | null; videoUploaded: boolean; canStart: boolean;

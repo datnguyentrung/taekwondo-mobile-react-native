@@ -53,12 +53,12 @@ export function PracticeRoomScreen() {
   const countdownSeconds = usePracticeCountdown(snapshot.status, snapshot.countdownEndsAtEpochMs);
   const [isReady, setIsReady] = useState(false);
   const syncVideo = useMemo(() => createPracticeVideoSync(player), [player]);
-  const latestRef = useRef({ status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, source: snapshot.videoUrl });
+  const latestRef = useRef({ status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, timelineVersion: snapshot.timelineVersion, source: snapshot.videoUrl });
 
   useEffect(() => {
-    latestRef.current = { status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, source: snapshot.videoUrl };
+    latestRef.current = { status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, timelineVersion: snapshot.timelineVersion, source: snapshot.videoUrl };
     syncVideo(latestRef.current);
-  }, [snapshot.status, snapshot.mediaOffsetMs, snapshot.videoUrl, receivedAt, syncVideo]);
+  }, [snapshot.status, snapshot.mediaOffsetMs, snapshot.videoUrl, snapshot.timelineVersion, receivedAt, syncVideo]);
 
   useEffect(() => {
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
