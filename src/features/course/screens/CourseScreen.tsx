@@ -1,5 +1,5 @@
-import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -89,6 +89,14 @@ export function CourseCatalogScreen({
 
   const coursesQuery = useCourseCatalog(activeStatuses, debouncedSearch);
   const { courses, registerCreatedCourse } = coursesQuery;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (coursesQuery.isStale) {
+        void coursesQuery.refetch();
+      }
+    }, [coursesQuery.isStale, coursesQuery.refetch]),
+  );
 
   const isMyCoursesMode = isReadOnlyCourseUser && readOnlyMode === "mine";
   const myPurchasesQuery = usePersonCoursePurchaseHistory(

@@ -15,7 +15,7 @@ export function AdminLeaveRequestsScreen() {
   const isAdmin = Boolean(user?.roles.some((role) => role === 'SUPER_ADMIN' || role === 'SYSTEM_ADMIN'));
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<LeaveRequestSimpleResponse>();
-  const requests = useQuery({ queryKey: ['leave-requests', 'admin'], queryFn: () => leaveRequestApi.list({ page: 0, size: 50 }), enabled: isAdmin });
+  const requests = useQuery({ queryKey: ['leave-requests', 'admin'], queryFn: () => leaveRequestApi.list({ page: 0, size: 50 }), enabled: isAdmin, staleTime: 30_000 });
   const approve = useMutation({ mutationFn: (id: string) => leaveRequestApi.approve(id), onSuccess: () => { setSelected(undefined); void queryClient.invalidateQueries({ queryKey: ['leave-requests'] }); } });
   const reject = useMutation({ mutationFn: (id: string) => leaveRequestApi.reject(id), onSuccess: () => { setSelected(undefined); void queryClient.invalidateQueries({ queryKey: ['leave-requests'] }); } });
   if (!isAdmin) return <StackScreenLayout title="Duyệt nghỉ phép"><View style={styles.screen}><ThemedText type="body">Chỉ quản trị viên hệ thống có thể duyệt yêu cầu nghỉ phép.</ThemedText></View></StackScreenLayout>;

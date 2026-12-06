@@ -14,6 +14,7 @@ let mockCanCreateCourse = false;
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
+  useFocusEffect: jest.fn(),
 }));
 
 jest.mock("@tanstack/react-query", () => ({

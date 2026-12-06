@@ -18,8 +18,8 @@ export function StudentLeaveRequestScreen({ enrollmentId }: { enrollmentId: stri
   const [sourceSheet, setSourceSheet] = useState(false);
   const [makeupSheet, setMakeupSheet] = useState(false);
   const [confirmSheet, setConfirmSheet] = useState(false);
-  const sources = useQuery({ queryKey: ['leave-options', enrollmentId], queryFn: () => studentSessionBookingApi.leaveOptions(enrollmentId) });
-  const makeup = useQuery({ queryKey: ['makeup-options', enrollmentId, leaveBooking?.bookingId], queryFn: () => studentSessionBookingApi.makeupOptions(enrollmentId, leaveBooking!.bookingId), enabled: Boolean(leaveBooking) });
+  const sources = useQuery({ queryKey: ['leave-options', enrollmentId], queryFn: () => studentSessionBookingApi.leaveOptions(enrollmentId), staleTime: 30_000 });
+  const makeup = useQuery({ queryKey: ['makeup-options', enrollmentId, leaveBooking?.bookingId], queryFn: () => studentSessionBookingApi.makeupOptions(enrollmentId, leaveBooking!.bookingId), enabled: Boolean(leaveBooking), staleTime: 30_000 });
   const create = useMutation({ mutationFn: () => leaveRequestApi.createStudent({ leaveBookingId: leaveBooking!.bookingId, makeupClassSessionId: makeupSession!.classSessionId, leaveContext: reason.trim() }), onSuccess: () => {
     setConfirmSheet(false);
     void queryClient.invalidateQueries({ queryKey: ['leave-options', enrollmentId] });

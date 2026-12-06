@@ -32,7 +32,6 @@ export function usePeople(params?: PersonSearchParams) {
   return useQuery({
     queryKey: personKeys.list(queryParams),
     queryFn: () => personApi.list(queryParams),
-    staleTime: 30_000,
   });
 }
 
@@ -46,7 +45,6 @@ export function useStudents(params?: Omit<PersonSearchParams, "isStudent">) {
   return useQuery({
     queryKey: personKeys.list(queryParams),
     queryFn: () => personApi.list(queryParams),
-    staleTime: 30_000,
   });
 }
 
@@ -60,7 +58,6 @@ export function useCoaches(params?: Omit<PersonSearchParams, "isStudent">) {
   return useQuery({
     queryKey: personKeys.list(queryParams),
     queryFn: () => personApi.list(queryParams),
-    staleTime: 30_000,
   });
 }
 
@@ -96,7 +93,6 @@ export function usePeopleByPosition(positionId?: string) {
         sort: "fullName,asc",
       }),
     enabled: Boolean(positionId),
-    staleTime: 30_000,
   });
 }
 
@@ -105,7 +101,6 @@ export function usePerson(personId?: string) {
     queryKey: personKeys.detail(personId ?? ""),
     queryFn: () => personApi.get(personId!),
     enabled: Boolean(personId),
-    staleTime: 30_000,
   });
 }
 
@@ -119,7 +114,6 @@ export function useUserPersons(params?: UserPersonListParams) {
         ...params,
       }),
     enabled: Boolean(params?.personId),
-    staleTime: 30_000,
   });
 }
 
@@ -128,7 +122,6 @@ export function usePersonFaceImageUrl(personId?: string) {
     queryKey: personKeys.faceImageUrl(personId ?? ""),
     queryFn: () => personApi.getFaceImageUrl(personId!),
     enabled: Boolean(personId),
-    staleTime: 60_000,
   });
 }
 

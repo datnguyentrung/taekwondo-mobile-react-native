@@ -75,7 +75,6 @@ function FormBody({
   const courses = useQuery({
     queryKey: ["plan-course-picker"],
     enabled: visible,
-    staleTime: 30_000,
     queryFn: async ({ signal }) => {
       const result: CourseSimpleResponse[] = [];
       for (let page = 0; ; page++) {

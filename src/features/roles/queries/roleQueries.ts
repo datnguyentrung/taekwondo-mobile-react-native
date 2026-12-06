@@ -24,7 +24,6 @@ export function useRoles() {
     queryKey: roleKeys.list(),
     queryFn: () =>
       roleApi.list({ size: ROLE_ADMIN_PAGE_SIZE, sort: "name,asc" }),
-    staleTime: 30_000,
   });
 }
 
@@ -33,7 +32,6 @@ export function useRole(code?: string) {
     queryKey: roleKeys.detail(code ?? ""),
     queryFn: () => roleApi.get(code as string),
     enabled: Boolean(code),
-    staleTime: 30_000,
   });
 }
 
@@ -41,7 +39,6 @@ export function useRolePermissions() {
   return useQuery({
     queryKey: roleKeys.permissions,
     queryFn: () => rolePermissionApi.list({ size: ROLE_ADMIN_PAGE_SIZE }),
-    staleTime: 30_000,
   });
 }
 

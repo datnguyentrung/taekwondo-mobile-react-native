@@ -19,7 +19,6 @@ export function usePositions() {
     queryKey: positionKeys.list(),
     queryFn: () =>
       positionApi.list({ size: POSITION_ADMIN_PAGE_SIZE, sort: "name,asc" }),
-    staleTime: 30_000,
   });
 }
 
@@ -28,7 +27,6 @@ export function usePosition(id?: string) {
     queryKey: positionKeys.detail(id ?? ""),
     queryFn: () => positionApi.get(id as string),
     enabled: Boolean(id),
-    staleTime: 30_000,
   });
 }
 

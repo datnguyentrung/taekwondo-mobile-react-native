@@ -44,6 +44,5 @@ export function useRegistrationStudentSearch(search: string, enabled = true) {
       return response.content.map(mapPersonToRegistrationStudent);
     },
     enabled,
-    staleTime: 30_000,
   });
 }

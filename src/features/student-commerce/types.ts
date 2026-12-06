@@ -23,6 +23,8 @@ export type StudentSummaryView = {
   birthDate?: string | null;
   beltLabel: string;
   statusLabel: string;
+  faceImagePath?: string | null;
+  gender?: boolean | null;
 };
 
 export type TrainingPlanRegistrationStudentView = StudentSummaryView & {

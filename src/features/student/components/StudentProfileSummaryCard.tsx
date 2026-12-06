@@ -1,12 +1,12 @@
-import { Image } from "expo-image";
-import { Pen2, UserCircle } from "reicon-react-native";
+import { Pen2 } from "reicon-react-native";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import type { StudentSummaryView } from "@/features/student-commerce/types";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
+import { UserAvatar } from "@/shared/ui/UserAvatar";
 import { StatusBadge, SurfaceCard } from "@/shared/ui/commerce/CommercePrimitives";
-import { activeEffect, Colors, effects, figmaColors, radii } from "@/theme";
+import { activeEffect, Colors, effects, radii } from "@/theme";
 
 function formatBirthDate(value?: string | null) {
   if (!value) return "Chưa cập nhật ngày sinh";
@@ -27,6 +27,8 @@ export function StudentProfileSummaryCard({
   isAvatarUpdating?: boolean;
   avatarUpdateStatus?: string | null;
 }) {
+  const resolvedAvatarUrl = avatarUrl ?? student.faceImagePath;
+
   return (
     <SurfaceCard style={styles.card}>
       <Pressable
@@ -40,11 +42,12 @@ export function StudentProfileSummaryCard({
         ]}
       >
         <View style={styles.avatar}>
-          {avatarUrl ? (
-            <Image source={{ uri: avatarUrl }} style={styles.avatarImage} contentFit="cover" />
-          ) : (
-            <AppIcon icon={<UserCircle weight="Filled" />} size={46} color={figmaColors.color1} />
-          )}
+          <UserAvatar
+            name={student.fullName}
+            imageUrl={resolvedAvatarUrl}
+            gender={student.gender}
+            size={56}
+          />
           {isAvatarUpdating ? (
             <View style={styles.avatarLoadingOverlay}>
               <ActivityIndicator size="small" color={Colors.light.surface} />

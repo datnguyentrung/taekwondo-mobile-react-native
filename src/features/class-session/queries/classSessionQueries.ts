@@ -13,5 +13,6 @@ export function useClassSessionDetail(classSessionId?: string) {
     queryKey: classSessionKeys.detail(classSessionId),
     queryFn: () => classSessionApi.get(classSessionId as string),
     enabled: Boolean(classSessionId),
+    staleTime: 30_000,
   });
 }

@@ -35,9 +35,10 @@ export function DeviceManagementScreen() {
   const devices = useQuery({
     queryKey,
     queryFn: deviceApi.list,
+    staleTime: 30_000,
     refetchInterval: 15_000,
   });
-  const events = useQuery({ queryKey: ["device-events"], queryFn: deviceApi.events, enabled: tab === "alerts" });
+  const events = useQuery({ queryKey: ["device-events"], queryFn: deviceApi.events, enabled: tab === "alerts", staleTime: 30_000 });
   const summary = useMemo(() => {
     const all = devices.data ?? [];
     return {

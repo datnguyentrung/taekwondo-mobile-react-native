@@ -86,8 +86,9 @@ export function UserAccountRow({
   onPress: () => void;
 }) {
   const person = getPrimaryPerson(user);
-  const defaultSubtitle = user.persons.length
-    ? user.persons.map((item) => `• ${item.fullName}`).join("\n")
+  const persons = user.persons ?? [];
+  const defaultSubtitle = persons.length
+    ? persons.map((item) => `• ${item.fullName}`).join("\n")
     : "• Chưa liên kết hồ sơ";
 
   return (

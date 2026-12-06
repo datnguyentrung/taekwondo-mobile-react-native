@@ -44,7 +44,6 @@ export function useCourseStudents(courseId: string) {
     queryKey: ['student-enrollments', 'course-students', courseId],
     queryFn: ({ signal }) => studentEnrollmentApi.getStudentsByCourse(courseId, { signal }),
     enabled: Boolean(courseId),
-    staleTime: 30_000,
   });
 }
 

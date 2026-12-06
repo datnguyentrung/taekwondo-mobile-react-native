@@ -15,7 +15,6 @@ export function useTrainingPlanCatalog(studentPersonId?: string) {
     queryKey: trainingPlanRegistrationKeys.catalog(studentPersonId),
     queryFn: () => trainingPlanRegistrationApi.catalog(studentPersonId),
     enabled: Boolean(studentPersonId),
-    staleTime: 30_000,
   });
 }
 

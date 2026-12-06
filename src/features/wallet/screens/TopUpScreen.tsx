@@ -8,9 +8,11 @@ import { Permission, useCan } from "@/features/authorization";
 import { selectCurrentPersonId, selectCurrentUserId, useAuthStore } from "@/features/authentication/store/auth.store";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
+import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import { Colors } from "@/theme";
+import { Plus } from "reicon-react-native";
 import { StudentProfileSummaryCard } from "@/features/student/components/StudentProfileSummaryCard";
 
 import {
@@ -71,6 +73,8 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
       birthDate: person.birthDate,
       beltLabel: BeltLabel[person.currentBelt] || person.currentBelt || "Chưa có đai",
       statusLabel: PersonStatusLabel[person.status] || person.status || "Đang hoạt động",
+      faceImagePath: person.faceImagePath,
+      gender: person.gender,
     };
   }, [personQuery.data]);
   const balance = walletQuery.data?.balance ?? 0;
@@ -201,7 +205,7 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
   return (
     <StackScreenLayout title="Nạp tiền">
       <View style={styles.content}>
-        <StudentProfileSummaryCard student={student} />
+        <StudentProfileSummaryCard student={student} avatarUrl={student.faceImagePath} />
         <BalanceCard label="Số dư hiện tại" amount={balance} />
         <FormField
           label="Số tiền"
@@ -232,7 +236,23 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
           >
             {transferImage ? (
               <>
-                <Image source={{ uri: transferImage.uri }} contentFit="cover" style={styles.transferImage} />
+                <View style={styles.transferImageWrap}>
+                  <Image source={{ uri: transferImage.uri }} contentFit="cover" style={styles.transferImage} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Xóa ảnh chuyển khoản"
+                    hitSlop={8}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      setTransferImage(undefined);
+                    }}
+                    style={({ pressed }) => [styles.removeImageButton, pressed ? styles.pressed : null]}
+                  >
+                    <View style={styles.removeImageIcon}>
+                      <AppIcon icon={<Plus />} size={14} color={Colors.light.surface} />
+                    </View>
+                  </Pressable>
+                </View>
                 <ThemedText type="bodySmall" numberOfLines={1} style={styles.primaryText}>
                   {transferImage.fileName || "Đã thêm ảnh chuyển khoản"}
                 </ThemedText>
@@ -252,11 +272,11 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
           disabled={!amount || amount > MAX_TOP_UP || !transferImage || !currentUserId}
           onPress={() => setConfirmVisible(true)}
         />
-        <ThemedText type="bodySmall" style={styles.blackText}>
-          {isDirect
-            ? "Giao dịch TOP_UP / CREDIT chỉ được tạo sau xác nhận đối soát."
-            : "Ảnh chứng từ không tự xác nhận tiền đã vào tài khoản. Nhân viên tài chính sẽ kiểm tra trước khi duyệt."}
-        </ThemedText>
+        {!isDirect ? (
+          <ThemedText type="bodySmall" style={styles.blackText}>
+            Ảnh chứng từ không tự xác nhận tiền đã vào tài khoản. Nhân viên tài chính sẽ kiểm tra trước khi duyệt.
+          </ThemedText>
+        ) : null}
         {!isDirect && latestRequest ? (
           <SurfaceCard soft>
             <ThemedText type="title" style={styles.blackText}>Yêu cầu gần nhất</ThemedText>
@@ -322,10 +342,27 @@ const styles = StyleSheet.create({
     gap: 8,
     padding: 12,
   },
+  transferImageWrap: {
+    position: "relative",
+  },
   transferImage: {
     width: 72,
     height: 48,
     borderRadius: 6,
+  },
+  removeImageButton: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Colors.light.error,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  removeImageIcon: {
+    transform: [{ rotate: "45deg" }],
   },
   pressed: {
     opacity: 0.8,

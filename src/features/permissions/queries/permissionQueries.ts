@@ -21,7 +21,6 @@ export function usePermissionsCatalog() {
         size: PERMISSION_ADMIN_PAGE_SIZE,
         sort: ["model,asc", "action,asc"],
       }),
-    staleTime: 30_000,
   });
 }
 
@@ -30,7 +29,6 @@ export function usePermission(id?: number) {
     queryKey: permissionKeys.detail(id ?? 0),
     queryFn: () => permissionApi.get(id as number),
     enabled: Boolean(id),
-    staleTime: 30_000,
   });
 }
 

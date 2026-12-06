@@ -26,7 +26,7 @@ export function DeviceDetailSheet({ deviceId, onClose }: Props) {
   const client = useQueryClient();
   const toast = useToast();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const detail = useQuery({ queryKey: queryKey(deviceId ?? ''), queryFn: () => deviceApi.get(deviceId as string), enabled: Boolean(deviceId) });
+  const detail = useQuery({ queryKey: queryKey(deviceId ?? ''), queryFn: () => deviceApi.get(deviceId as string), enabled: Boolean(deviceId), staleTime: 30_000 });
   const remove = async () => {
     if (!detail.data) return;
     try {

@@ -138,7 +138,13 @@ export function useUpdateCourseSchedule() {
                 ? formatPreviousDate(variables.request.effectiveFrom) : item.endDate, successorScheduleId: schedule.courseScheduleId } : item), schedule],
         } : course,
       );
-      await queryClient.invalidateQueries({ queryKey: courseCatalogKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: courseCatalogKeys.detail(courseId) }),
+        queryClient.invalidateQueries({
+          queryKey: courseCatalogKeys.list(),
+          refetchType: "none",
+        }),
+      ]);
       await Promise.all([
         ['training-plan-registration'], ['student-enrollments'], ['student-enrollment-schedules'],
         ['class-sessions'], ['course-schedule-type-change-policy'],
@@ -177,7 +183,13 @@ export function useAddCourseSchedule() {
           ? { ...course, courseSchedules: [...course.courseSchedules, schedule] }
           : course,
       );
-      await queryClient.invalidateQueries({ queryKey: courseCatalogKeys.all });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: courseCatalogKeys.detail(courseId) }),
+        queryClient.invalidateQueries({
+          queryKey: courseCatalogKeys.list(),
+          refetchType: "none",
+        }),
+      ]);
     },
   });
 }

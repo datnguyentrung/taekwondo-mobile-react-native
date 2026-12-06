@@ -28,7 +28,6 @@ export function useUsers(params?: UserListParams) {
         sort: "createdAt,desc",
         ...params,
       }),
-    staleTime: 30_000,
   });
 }
 
@@ -37,7 +36,6 @@ export function useUser(id?: string) {
     queryKey: userKeys.detail(id ?? ""),
     queryFn: () => userApi.get(id as string),
     enabled: Boolean(id),
-    staleTime: 30_000,
   });
 }
 
@@ -45,7 +43,6 @@ export function useUserRoles() {
   return useQuery({
     queryKey: userKeys.roles,
     queryFn: () => userRoleApi.list({ size: USER_ADMIN_PAGE_SIZE }),
-    staleTime: 30_000,
   });
 }
 

@@ -18,8 +18,8 @@ import type { ManagedDevice } from '../domain/device.types';
 export function DeviceEditScreen() {
   const { deviceId } = useLocalSearchParams<{ deviceId: string }>();
   const toast = useToast(); const client = useQueryClient();
-  const device = useQuery({ queryKey: ['managed-device', deviceId], queryFn: () => deviceApi.get(deviceId), enabled: Boolean(deviceId) });
-  const devices = useQuery({ queryKey: ['managed-devices'], queryFn: deviceApi.list });
+  const device = useQuery({ queryKey: ['managed-device', deviceId], queryFn: () => deviceApi.get(deviceId), enabled: Boolean(deviceId), staleTime: 30_000 });
+  const devices = useQuery({ queryKey: ['managed-devices'], queryFn: deviceApi.list, staleTime: 30_000 });
   const branches = useQuery({ queryKey: ['branches', 'device-edit'], queryFn: () => branchApi.list({ size: 100 }) });
   const [draft, setDraft] = useState({ displayName: '', branchId: '', groupCode: '', areaLabel: '', locationLabel: '', fogGatewayId: '', pairedKioskId: '' });
   const [confirmLock, setConfirmLock] = useState(false);

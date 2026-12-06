@@ -26,7 +26,6 @@ export function useBranchClassSchedules(branchId?: number) {
         size: CLASS_SCHEDULE_PAGE_SIZE,
       }),
     enabled: typeof branchId === 'number' && Number.isFinite(branchId) && branchId > 0,
-    staleTime: 30_000,
   });
 }
 

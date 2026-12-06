@@ -30,7 +30,6 @@ export function useBranches(params: BranchListParams = {}) {
   return useQuery({
     queryKey: branchKeys.list(resolvedParams),
     queryFn: () => branchApi.list(resolvedParams),
-    staleTime: 30_000,
   });
 }
 
@@ -42,7 +41,6 @@ export function useBranch(branchId?: number) {
     queryKey: branchKeys.detail(branchId ?? 0),
     queryFn: () => branchApi.get(branchId as number),
     enabled: typeof branchId === 'number' && Number.isFinite(branchId) && branchId > 0,
-    staleTime: 30_000,
   });
 }
 

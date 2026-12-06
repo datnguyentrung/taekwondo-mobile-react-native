@@ -39,3 +39,41 @@ it('loads the backend type-change policy for the chosen course schedule', async 
   expect(await courseApi.typeChangePolicy('schedule')).toEqual(policy);
   expect(javaApi.get).toHaveBeenCalledWith('/course-schedules/schedule/type-change-policy', { signal: undefined });
 });
+
+it('marks course list stale without refetching immediately after updating a schedule', async () => {
+  (javaApi.get as jest.Mock).mockClear();
+  (javaApi.put as jest.Mock).mockResolvedValueOnce({
+    data: { courseScheduleId: 'old', sessionType: 'REQUIRED', startDate: '2026-01-01', endDate: null },
+  });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false, gcTime: Infinity } },
+  });
+  client.setQueryData(courseCatalogKeys.list(), { content: [] });
+  client.setQueryData(courseCatalogKeys.detail('course'), {
+    courseSchedules: [{ courseScheduleId: 'old', sessionType: 'STANDARD', startDate: '2026-01-01', endDate: null }],
+  });
+
+  const hook = await renderHook(() => useUpdateCourseSchedule(), {
+    wrapper: ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  try {
+    await act(async () => {
+      await hook.result.current.mutateAsync({
+        courseId: 'course',
+        courseScheduleId: 'old',
+        request: {
+          classScheduleId: 'class',
+          sessionType: 'REQUIRED',
+          startDate: '2026-01-01',
+          endDate: null,
+          status: 'ACTIVE',
+        },
+      });
+    });
+    expect(javaApi.get).not.toHaveBeenCalled();
+    expect(client.getQueryState(courseCatalogKeys.list())?.isInvalidated).toBe(true);
+  } finally {
+    await hook.unmount();
+    client.clear();
+  }
+});

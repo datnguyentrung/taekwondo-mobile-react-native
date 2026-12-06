@@ -19,6 +19,5 @@ export function usePersonCoursePurchaseHistory(
     queryKey: coursePurchaseKeys.historyByPerson(personId ?? ''),
     queryFn: () => coursePurchaseApi.historyByPerson(personId as string),
     enabled: Boolean(personId) && enabled,
-    staleTime: 30_000,
   });
 }
