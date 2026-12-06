@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import type { TransactionFilter } from '@/features/student-commerce';
+import type { TransactionFilter } from '@/features/wallet-transaction';
 import { WalletTransactionsScreen } from '@/features/wallet-transaction';
 
 export default function StudentWalletTransactionsRoute() {
@@ -11,7 +11,7 @@ export default function StudentWalletTransactionsRoute() {
   return (
     <WalletTransactionsScreen
       context="admin-student"
-      studentCode={studentCode ?? 'VQ_00123'}
+      studentCode={studentCode}
       initialFilter={transactionFilter ?? 'all'}
     />
   );

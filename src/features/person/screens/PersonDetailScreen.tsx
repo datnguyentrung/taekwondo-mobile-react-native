@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  ImageBackground,
   Modal,
   Pressable,
   StyleSheet,
@@ -12,6 +13,7 @@ import {
 import {
   Camera,
   CheckListNotes,
+  ChevronRight,
   DocText,
   Gallery,
   People,
@@ -59,11 +61,15 @@ import {
   Colors,
   effects,
   figmaColors,
+  fontFamilies,
+  hexToRgba,
   radii,
   typography,
 } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
 import { StudentProfileSummaryCard } from "@/features/student/components/StudentProfileSummaryCard";
+
+const cardWallet2Image = require("../../../../assets/images/card_wallet_2.png");
 
 export function PersonDetailScreen({ studentCode, personType = "student" }: StudentRouteProps) {
   const router = useRouter();
@@ -71,6 +77,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
   const deletePerson = useDeletePerson();
   const canDelete = useCan(Permission.PERSON_DELETE);
   const canDirectTopUp = useCan(Permission.WALLET_TOP_UP_DIRECT_CREATE);
+  const canReviewTopUp = useCan(Permission.WALLET_TOP_UP_REVIEW);
   const canReadUserPersons = useCan(Permission.USER_PERSON_READ);
   const canReadUsers = useCan(Permission.USER_READ);
   const canViewUserAccounts = canReadUserPersons && canReadUsers;
@@ -320,33 +327,44 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
           />
         ) : null}
 
-        <SurfaceCard>
+        <ImageBackground
+          source={cardWallet2Image}
+          resizeMode="cover"
+          style={styles.walletCard}
+          imageStyle={styles.walletCardImage}
+          accessibilityIgnoresInvertColors
+        >
           <View style={styles.row}>
-            <AppIcon icon={<Wallet />} size={24} color={Colors.light.primary} />
-            <ThemedText type="bodySmall" style={styles.blackText}>
+            <AppIcon icon={<Wallet />} size={22} color={Colors.light.surface} />
+            <ThemedText type="action" style={styles.walletHeaderTitle}>
               Ví điện tử
             </ThemedText>
           </View>
-          <ThemedText type="heading" style={styles.blackText}>
+          <ThemedText selectable style={styles.walletBalanceText}>
             {walletQuery.isLoading
               ? "Đang tải..."
               : walletQuery.data
                 ? formatVnd(walletQuery.data.balance)
                 : "Không có dữ liệu"}
           </ThemedText>
-          <ThemedText type="bodySmall" style={styles.blackText}>
-            Số dư khả dụng
-          </ThemedText>
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xem chi tiết ví"
+            hitSlop={8}
             onPress={() =>
               router.push(asHref(`/students/${activeStudentId}/wallet`))
             }
+            style={({ pressed }) => [
+              styles.walletLinkRow,
+              activeEffect(pressed, "pressed"),
+            ]}
           >
-            <ThemedText type="action" style={styles.primaryText}>
-              Xem chi tiết ví ›
+            <ThemedText style={styles.walletLinkText}>
+              Xem chi tiết ví
             </ThemedText>
+            <AppIcon icon={<ChevronRight />} size={14} color={Colors.light.surface} />
           </Pressable>
-        </SurfaceCard>
+        </ImageBackground>
 
         <NavigationMenu>
           <NavigationMenuItem
@@ -369,6 +387,13 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
               onPress={() =>
                 router.push(asHref(`/students/${activeStudentId}/users`))
               }
+            />
+          ) : null}
+          {canReviewTopUp ? (
+            <NavigationMenuItem
+              icon={<Wallet />}
+              title="Xem yêu cầu chờ duyệt"
+              onPress={() => router.push(asHref("/wallet/top-up-requests"))}
             />
           ) : null}
         </NavigationMenu>
@@ -523,6 +548,46 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+  },
+  walletCard: {
+    borderRadius: radii.lg,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    backgroundColor: Colors.light.primaryPressed,
+    padding: 18,
+    gap: 6,
+  },
+  walletCardImage: {
+    borderRadius: radii.lg,
+  },
+  walletHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  walletHeaderTitle: {
+    color: Colors.light.surface,
+  },
+  walletLinkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  walletLinkText: {
+    ...typography.linkUnderline,
+    color: Colors.light.surface,
+  },
+  walletBalanceText: {
+    fontFamily: fontFamilies.robotoExtraBold,
+    fontWeight: "800",
+    fontSize: 30,
+    lineHeight: 38,
+    color: Colors.light.surface,
+    fontVariant: ["tabular-nums"],
+  },
+  walletSubtitle: {
+    color: hexToRgba(Colors.light.surface, 0.9),
   },
   blackText: {
     color: Colors.light.text,

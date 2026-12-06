@@ -13,6 +13,12 @@ import type {
 const ROOT = '/wallet-top-up-requests';
 
 export const walletTopUpRequestApi = {
+  async listPendingForPerson(personId: string, params: { page: number; size: number }, signal?: AbortSignal): Promise<PageResponse<WalletTopUpRequestResponse>> {
+    const response = await javaApi.get<PageResponse<WalletTopUpRequestResponse>>(`${ROOT}/person/${personId}/pending`, {
+      params: { ...params, sort: ['createdAt,desc', 'topUpRequestId,desc'] }, signal,
+    });
+    return response.data;
+  },
   async create(request: WalletTopUpCreateRequest, direct: boolean): Promise<WalletTopUpRequestResponse> {
     const response = await javaApi.post<WalletTopUpRequestResponse>(direct ? `${ROOT}/direct` : ROOT, request);
     return response.data;

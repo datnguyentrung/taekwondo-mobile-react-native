@@ -1,4 +1,10 @@
-import { formatNumberWithCommas, formatVnd, parseRawNumber } from "./currency";
+import {
+  formatNumberWithCommas,
+  formatVnd,
+  formatVndInWords,
+  getAmountSuggestions,
+  parseRawNumber,
+} from "./currency";
 
 describe("currency utilities", () => {
   describe("formatVnd", () => {
@@ -47,6 +53,61 @@ describe("currency utilities", () => {
       expect(parseRawNumber("")).toBe(0);
       expect(parseRawNumber(null)).toBe(0);
       expect(parseRawNumber(undefined)).toBe(0);
+    });
+  });
+
+  describe("getAmountSuggestions", () => {
+    it("returns default presets when amount is empty, zero, negative, or NaN", () => {
+      expect(getAmountSuggestions(0)).toEqual([500_000, 1_000_000, 2_000_000]);
+      expect(getAmountSuggestions(-100)).toEqual([500_000, 1_000_000, 2_000_000]);
+      expect(getAmountSuggestions(Number.NaN)).toEqual([500_000, 1_000_000, 2_000_000]);
+    });
+
+    it("returns multiples of 10 within [min, max] for single and multi-digit inputs", () => {
+      expect(getAmountSuggestions(3)).toEqual([30_000, 300_000, 3_000_000]);
+      expect(getAmountSuggestions(25)).toEqual([25_000, 250_000, 2_500_000]);
+      expect(getAmountSuggestions(3_000)).toEqual([30_000, 300_000, 3_000_000]);
+    });
+
+    it("caps suggestions at max and returns empty when no multiple fits", () => {
+      expect(getAmountSuggestions(150_000)).toEqual([1_500_000, 15_000_000]);
+      expect(getAmountSuggestions(5_000_000)).toEqual([50_000_000]);
+      expect(getAmountSuggestions(20_000_000)).toEqual([]);
+    });
+
+    it("respects custom min, max, presets, and limit options", () => {
+      expect(
+        getAmountSuggestions(0, {
+          presets: [5_000, 100_000, 500_000, 1_000_000],
+          min: 50_000,
+          max: 600_000,
+          limit: 2,
+        }),
+      ).toEqual([100_000, 500_000]);
+
+      expect(
+        getAmountSuggestions(2, {
+          min: 1_000,
+          max: 500_000,
+          limit: 2,
+        }),
+      ).toEqual([2_000, 20_000]);
+    });
+  });
+
+  describe("formatVndInWords", () => {
+    it("reads common VND amounts in Vietnamese", () => {
+      expect(formatVndInWords(3_000)).toBe("Ba nghìn Việt Nam Đồng");
+      expect(formatVndInWords(500_000)).toBe("Năm trăm nghìn Việt Nam Đồng");
+      expect(formatVndInWords(1_500_000)).toBe("Một triệu năm trăm nghìn Việt Nam Đồng");
+      expect(formatVndInWords(2_000_000)).toBe("Hai triệu Việt Nam Đồng");
+      expect(formatVndInWords(105_000)).toBe("Một trăm lẻ năm nghìn Việt Nam Đồng");
+    });
+
+    it("returns empty string for zero, negative, or NaN", () => {
+      expect(formatVndInWords(0)).toBe("");
+      expect(formatVndInWords(-500)).toBe("");
+      expect(formatVndInWords(Number.NaN)).toBe("");
     });
   });
 });

@@ -24,7 +24,7 @@ export function AdminLeaveRequestsScreen() {
       <View style={styles.screen}>
         {(requests.data?.content ?? []).map((request) => <Pressable key={request.leaveRequestId} onPress={() => setSelected(request)} style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}>
           <ThemedText type="subtitle">{request.person.fullName}</ThemedText>
-          <ThemedText type="bodySmall" style={styles.muted}>{request.status} · {request.leaveClassSession?.sessionDate ?? request.leaveDate ?? '—'}</ThemedText>
+          <ThemedText type="bodySmall" style={styles.muted}>{request.status} · {request.classSession?.sessionDate ?? '—'}</ThemedText>
         </Pressable>)}
       </View>
     </StackScreenLayout>

@@ -1,4 +1,5 @@
 export { TrainingPlanRegistrationScreen } from './screens/TrainingPlanRegistrationScreen';
+export { WalletBalanceCard } from './components/wallet';
 
 export type {
   CommerceContext,

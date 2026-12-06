@@ -1,4 +1,5 @@
 export type LeaveRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type LeaveRequestPurpose = 'EARLY_LEAVE' | 'LEAVE' | 'MAKEUP';
 export type RequesterType = 'STUDENT' | 'SYSTEM_EMPLOYEE';
 export type ScheduleImpactType = 'LEAVE_SESSION' | 'MAKEUP_SESSION';
 
@@ -16,9 +17,15 @@ export const RequesterTypeValues = [
 
 export const LeaveRequestStatusLabel: Record<LeaveRequestStatus, string> = {
   PENDING: 'Chờ duyệt',
-  APPROVED: 'Đã duyệt',
-  REJECTED: 'Bị từ chối',
+  APPROVED: 'Đã được phê duyệt',
+  REJECTED: 'Không được phê duyệt',
   CANCELLED: 'Đã hủy',
+};
+
+export const LeaveRequestPurposeLabel: Record<LeaveRequestPurpose, string> = {
+  EARLY_LEAVE: 'Xin về sớm',
+  LEAVE: 'Xin nghỉ phép',
+  MAKEUP: 'Nghỉ phép & tập bù',
 };
 
 export const RequesterTypeLabel: Record<RequesterType, string> = {

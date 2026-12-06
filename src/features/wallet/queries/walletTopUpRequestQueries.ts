@@ -23,6 +23,7 @@ export function useSubmitTopUpRequest() {
         queryClient.invalidateQueries({ queryKey: walletKeys.byPerson(input.personId) }),
         queryClient.invalidateQueries({ queryKey: walletTopUpRequestKeys.mine() }),
         queryClient.invalidateQueries({ queryKey: walletTopUpRequestKeys.review('PENDING') }),
+        queryClient.invalidateQueries({ queryKey: [...walletTopUpRequestKeys.all, 'pending-person', input.personId] }),
       ]);
     },
   });
@@ -71,6 +72,7 @@ export function useApproveTopUpRequest() {
         queryClient.invalidateQueries({ queryKey: walletTopUpRequestKeys.review('PENDING') }),
         queryClient.invalidateQueries({ queryKey: walletKeys.byPerson(result.personId) }),
         queryClient.invalidateQueries({ queryKey: ['wallet-transactions'] }),
+        queryClient.invalidateQueries({ queryKey: [...walletTopUpRequestKeys.all, 'pending-person', result.personId] }),
       ]);
     },
   });
@@ -84,6 +86,7 @@ export function useRejectTopUpRequest() {
     onSuccess: async (result) => {
       queryClient.setQueryData(walletTopUpRequestKeys.detail(result.topUpRequestId), result);
       await queryClient.invalidateQueries({ queryKey: walletTopUpRequestKeys.review('PENDING') });
+      await queryClient.invalidateQueries({ queryKey: [...walletTopUpRequestKeys.all, 'pending-person', result.personId] });
     },
   });
 }

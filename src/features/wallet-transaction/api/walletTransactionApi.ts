@@ -1,4 +1,4 @@
-﻿import { javaApi } from '@/infrastructure/http/httpClient';
+import { javaApi } from '@/infrastructure/http/httpClient';
 import type { PageResponse } from '@/infrastructure/http/pagination.types';
 
 import type {
@@ -8,8 +8,8 @@ import type {
 } from './wallet-transaction.dto';
 
 export const walletTransactionApi = {
-  async list(params?: WalletTransactionListParams): Promise<PageResponse<WalletTransactionSimpleResponse>> {
-    const response = await javaApi.get<PageResponse<WalletTransactionSimpleResponse>>('/wallet-transactions', { params });
+  async list(params?: WalletTransactionListParams, signal?: AbortSignal): Promise<PageResponse<WalletTransactionSimpleResponse>> {
+    const response = await javaApi.get<PageResponse<WalletTransactionSimpleResponse>>('/wallet-transactions', { params, signal });
     return response.data;
   },
   async get(walletTransactionId: string): Promise<WalletTransactionResponse> {

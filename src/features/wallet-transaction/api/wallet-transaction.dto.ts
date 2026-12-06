@@ -1,4 +1,4 @@
-﻿import type { UserSimpleResponse } from '@/features/user/api/user.dto';
+import type { UserSimpleResponse } from '@/features/user/api/user.dto';
 import type { WalletResponse, WalletSimpleResponse } from '@/features/wallet/api/wallet.dto';
 import type {
   WalletTransactionDirection,
@@ -50,15 +50,16 @@ export interface WalletTransactionSimpleResponse {
   type: WalletTransactionType;
   direction: WalletTransactionDirection;
   amount: number;
-  balanceBefore: number;
   balanceAfter: number;
   externalReference: string;
   reviewedAt: string | null;
-  note: string | null;
   status: WalletTransactionStatus;
+  createdAt: string;
 }
 
 export interface WalletTransactionListParams {
+  personId?: string;
+  direction?: WalletTransactionDirection;
   page?: number;
   size?: number;
   sort?: string | string[];

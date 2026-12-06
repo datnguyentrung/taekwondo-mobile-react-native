@@ -1,34 +1,28 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, BackHandler, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
 
 import { Permission, useCan } from "@/features/authorization";
 import { selectCurrentPersonId, selectCurrentUserId, useAuthStore } from "@/features/authentication/store/auth.store";
-import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
-import { AppIcon } from "@/shared/ui/AppIcon";
-import { ThemedText } from "@/shared/ui/ThemedText";
-import { useToast } from "@/shared/ui/Toast";
-import { Colors } from "@/theme";
-import { Plus } from "reicon-react-native";
-import { StudentProfileSummaryCard } from "@/features/student/components/StudentProfileSummaryCard";
-
-import {
-  BalanceCard,
-  FormField,
-  PrimaryActionButton,
-  SurfaceCard,
-} from "@/features/student-commerce/components/StudentCommercePrimitives";
 import { BeltLabel, PersonStatusLabel } from "@/features/person/constants/person.constants";
 import { usePerson } from "@/features/person/queries/personQueries";
 import type { StudentRouteProps, StudentSummaryView } from "@/features/student-commerce/types";
-import { asHref } from "@/features/student-commerce/utils/studentCommerceUtils";
 import { getApiErrorCode, getApiErrorMessage, getHttpErrorStatus } from "@/infrastructure/http/httpError";
 import type { MobileUploadFile } from "@/infrastructure/http/http.types";
-import { formatNumberWithCommas, formatVnd, parseRawNumber } from "@/shared/utils/currency";
+import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
+import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
+import { AmountSuggestionBar } from "@/shared/ui/AmountSuggestionBar";
+import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
+import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
+import { ThemedText } from "@/shared/ui/ThemedText";
+import { useToast } from "@/shared/ui/Toast";
+import { formatVnd, formatVndInWords, parseRawNumber } from "@/shared/utils/currency";
+import { Colors } from "@/theme";
 import type { WalletTopUpMode, WalletTopUpRequestResponse } from "../api/wallet-top-up-request.dto";
+import { TopUpAmountStep } from "../components/TopUpAmountStep";
+import { TopUpProofStep } from "../components/TopUpProofStep";
 import { useMyTopUpRequests, useSubmitTopUpRequest } from "../queries/walletTopUpRequestQueries";
 import { useWalletByPerson } from "../queries/walletQueries";
 
@@ -52,17 +46,34 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
   const targetPersonId = studentCode ?? activePersonId ?? undefined;
   const isDirect = mode === "STAFF_DIRECT";
   const canCreate = useCan(isDirect ? Permission.WALLET_TOP_UP_DIRECT_CREATE : Permission.WALLET_TOP_UP_REQUEST_CREATE);
-  const canReview = useCan(Permission.WALLET_TOP_UP_REVIEW);
   const permittedPersonId = canCreate ? targetPersonId : undefined;
   const personQuery = usePerson(permittedPersonId);
   const walletQuery = useWalletByPerson(permittedPersonId);
   const myRequests = useMyTopUpRequests(!isDirect && canCreate);
   const submitTopUp = useSubmitTopUpRequest();
+  const { refreshing, onRefresh } = useScreenRefresh([
+    personQuery,
+    walletQuery,
+    ...(!isDirect ? [myRequests] : []),
+  ]);
+
+  const [step, setStep] = useState<1 | 2>(1);
   const [amountInput, setAmountInput] = useState("");
+  const [isAmountFocused, setIsAmountFocused] = useState(false);
   const [note, setNote] = useState("");
   const [transferImage, setTransferImage] = useState<ImagePicker.ImagePickerAsset>();
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [lastResult, setLastResult] = useState<WalletTopUpRequestResponse | null>(null);
+
+  useEffect(() => {
+    if (step !== 2) return undefined;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setStep(1);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [step]);
+
   const student = useMemo<StudentSummaryView | null>(() => {
     const person = personQuery.data;
     if (!person) return null;
@@ -77,10 +88,13 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
       gender: person.gender,
     };
   }, [personQuery.data]);
+
   const balance = walletQuery.data?.balance ?? 0;
   const amount = parseRawNumber(amountInput);
+  const amountInWords = useMemo(() => formatVndInWords(amount), [amount]);
   const isLoading = personQuery.isLoading || walletQuery.isLoading;
   const hasLoadError = personQuery.isError || walletQuery.isError;
+  const isActiveStudent = personQuery.data?.status === "ACTIVE";
   const latestRequest = useMemo(
     () => myRequests.data?.content.find((request) => request.personId === targetPersonId) ?? lastResult,
     [lastResult, myRequests.data?.content, targetPersonId],
@@ -137,6 +151,7 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
       setAmountInput("");
       setNote("");
       setTransferImage(undefined);
+      setStep(1);
     } catch (error) {
       const status = getHttpErrorStatus(error);
       const errorCode = getApiErrorCode(error);
@@ -202,100 +217,122 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
     );
   }
 
+  const exitScreen = () => {
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  };
+
   return (
-    <StackScreenLayout title="Nạp tiền">
-      <View style={styles.content}>
-        <StudentProfileSummaryCard student={student} avatarUrl={student.faceImagePath} />
-        <BalanceCard label="Số dư hiện tại" amount={balance} />
-        <FormField
-          label="Số tiền"
-          value={formatNumberWithCommas(amountInput)}
-          placeholder="Nhập số tiền, ví dụ: 2,000,000"
-          keyboardType="numeric"
-          helper={isDirect
-            ? "Chỉ xác nhận sau khi đã đối soát tiền thực nhận"
-            : "Số dư chỉ tăng sau khi nhân viên tài chính đối soát và duyệt"}
-          onChangeText={(value) => {
-            const digits = value.replace(/\D/g, "");
-            setAmountInput(digits ? String(Math.min(Number(digits), MAX_TOP_UP)) : "");
-          }}
-        />
-        <FormField
-          label="Ghi chú"
-          value={note}
-          placeholder="Ví dụ: PH chuyển khoản qua Zalo"
-          maxLength={500}
-          onChangeText={setNote}
-        />
-        <SurfaceCard soft style={styles.uploadBox}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Thêm ảnh chuyển khoản"
-            onPress={() => void pickTransferImage()}
-            style={({ pressed }) => [styles.uploadAction, pressed ? styles.pressed : null]}
-          >
-            {transferImage ? (
-              <>
-                <View style={styles.transferImageWrap}>
-                  <Image source={{ uri: transferImage.uri }} contentFit="cover" style={styles.transferImage} />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Xóa ảnh chuyển khoản"
-                    hitSlop={8}
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      setTransferImage(undefined);
-                    }}
-                    style={({ pressed }) => [styles.removeImageButton, pressed ? styles.pressed : null]}
-                  >
-                    <View style={styles.removeImageIcon}>
-                      <AppIcon icon={<Plus />} size={14} color={Colors.light.surface} />
-                    </View>
-                  </Pressable>
-                </View>
-                <ThemedText type="bodySmall" numberOfLines={1} style={styles.primaryText}>
-                  {transferImage.fileName || "Đã thêm ảnh chuyển khoản"}
-                </ThemedText>
-              </>
-            ) : (
-              <ThemedText type="bodySmall" style={styles.primaryText}>
-                ＋ Thêm ảnh chuyển khoản
-              </ThemedText>
-            )}
-          </Pressable>
-        </SurfaceCard>
-        <ThemedText type="bodySmall" style={styles.secondaryText}>JPG / PNG · tối đa 5 MB · bắt buộc</ThemedText>
-        <BalanceCard label={isDirect ? "Số dư sau giao dịch" : "Số dư dự kiến sau khi duyệt"} amount={balance + amount} />
-        <PrimaryActionButton
-          title={isDirect ? "Xác nhận nạp tiền" : "Gửi yêu cầu nạp tiền"}
-          loading={submitTopUp.isPending}
-          disabled={!amount || amount > MAX_TOP_UP || !transferImage || !currentUserId}
-          onPress={() => setConfirmVisible(true)}
-        />
-        {!isDirect ? (
-          <ThemedText type="bodySmall" style={styles.blackText}>
-            Ảnh chứng từ không tự xác nhận tiền đã vào tài khoản. Nhân viên tài chính sẽ kiểm tra trước khi duyệt.
-          </ThemedText>
-        ) : null}
-        {!isDirect && latestRequest ? (
-          <SurfaceCard soft>
-            <ThemedText type="title" style={styles.blackText}>Yêu cầu gần nhất</ThemedText>
-            <View style={styles.statusRow}>
-              <ThemedText type="bodySmall" style={styles.secondaryText}>{formatVnd(latestRequest.amount)}</ThemedText>
-              <ThemedText type="bodySmall" style={styles.primaryText}>{statusLabel[latestRequest.status]}</ThemedText>
-            </View>
-            {latestRequest.rejectionReason ? (
-              <ThemedText type="bodySmall" style={styles.errorText}>{latestRequest.rejectionReason}</ThemedText>
-            ) : null}
-          </SurfaceCard>
-        ) : null}
-        {isDirect && canReview ? (
-          <PrimaryActionButton
-            title="Xem yêu cầu chờ duyệt"
-            variant="outline"
-            onPress={() => router.push(asHref("/wallet/top-up-requests"))}
+    <StackScreenLayout
+      title={step === 1 ? "Nạp tiền" : "Xác nhận nạp tiền"}
+      keyboardAware={step === 1}
+      keyboardBottomOffset={isAmountFocused ? 290 : 140}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      onBackPress={step === 2 ? () => setStep(1) : undefined}
+      floatingContent={
+        step === 1 ? (
+          <KeyboardStickyView offset={{ closed: 0, opened: 0 }} style={styles.stickyDock}>
+            <FloatingActionBar
+              placement="screen"
+              containerStyle={styles.dockedActionBar}
+              includeBottomSafeArea={!isAmountFocused}
+              minBottomInset={isAmountFocused ? 8 : 16}
+              actions={[
+                {
+                  key: "back",
+                  label: "Quay lại",
+                  variant: "outline",
+                  flex: 1,
+                  onPress: exitScreen,
+                },
+                {
+                  key: "continue",
+                  label: "Tiếp tục",
+                  variant: "primary",
+                  flex: 1.3,
+                  disabled: !amount || amount > MAX_TOP_UP,
+                  onPress: () => {
+                    Keyboard.dismiss();
+                    setIsAmountFocused(false);
+                    setStep(2);
+                  },
+                },
+              ]}
+            />
+            <AmountSuggestionBar
+              sticky={false}
+              visible={isAmountFocused}
+              amount={amount}
+              max={MAX_TOP_UP}
+              onSelectAmount={(selected) => setAmountInput(String(selected))}
+            />
+          </KeyboardStickyView>
+        ) : (
+          <FloatingActionBar
+            placement="screen"
+            actions={[
+              {
+                key: "back",
+                label: "Quay lại",
+                variant: "outline",
+                flex: 1,
+                onPress: () => setStep(1),
+              },
+              {
+                key: "submit",
+                label: isDirect ? "Xác nhận nạp tiền" : "Gửi yêu cầu nạp tiền",
+                variant: "primary",
+                flex: 1.3,
+                loading: submitTopUp.isPending,
+                disabled: !amount || amount > MAX_TOP_UP || !transferImage || !currentUserId,
+                onPress: () => setConfirmVisible(true),
+              },
+            ]}
           />
-        ) : null}
+        )
+      }
+    >
+      <View style={styles.content}>
+        {step === 1 ? (
+          <TopUpAmountStep
+            student={student}
+            isActiveStudent={isActiveStudent}
+            balance={balance}
+            amountInput={amountInput}
+            amount={amount}
+            amountInWords={amountInWords}
+            isAmountFocused={isAmountFocused}
+            note={note}
+            onAmountChange={(value) => {
+              const digits = value.replace(/\D/g, "");
+              const parsed = digits ? Number(digits) : 0;
+              setAmountInput(parsed > 0 ? String(Math.min(parsed, MAX_TOP_UP)) : "");
+            }}
+            onAmountFocusChange={setIsAmountFocused}
+            onClearAmount={() => setAmountInput("")}
+            onNoteChange={setNote}
+          />
+        ) : (
+          <TopUpProofStep
+            student={student}
+            isActiveStudent={isActiveStudent}
+            balance={balance}
+            amount={amount}
+            amountInWords={amountInWords}
+            note={note}
+            isDirect={isDirect}
+            transferImage={transferImage}
+            latestRequest={latestRequest}
+            statusLabel={statusLabel}
+            onPickImage={() => void pickTransferImage()}
+            onRemoveImage={() => setTransferImage(undefined)}
+          />
+        )}
+
         <ConfirmationDialog
           visible={confirmVisible}
           title={isDirect ? "Xác nhận đã đối soát" : "Gửi yêu cầu nạp tiền"}
@@ -314,10 +351,20 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
 
 const styles = StyleSheet.create({
   content: {
-    gap: 20,
-    paddingTop: 16,
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    gap: 14,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 200,
+  },
+  stickyDock: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 20,
+  },
+  dockedActionBar: {
+    position: "relative",
   },
   scrollCenter: {
     flexGrow: 1,
@@ -330,59 +377,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 16,
   },
-  uploadBox: {
-    minHeight: 96,
-    padding: 0,
-    overflow: "hidden",
-  },
-  uploadAction: {
-    minHeight: 96,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    padding: 12,
-  },
-  transferImageWrap: {
-    position: "relative",
-  },
-  transferImage: {
-    width: 72,
-    height: 48,
-    borderRadius: 6,
-  },
-  removeImageButton: {
-    position: "absolute",
-    top: -6,
-    right: -6,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: Colors.light.error,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  removeImageIcon: {
-    transform: [{ rotate: "45deg" }],
-  },
-  pressed: {
-    opacity: 0.8,
-  },
   primaryText: {
     color: Colors.light.primary,
   },
-  secondaryText: {
-    color: Colors.light.textSecondary,
-  },
   blackText: {
     color: Colors.light.text,
-  },
-  errorText: {
-    color: Colors.light.error,
-  },
-  statusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
   },
 });

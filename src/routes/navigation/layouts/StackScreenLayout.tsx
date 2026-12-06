@@ -46,6 +46,7 @@ export type StackScreenLayoutProps = {
   refreshEnabled?: boolean;
   refreshing?: boolean;
   onRefresh?: () => Promise<void> | void;
+  onBackPress?: () => void;
   headerVariant?: "default" | "dark";
 };
 
@@ -61,6 +62,7 @@ export default function StackScreenLayout({
   refreshEnabled = true,
   refreshing: controlledRefreshing,
   onRefresh: customOnRefresh,
+  onBackPress,
   headerVariant = "default",
 }: StackScreenLayoutProps) {
   const router = useRouter();
@@ -84,9 +86,17 @@ export default function StackScreenLayout({
             accessibilityRole="button"
             accessibilityLabel="Quay lại"
             hitSlop={10}
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.push("/")
-            }
+            onPress={() => {
+              if (onBackPress) {
+                onBackPress();
+                return;
+              }
+              if (router.canGoBack()) {
+                router.back();
+              } else {
+                router.push("/");
+              }
+            }}
             style={({ pressed }) => [
               styles.backButton,
               pressed ? styles.pressed : null,

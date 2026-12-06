@@ -1,3 +1,8 @@
+import { useToast } from '@/shared/ui/Toast';
+import { selectCurrentPersonId, useAuthStore } from '@/features/authentication/store/auth.store';
+import { usePermissions } from '@/features/authorization';
+import { formatLeaveDeadlineMessage } from '@/features/leave-request/domain/leaveDeadline';
+import { getSessionDetailAccess } from '../../domain/sessionDetailAccess';
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -32,6 +37,9 @@ import { useClassSessionCalendarQuery } from "../../hooks/useClassSessionCalenda
 
 export default function SessionScheduleScreen() {
   const router = useRouter();
+  const toast = useToast();
+  const activePersonId = useAuthStore(selectCurrentPersonId);
+  const access = getSessionDetailAccess(usePermissions());
   const insets = useSafeAreaInsets();
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     formatToDateString(new Date()),
@@ -250,6 +258,25 @@ export default function SessionScheduleScreen() {
       </BottomTabScreenLayout>
 
       <SessionDetailSheet
+        {...access}
+        onExpiredLeavePress={(session) =>
+          toast.show({
+            message: formatLeaveDeadlineMessage(session.sessionDate),
+            variant: "warning",
+          })
+        }
+        onRequestLeave={(session) => {
+          const query = new URLSearchParams({
+            classSessionId: session.classSessionId,
+            courseName: session.courseName ?? "",
+            sessionDate: session.sessionDate,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            locationName: "Sân tập Taekwondo Văn Quán",
+            ...(activePersonId ? { personId: activePersonId } : {}),
+          });
+          router.push(asHref(`/account/leave-requests/new?${query.toString()}`));
+        }}
         session={selectedSessionDetail}
         visible={!!selectedSessionDetail}
         onClose={() => setSelectedSessionDetail(null)}

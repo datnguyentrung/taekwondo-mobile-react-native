@@ -20,7 +20,7 @@ export type FloatingActionVariant =
   | "danger"
   | "ghost";
 
-export type FloatingActionPlacement = "screen" | "sheet";
+export type FloatingActionPlacement = "screen" | "sheet" | "inline";
 
 export interface FloatingActionItem {
   key?: string;
@@ -72,13 +72,14 @@ export function FloatingActionBar({
 }: FloatingActionBarProps) {
   const insets = useSafeAreaInsets();
   const isSheet = placement === "sheet";
-  const resolvedMinBottomInset = minBottomInset ?? (isSheet ? 0 : 16);
-  const resolvedIncludeBottomSafeArea = includeBottomSafeArea ?? !isSheet;
-  const resolvedPaddingHorizontal = paddingHorizontal ?? (isSheet ? 0 : 20);
-  const resolvedPaddingTop = paddingTop ?? (isSheet ? 0 : 12);
+  const isInline = placement === "inline";
+  const resolvedMinBottomInset = minBottomInset ?? (isSheet || isInline ? 0 : 16);
+  const resolvedIncludeBottomSafeArea = includeBottomSafeArea ?? (!isSheet && !isInline);
+  const resolvedPaddingHorizontal = paddingHorizontal ?? (isSheet || isInline ? 0 : 20);
+  const resolvedPaddingTop = paddingTop ?? (isSheet ? 0 : isInline ? 4 : 12);
   const resolvedBackgroundColor =
     backgroundColor ??
-    (isSheet ? "transparent" : hexToRgba(Colors.light.background, 0.94));
+    (isSheet || isInline ? "transparent" : hexToRgba(Colors.light.background, 0.94));
   const isCompact = isSheet || compact || actions.length >= 3;
   const defaultGap = gap ?? (isCompact ? 8 : 12);
 
@@ -87,7 +88,11 @@ export function FloatingActionBar({
       pointerEvents="box-none"
       style={[
         styles.floatingActionWrap,
-        isSheet ? styles.sheetActionWrap : styles.screenActionWrap,
+        isSheet
+          ? styles.sheetActionWrap
+          : isInline
+            ? styles.inlineActionWrap
+            : styles.screenActionWrap,
         {
           paddingHorizontal: resolvedPaddingHorizontal,
           paddingTop: resolvedPaddingTop,
@@ -257,6 +262,10 @@ const styles = StyleSheet.create({
     position: "relative",
     width: "100%",
     height: 48,
+  },
+  inlineActionWrap: {
+    position: "relative",
+    width: "100%",
   },
   actionsContainer: {
     width: "100%",

@@ -103,10 +103,10 @@ export function TrainingPlanDetailScreen() {
                 accessibilityLabel: "Đăng ký gói học",
                 variant: "primary",
                 onPress: () =>
-                  toast.show({
-                    message: "Mở luồng đăng ký học viên từ hồ sơ học viên.",
-                    variant: "info",
-                  }),
+                  router.push({
+                    pathname: "/account/course-registration",
+                    params: { trainingPlanId },
+                  } as any),
               },
               {
                 key: "delete",

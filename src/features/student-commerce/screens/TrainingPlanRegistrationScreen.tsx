@@ -1,5 +1,6 @@
 import { isScheduleSelectionValid, buildRecurringSchedules } from "@/features/training-plan-registration/domain/trainingPlanSelection";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import {
   Calendar,
@@ -57,6 +58,7 @@ import { Colors, effects, radii, Spacing } from "@/theme";
 
 type Props = {
   studentCode?: string;
+  trainingPlanId?: string;
 };
 type Student = Pick<
   TrainingPlanRegistrationStudentView,
@@ -110,7 +112,15 @@ const startDateOptions = Array.from({ length: 30 }, (_, offset) => {
   };
 });
 
-export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
+export function TrainingPlanRegistrationScreen({
+  studentCode,
+  trainingPlanId: propTrainingPlanId,
+}: Props) {
+  const { trainingPlanId: paramTrainingPlanId } = useLocalSearchParams<{
+    trainingPlanId?: string;
+  }>();
+  const initialTrainingPlanId = propTrainingPlanId ?? paramTrainingPlanId;
+  const router = useRouter();
   const toast = useToast();
   const context = useAuthStore((state) => state.activeContext);
   const user = useAuthStore((state) => state.user);
@@ -184,6 +194,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
     Record<string, string[]>
   >({});
   const reference = useRef(createReference());
+  const didAutoSelectPlanRef = useRef(false);
   const purchaseAbortController = useRef<AbortController | null>(null);
   const students = useRegistrationStudentSearch(
     "",
@@ -200,6 +211,24 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
     () => groupPlans(catalog.data ?? []),
     [catalog.data],
   );
+
+  useEffect(() => {
+    if (
+      didAutoSelectPlanRef.current ||
+      !initialTrainingPlanId ||
+      selectedPlan ||
+      !catalog.data?.length
+    ) {
+      return;
+    }
+    const matchedPlan = catalog.data.find(
+      (item) => item.trainingPlanId === initialTrainingPlanId,
+    );
+    if (matchedPlan) {
+      didAutoSelectPlanRef.current = true;
+      setSelectedPlan(matchedPlan);
+    }
+  }, [catalog.data, initialTrainingPlanId, selectedPlan]);
 
   const allScheduleOptions = useMemo(
     () =>
@@ -309,6 +338,11 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
             message: "Đã mua gói và chốt lịch học.",
             variant: "success",
           });
+          if (router.canDismiss()) {
+            router.dismiss(2);
+          } else if (router.canGoBack()) {
+            router.back();
+          }
         },
         onError: (error) => {
           if (

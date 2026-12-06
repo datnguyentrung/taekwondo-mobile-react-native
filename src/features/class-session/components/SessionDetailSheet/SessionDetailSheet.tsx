@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { Bullhorn } from "reicon-react-native";
 
+import { isLeaveRequestExpired } from "@/features/leave-request/domain/leaveDeadline";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -12,6 +13,10 @@ export interface SessionDetailSheetProps {
   session: ClassSessionCalendarResponse | null;
   visible: boolean;
   onClose: () => void;
+  canEvaluate?: boolean;
+  canRequestLeave?: boolean;
+  onRequestLeave?: (session: ClassSessionCalendarResponse) => void;
+  onExpiredLeavePress?: (session: ClassSessionCalendarResponse) => void;
   onEvaluate?: (session: ClassSessionCalendarResponse) => void;
   onViewCourseDetail?: (session: ClassSessionCalendarResponse) => void;
   onViewDetail?: (session: ClassSessionCalendarResponse) => void;
@@ -41,6 +46,10 @@ export function SessionDetailSheet({
   visible,
   onClose,
   onEvaluate,
+  canEvaluate = false,
+  canRequestLeave = false,
+  onRequestLeave,
+  onExpiredLeavePress,
   onViewCourseDetail,
   onViewDetail,
   onNotify,
@@ -54,6 +63,7 @@ export function SessionDetailSheet({
     ? `HLV ${session.primaryCoach.fullName}`
     : "Chưa phân công";
 
+  const isLeaveExpired = isLeaveRequestExpired(session.sessionDate);
   const classCode = session.courseId || session.classSessionId;
 
   const actions = [
@@ -62,21 +72,53 @@ export function SessionDetailSheet({
       label: "Xem chi tiết",
       variant: "outline" as const,
       flex: 1,
+      style: { minWidth: 100 },
       onPress: () => {
         onClose();
         onViewCourseDetail?.(session);
       },
     },
-    {
-      key: "evaluate",
-      label: "Đánh giá",
-      variant: "primary" as const,
-      flex: 1,
-      onPress: () => {
-        onClose();
-        (onEvaluate ?? onViewDetail)?.(session);
-      },
-    },
+    ...(canEvaluate
+      ? [
+          {
+            key: "evaluate",
+            label: "Đánh giá",
+            variant: "primary" as const,
+            flex: 1,
+            style: { minWidth: 100 },
+            onPress: () => {
+              onClose();
+              (onEvaluate ?? onViewDetail)?.(session);
+            },
+          },
+        ]
+      : []),
+    ...(canRequestLeave
+      ? [
+          {
+            key: "request-leave",
+            label: "Xin nghỉ phép",
+            variant: isLeaveExpired ? ("ghost" as const) : ("primary" as const),
+            flex: 1,
+            style: isLeaveExpired
+              ? {
+                  minWidth: 100,
+                  backgroundColor: Colors.light.backgroundSelected,
+                  borderWidth: 0,
+                }
+              : { minWidth: 100 },
+            textStyle: isLeaveExpired ? { color: Colors.light.textSecondary } : undefined,
+            onPress: () => {
+              if (isLeaveExpired) {
+                onExpiredLeavePress?.(session);
+                return;
+              }
+              onClose();
+              onRequestLeave?.(session);
+            },
+          },
+        ]
+      : []),
     {
       key: "notify",
       label: "",
@@ -99,11 +141,17 @@ export function SessionDetailSheet({
     <BottomSheetWindow
       visible={visible}
       title="Chi tiết lịch"
-      heightRatio={0.6}
+      // heightRatio={0.6}
       accessibilityLabel="Cửa sổ chi tiết lịch"
       contentPaddingHorizontal={false}
       onClose={onClose}
-      footer={<FloatingActionBar placement="sheet" actions={actions} />}
+      footer={
+        <FloatingActionBar
+          placement="sheet"
+          actions={actions}
+          contentStyle={{ flexWrap: "wrap" }}
+        />
+      }
     >
       <View style={styles.content}>
         {/* Row: Loại sự kiện */}
@@ -113,16 +161,6 @@ export function SessionDetailSheet({
             <View style={styles.eventDot} />
             <ThemedText style={styles.eventTypeText}>
               {SessionStatusLabel[session.status] || "Lịch học"}
-            </ThemedText>
-          </View>
-        </View>
-
-        {/* Row: Lớp tín chỉ / Mã lớp */}
-        <View style={styles.row}>
-          <ThemedText style={styles.label}>Mã học phần</ThemedText>
-          <View style={styles.valueWrapper}>
-            <ThemedText style={styles.value} numberOfLines={1}>
-              {classCode}
             </ThemedText>
           </View>
         </View>

@@ -5,8 +5,9 @@ import type {
   LeaveRequestCreateRequest,
   LeaveRequestListParams,
   LeaveRequestResponse,
-  LeaveRequestSimpleResponse,
   LeaveRequestReviewCommand,
+  LeaveRequestSimpleResponse,
+  MakeupOptionsResponse,
   StudentLeaveRequestCreateRequest,
 } from './leave-request.dto';
 
@@ -17,6 +18,12 @@ export const leaveRequestApi = {
   },
   async get(leaveRequestId: string): Promise<LeaveRequestResponse> {
     const response = await javaApi.get<LeaveRequestResponse>(`/leave-requests/${leaveRequestId}`);
+    return response.data;
+  },
+  async makeupOptions(personId: string, classSessionId: string): Promise<MakeupOptionsResponse> {
+    const response = await javaApi.get<MakeupOptionsResponse>('/leave-requests/makeup-options', {
+      params: { personId, classSessionId },
+    });
     return response.data;
   },
   async create(request: LeaveRequestCreateRequest): Promise<LeaveRequestResponse> {

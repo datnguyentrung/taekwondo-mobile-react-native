@@ -10,6 +10,14 @@ export const BranchLocationLabel: Record<BranchLocation, string> = {
   ONLINE: 'Trực tuyến',
 };
 
+export function getBranchLocationLabel(
+  location?: string | null,
+  fallback = 'Sân tập Văn Quán',
+): string {
+  if (!location) return fallback;
+  return (BranchLocationLabel as Record<string, string>)[location] ?? location;
+}
+
 export type BranchStatus = 'OPERATING' | 'CLOSED' | 'MAINTENANCE';
 
 export const BranchStatusValues = ['OPERATING', 'CLOSED', 'MAINTENANCE'] as const satisfies readonly BranchStatus[];

@@ -10,6 +10,12 @@ export const fontFamilies = {
 } as const;
 
 export const typography = {
+  amountDisplay: {
+    fontFamily: fontFamilies.robotoSemiBold,
+    fontSize: 26,
+    lineHeight: 34,
+    fontWeight: "600",
+  },
   heading: {
     fontFamily: fontFamilies.robotoMedium,
     fontSize: 20,
@@ -57,6 +63,13 @@ export const typography = {
     fontSize: 16,
     lineHeight: 24,
     fontWeight: "500",
+  },
+  linkUnderline: {
+    fontFamily: fontFamilies.robotoMedium,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: "500",
+    textDecorationLine: "underline",
   },
   statusBar: {
     fontFamily: Platform.select({

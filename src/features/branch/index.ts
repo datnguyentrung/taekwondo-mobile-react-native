@@ -11,6 +11,7 @@ export {
   BranchLocationValues,
   BranchStatusLabel,
   BranchStatusValues,
+  getBranchLocationLabel,
   type BranchLocation,
   type BranchStatus,
 } from './constants/branch.constants';
