@@ -18,7 +18,6 @@ import {
   AdminButton,
   AdminCard,
   AdminChip,
-  AdminConfirmDialog,
   AdminEmptyState,
   AdminField,
   AdminInfoBanner,
@@ -260,8 +259,8 @@ function PositionFormScreen({ mode }: { mode: 'create' | 'edit' }) {
         {mode === 'edit' ? <AdminInfoBanner>Việc ngừng dùng chức vụ không tự động gỡ chức vụ khỏi nhân sự hiện tại.</AdminInfoBanner> : null}
         <AdminButton label={mode === 'create' ? 'Tạo chức vụ' : 'Lưu thay đổi'} disabled={!valid} onPress={() => setConfirming(true)} />
         {mode === 'edit' ? <AdminButton label="Xóa chức vụ" variant="text" onPress={() => setConfirmDelete(true)} /> : <AdminButton label="Hủy" variant="secondary" onPress={() => router.back()} />}
-        <AdminConfirmDialog confirming={confirming} title={mode === 'create' ? 'Tạo chức vụ mới?' : 'Lưu thay đổi?'} message={`Thông tin “${name || 'chức vụ'}” sẽ được ${mode === 'create' ? 'tạo mới' : 'cập nhật'}.`} confirmLabel={mode === 'create' ? 'Tạo mới' : 'Lưu'} loading={savePending} onCancel={() => setConfirming(false)} onConfirm={save} />
-        <AdminConfirmDialog confirming={confirmDelete} title="Xóa chức vụ?" message="Chức vụ sẽ bị xóa vĩnh viễn và không thể hoàn tác." confirmLabel="Xóa" destructive loading={remove.isPending} onCancel={() => setConfirmDelete(false)} onConfirm={() => remove.mutate(positionId as string)} />
+        <ConfirmationDialog visible={confirming} title={mode === 'create' ? 'Tạo chức vụ mới?' : 'Lưu thay đổi?'} description={`Thông tin “${name || 'chức vụ'}” sẽ được ${mode === 'create' ? 'tạo mới' : 'cập nhật'}.`} confirmLabel={mode === 'create' ? 'Tạo mới' : 'Lưu'} pending={savePending} onCancel={() => setConfirming(false)} onConfirm={save} />
+        <ConfirmationDialog visible={confirmDelete} title="Xóa chức vụ?" description="Chức vụ sẽ bị xóa vĩnh viễn và không thể hoàn tác." confirmLabel="Xóa" confirmVariant="danger" pending={remove.isPending} onCancel={() => setConfirmDelete(false)} onConfirm={() => remove.mutate(positionId as string)} />
       </View>
     </StackScreenLayout>
   );

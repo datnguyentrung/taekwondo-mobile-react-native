@@ -15,7 +15,6 @@ const PERMISSION_FILE_RELATIVE =
 
 const BACKEND_DIR_CANDIDATES = [
   process.env.BACKEND_JAVA_REPO_DIR,
-  'D:\\ai-receptionist-web\\ai-receptionist-web-be-java',
   'D:\\TKD_Van_Quan\\ai-receptionist-web-be-java',
   join(process.cwd(), '..', 'ai-receptionist-web-be-java'),
 ].filter((directory): directory is string => Boolean(directory));

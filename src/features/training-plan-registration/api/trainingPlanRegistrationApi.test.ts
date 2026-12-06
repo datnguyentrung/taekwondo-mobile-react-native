@@ -22,7 +22,7 @@ it('loads the registration catalog for the selected student', async () => {
 });
 
 it('loads eligible schedules using the plan and start date', async () => {
-  const options = { trainingPlanId: 'plan-1', recurringRequirements: [] };
+  const options = { trainingPlanId: 'plan-1', scheduleGroups: [] };
   get.mockResolvedValue({ data: options });
   await expect(trainingPlanRegistrationApi.options('plan-1', '2026-12-01')).resolves.toEqual(options);
   expect(get).toHaveBeenCalledWith('/training-plans/plan-1/registration-options', {
@@ -35,7 +35,7 @@ it('purchases a training plan with requirement schedules and cancellation suppor
     studentPersonId: 'student-1',
     trainingPlanId: 'plan-1',
     startDate: '2026-12-01',
-    recurringSchedules: [{ requirementId: 'requirement-1', courseScheduleId: 'schedule-1' }],
+    recurringSchedules: [{ courseScheduleId: 'schedule-1' }],
     externalReference: 'TP-MOBILE-test',
   };
   const signal = new AbortController().signal;
@@ -53,4 +53,13 @@ it('keeps purchase records tied to trainingPlanId as required by Java', async ()
   post.mockResolvedValue({ data: purchase });
   await expect(coursePurchaseApi.create(request)).resolves.toEqual(purchase);
   expect(post).toHaveBeenCalledWith('/course-purchases', request);
+});
+
+it('preserves schedule groups and sends no requirement identifiers', async () => {
+  const options = { trainingPlanId: 'plan-1', scheduleGroups: [
+    { sessionType: 'REQUIRED', sessionsPerWeek: 1, options: [{ courseScheduleId: 'required-schedule', sessionType: 'REQUIRED' }] },
+    { sessionType: 'STANDARD', sessionsPerWeek: 1, options: [{ courseScheduleId: 'standard-schedule', sessionType: 'STANDARD' }] },
+  ] };
+  get.mockResolvedValue({ data: options });
+  await expect(trainingPlanRegistrationApi.options('plan-1', '2026-12-01')).resolves.toEqual(options);
 });

@@ -19,6 +19,11 @@ function createAxiosError(status: number): AxiosError {
 }
 
 describe('http error helpers', () => {
+  it('shows the safe schedule quota conflict detail returned by the backend', () => {
+    const error = createAxiosError(409);
+    error.response!.data = { code: 'COURSE_SCHEDULE_QUOTA_CONFLICT', detail: 'Đổi loại làm sai quota REQUIRED.' };
+    expect(getApiErrorMessage(error, 'fallback')).toBe('Đổi loại làm sai quota REQUIRED.');
+  });
   it('extracts the response status', () => {
     expect(getHttpErrorStatus(createAxiosError(403))).toBe(403);
     expect(getHttpErrorStatus(new Error('boom'))).toBeNull();

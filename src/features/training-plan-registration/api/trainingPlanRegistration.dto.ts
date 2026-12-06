@@ -3,8 +3,8 @@ import type { SessionType } from "@/features/training-plan/constants/training-pl
 
 export type { SessionType };
 
-export interface TrainingPlanRequirement {
-  requirementId: string;
+export interface TrainingPlanQuota {
+  /** Session type of the course schedule, grouped against the plan weekly quota. */
   sessionType: SessionType;
   sessionsPerWeek: number;
 }
@@ -16,7 +16,9 @@ export interface TrainingPlanCatalogItem {
   includedSessionCount: number;
   basePrice: number;
   finalPrice: number;
-  requirements: TrainingPlanRequirement[];
+  course: { courseId: string; name: string };
+  requiredSessionsPerWeek: number;
+  standardSessionsPerWeek: number;
 }
 export interface TrainingPlanScheduleOption {
   courseScheduleId: string;
@@ -26,9 +28,10 @@ export interface TrainingPlanScheduleOption {
   dayOfWeek: Weekday;
   startTime: string;
   endTime: string;
+  /** Session type of the course schedule, grouped against the plan weekly quota. */
   sessionType: SessionType;
 }
-export interface TrainingPlanRecurringRequirement extends TrainingPlanRequirement {
+export interface TrainingPlanScheduleGroup extends TrainingPlanQuota {
   label: string;
   options: TrainingPlanScheduleOption[];
 }
@@ -36,5 +39,5 @@ export interface TrainingPlanRegistrationOptions {
   trainingPlanId: string;
   startDate: string;
   endDate: string;
-  recurringRequirements: TrainingPlanRecurringRequirement[];
+  scheduleGroups: TrainingPlanScheduleGroup[];
 }

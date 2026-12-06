@@ -36,7 +36,7 @@ export function CourseDetailContent({
   onOpenCoaches: () => void;
   onOpenAssistants: () => void;
   onOpenStudents: () => void;
-  onOpenSchedules?: () => void;
+  onOpenSchedules?: (sessionType?: CourseScheduleView["sessionType"]) => void;
   onEditSchedule?: (schedule: CourseScheduleView) => void;
   onToggleScheduleStatus?: (schedule: CourseScheduleView) => void;
   onDeleteSchedule?: (schedule: CourseScheduleView) => Promise<boolean>;
@@ -48,6 +48,13 @@ export function CourseDetailContent({
     useState<CourseScheduleView>();
 
   const enrolled = course.enrolledStudentCount ?? 0;
+
+  const requiredSchedules = course.schedules.filter(
+    (schedule) => schedule.sessionType === "REQUIRED",
+  );
+  const standardSchedules = course.schedules.filter(
+    (schedule) => schedule.sessionType !== "REQUIRED",
+  );
 
   return (
     <>
@@ -61,9 +68,21 @@ export function CourseDetailContent({
       />
 
       <CourseScheduleSection
-        schedules={course.schedules}
+        title="Lịch học bắt buộc"
+        schedules={requiredSchedules}
         onOpenSchedule={setSelectedSchedule}
-        onSeeMore={onOpenSchedules}
+        onSeeMore={
+          onOpenSchedules ? () => onOpenSchedules("REQUIRED") : undefined
+        }
+      />
+
+      <CourseScheduleSection
+        title="Lịch học tiêu chuẩn"
+        schedules={standardSchedules}
+        onOpenSchedule={setSelectedSchedule}
+        onSeeMore={
+          onOpenSchedules ? () => onOpenSchedules("STANDARD") : undefined
+        }
       />
 
       <SurfaceCard soft style={styles.rosterCard}>

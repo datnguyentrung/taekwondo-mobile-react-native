@@ -33,6 +33,7 @@ export interface EnrollmentScheduleChangeScheduleOption {
   weekday: string;
   startTime: string;
   endTime: string;
+  /** Session type of the course schedule, grouped against the plan weekly quota. */
   sessionType: 'REQUIRED' | 'STANDARD';
   remainingCapacity: number;
 }

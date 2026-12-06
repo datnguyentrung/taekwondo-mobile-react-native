@@ -1,3 +1,4 @@
+import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -11,7 +12,6 @@ import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
   AdminButton,
   AdminChip,
-  AdminConfirmDialog,
   AdminEmptyState,
   AdminListRow,
   AdminLoadingState,
@@ -159,12 +159,12 @@ export function UserProfilesScreen() {
           onSelect={(value) => setRelationship(value as RelationshipType)}
           onClose={() => setRelationshipSheet(false)}
         />
-        <AdminConfirmDialog
-          confirming={confirming}
+        <ConfirmationDialog
+          visible={confirming}
           title="Tạo liên kết hồ sơ?"
-          message={`${newlySelectedPerson?.fullName ?? "Hồ sơ"} sẽ được liên kết với tài khoản theo quan hệ ${relationshipLabel(relationship).toLocaleLowerCase("vi-VN")}.`}
+          description={`${newlySelectedPerson?.fullName ?? "Hồ sơ"} sẽ được liên kết với tài khoản theo quan hệ ${relationshipLabel(relationship).toLocaleLowerCase("vi-VN")}.`}
           confirmLabel="Tạo mới"
-          loading={create.isPending}
+          pending={create.isPending}
           onCancel={() => setConfirming(false)}
           onConfirm={() =>
             create.mutate({

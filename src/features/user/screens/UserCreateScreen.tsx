@@ -1,3 +1,4 @@
+import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -11,7 +12,6 @@ import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
   AdminButton,
   AdminChip,
-  AdminConfirmDialog,
   AdminField,
   AdminInfoBanner,
   AdminPickerField,
@@ -150,12 +150,12 @@ export function UserCreateScreen() {
           onSelect={(value) => setRelationship(value as RelationshipType)}
           onClose={() => setRelationshipSheet(false)}
         />
-        <AdminConfirmDialog
-          confirming={confirming}
+        <ConfirmationDialog
+          visible={confirming}
           title="Tạo người dùng mới?"
-          message={`Tài khoản ${phone} sẽ được tạo và liên kết với ${selectedPerson?.fullName ?? "hồ sơ đã chọn"}.`}
+          description={`Tài khoản ${phone} sẽ được tạo và liên kết với ${selectedPerson?.fullName ?? "hồ sơ đã chọn"}.`}
           confirmLabel="Tạo mới"
-          loading={create.isPending}
+          pending={create.isPending}
           onCancel={() => setConfirming(false)}
           onConfirm={() =>
             create.mutate({

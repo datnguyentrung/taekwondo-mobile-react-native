@@ -81,6 +81,7 @@ function createScheduleDraft(draftId: string): ScheduleDraft {
     startDate: formatDateYMD(Date.now()),
     endDate: null,
     status: "ACTIVE",
+    sessionType: "STANDARD",
   };
 }
 
@@ -181,7 +182,7 @@ function SchedulePickerOption({
   onPress: () => void;
 }) {
   const isActive = schedule.status === "ACTIVE";
-  const locationLabel = ScheduleLocationLabel[schedule.location];
+  const locationLabel = schedule.location ? ScheduleLocationLabel[schedule.location] : schedule.branch.address ?? "";
 
   return (
     <Pressable
@@ -455,6 +456,7 @@ function CourseCreateSheetComponent({
               startDate: targetDraft?.startDate ?? formatDateYMD(Date.now()),
               endDate: targetDraft?.endDate ?? null,
               status: targetDraft?.status ?? "ACTIVE",
+              sessionType: targetDraft?.sessionType ?? "STANDARD",
             },
           ];
           existingScheduleIds.add(extraId);
@@ -763,6 +765,7 @@ function CourseCreateSheetComponent({
                 </View>
 
                 <View style={styles.fieldGroup}>
+                  <View style={styles.scheduleCardHeader}><AdminChip label="Bắt buộc" selected={schedule.sessionType==="REQUIRED"} onPress={isSubmitting?undefined:()=>updateSchedule(schedule.draftId,{sessionType:"REQUIRED"})}/><AdminChip label="Tiêu chuẩn" selected={schedule.sessionType==="STANDARD"} onPress={isSubmitting?undefined:()=>updateSchedule(schedule.draftId,{sessionType:"STANDARD"})}/></View>
                   <AdminPickerField
                     label="Lịch lớp *"
                     valueLabel={

@@ -3,6 +3,8 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { CourseScheduleFormSheet } from "./CourseScheduleFormSheet";
 
+const mockPolicy = { data: { requiresEffectiveDate: false, enrollmentCount: 0, bookingCount: 0, suggestedEffectiveFrom: "2099-01-05" }, isPending: false, isError: false };
+
 /* eslint-disable @typescript-eslint/no-require-imports */
 jest.mock("@/features/authorization/hooks/useAccess", () => ({
   useCan: () => true,
@@ -10,6 +12,7 @@ jest.mock("@/features/authorization/hooks/useAccess", () => ({
 
 jest.mock("@/features/course/queries/courseCatalogQueries", () => ({
   useCourseCreateOptions: () => ({ data: { content: [] } }),
+  useCourseScheduleTypeChangePolicy: () => mockPolicy,
 }));
 
 jest.mock("@/shared/ui/BottomSheetWindow", () => ({
@@ -28,14 +31,12 @@ jest.mock("@/shared/ui/BottomSheetWindow", () => ({
 }));
 
 jest.mock("@/shared/ui/FloatingActionBar", () => ({
-  FloatingActionBar: ({ actions }: { actions: { accessibilityLabel?: string; label: string }[] }) => {
-    const { Text, View } = require("react-native");
+  FloatingActionBar: ({ actions }: { actions: { accessibilityLabel?: string; label: string; onPress?: () => void }[] }) => {
+    const { Text, View, Pressable } = require("react-native");
     return (
       <View testID="sheet-footer-actions">
         {actions.map((action) => (
-          <Text key={action.accessibilityLabel ?? action.label}>
-            {action.accessibilityLabel ?? action.label}
-          </Text>
+          <Pressable key={action.label} accessibilityLabel={action.label} onPress={action.onPress}><Text>{action.label}</Text></Pressable>
         ))}
       </View>
     );
@@ -52,7 +53,10 @@ jest.mock("@/shared/ui/admin/AdministrationPrimitives", () => ({
     );
   },
   AdminEmptyState: () => null,
-  AdminField: () => null,
+  AdminField: ({ label, ...props }: any) => {
+    const { TextInput } = require("react-native");
+    return <TextInput accessibilityLabel={label} {...props} />;
+  },
   AdminLoadingState: () => null,
   AdminPickerField: () => null,
 }));
@@ -98,6 +102,40 @@ jest.mock("@/features/course/components/CourseScheduleStaffAssignmentsSection", 
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 describe("CourseScheduleFormSheet", () => {
+  beforeEach(() => { mockPolicy.data.requiresEffectiveDate = false; mockPolicy.isError = false; });
+  const schedule = { courseScheduleId: 'schedule-1', classScheduleId: 'class-1', branchName: 'Cơ sở 1', staffAssignments: [], startDate: '2026-01-01', endDate: null, status: 'ACTIVE' as const, sessionType: 'STANDARD' as const };
+  it('submits an immediate type change without an effective date for an unused schedule', async () => {
+    const submit = jest.fn();
+    const view = await render(<CourseScheduleFormSheet visible mode="edit" schedule={schedule} onClose={jest.fn()} onSubmit={submit} />);
+    await fireEvent.press(view.getByLabelText('Bắt buộc'));
+    await fireEvent.press(view.getByLabelText('Lưu'));
+    expect(submit).toHaveBeenCalledWith({ classScheduleId: 'class-1', startDate: '2026-01-01', endDate: null, status: 'ACTIVE', sessionType: 'REQUIRED' });
+  });
+  it('submits the suggested effective date for an in-use schedule', async () => {
+    mockPolicy.data.requiresEffectiveDate = true;
+    const submit = jest.fn();
+    const view = await render(<CourseScheduleFormSheet visible mode="edit" schedule={schedule} onClose={jest.fn()} onSubmit={submit} />);
+    await fireEvent.press(view.getByLabelText('Bắt buộc'));
+    await fireEvent.press(view.getByLabelText('Lưu'));
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ sessionType: 'REQUIRED', effectiveFrom: '2099-01-05' }));
+  });
+  it('rejects a midweek effective date', async () => {
+    mockPolicy.data.requiresEffectiveDate = true;
+    const submit = jest.fn();
+    const view = await render(<CourseScheduleFormSheet visible mode="edit" schedule={schedule} onClose={jest.fn()} onSubmit={submit} />);
+    await fireEvent.press(view.getByLabelText('Bắt buộc'));
+    await fireEvent.changeText(view.getByLabelText('Ngày hiệu lực *'), '2099-01-06');
+    await fireEvent.press(view.getByLabelText('Lưu'));
+    expect(submit).not.toHaveBeenCalled();
+    expect(view.getByText('Chọn thứ Hai trong tương lai, sau ngày bắt đầu lịch.')).toBeTruthy();
+  });
+  it('keeps REQUIRED when reactivating a schedule', async () => {
+    const submit = jest.fn();
+    const view = await render(<CourseScheduleFormSheet visible mode="edit" schedule={{...schedule, status:'INACTIVE', sessionType:'REQUIRED'}} onClose={jest.fn()} onSubmit={submit} />);
+    await fireEvent.press(view.getByLabelText('Hoạt động'));
+    await fireEvent.press(view.getByLabelText('Lưu'));
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ status:'ACTIVE', sessionType:'REQUIRED' }));
+  });
   it("shows staff footer actions only while editing an assignment", async () => {
     const screen = await render(
       <CourseScheduleFormSheet

@@ -1,6 +1,6 @@
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, waitFor, act } from '@testing-library/react-native';
+import { cleanup, fireEvent, render, waitFor, act } from '@testing-library/react-native';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -174,6 +174,8 @@ async function renderWithQuery(ui: React.ReactElement) {
         retry: false,
         gcTime: 0,
       },
+      // MutationCache.clear() removes entries without cancelling their GC timers.
+      mutations: { gcTime: 0 },
     },
   });
   return await render(
@@ -204,7 +206,9 @@ describe('AdminCourseDetailScreen', () => {
     });
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    // Unsubscribe observers before releasing the test client's cache.
+    await cleanup();
     activeQueryClient?.clear();
     activeQueryClient = null;
   });
@@ -326,7 +330,7 @@ describe('AdminCourseDetailScreen', () => {
       expect(view.queryByText('Đang xóa lịch học...')).toBeNull();
       expect(mockToastShow).toHaveBeenCalledWith(
         expect.objectContaining({
-          message: 'Lịch học đã có buổi học liên quan.',
+          message: 'Dữ liệu đã được thay đổi hoặc yêu cầu đã được xử lý. Vui lòng tải lại trạng thái.',
           variant: 'error',
         }),
       );

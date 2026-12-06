@@ -5,7 +5,6 @@ import type {
 } from '../constants/wallet.constants';
 
 export interface WalletRecurringScheduleSelection {
-  requirementId: string;
   courseScheduleId: string;
 }
 

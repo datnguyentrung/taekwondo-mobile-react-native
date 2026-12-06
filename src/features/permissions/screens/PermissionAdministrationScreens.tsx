@@ -1,3 +1,4 @@
+import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
@@ -13,7 +14,6 @@ import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
   AdminButton,
   AdminCard,
-  AdminConfirmDialog,
   AdminEmptyState,
   AdminField,
   AdminIntro,
@@ -153,12 +153,12 @@ function PermissionEditForm({
         variant="secondary"
         onPress={() => router.back()}
       />
-      <AdminConfirmDialog
-        confirming={confirming}
+      <ConfirmationDialog
+        visible={confirming}
         title="Lưu thay đổi?"
-        message="Thông tin mô tả quyền sẽ được cập nhật."
+        description="Thông tin mô tả quyền sẽ được cập nhật."
         confirmLabel="Lưu"
-        loading={save.isPending}
+        pending={save.isPending}
         onCancel={() => setConfirming(false)}
         onConfirm={() =>
           save.mutate({

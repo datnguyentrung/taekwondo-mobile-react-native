@@ -26,7 +26,7 @@ export function StudentEnrollmentScheduleScreen({ enrollmentId }: { enrollmentId
             {schedules.data.map((item) => (
               <AdminListRow
                 key={item.studentEnrollmentScheduleId}
-                title={item.courseSchedule.classSchedule?.name ?? `Lịch ${item.courseSchedule.courseScheduleId.slice(0, 8)}`}
+                title={item.courseSchedule.course?.name ?? `Lịch ${item.courseSchedule.courseScheduleId.slice(0, 8)}`}
                 subtitle={`${item.courseSchedule.startDate} · ${item.courseSchedule.status}`}
               />
             ))}

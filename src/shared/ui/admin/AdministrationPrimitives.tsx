@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   StyleSheet,
   Switch,
@@ -282,6 +281,7 @@ export function AdminField({
   keyboardType,
   secureTextEntry,
   helper,
+  style,
 }: {
   label: string;
   value: string;
@@ -292,9 +292,10 @@ export function AdminField({
   keyboardType?: KeyboardTypeOptions;
   secureTextEntry?: boolean;
   helper?: string;
+  style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View style={styles.fieldWrap}>
+    <View style={[styles.fieldWrap, style]}>
       <ThemedText type="featureLabel">{label}</ThemedText>
       <TextInput
         accessibilityLabel={label}
@@ -584,66 +585,6 @@ export function AdminPickerSheet({
   );
 }
 
-export function AdminConfirmDialog({
-  confirming,
-  title,
-  message,
-  confirmLabel,
-  destructive,
-  loading,
-  onCancel,
-  onConfirm,
-}: {
-  confirming: boolean;
-  title: string;
-  message: string;
-  confirmLabel: string;
-  destructive?: boolean;
-  loading?: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <Modal
-      visible={confirming}
-      transparent
-      animationType="fade"
-      onRequestClose={onCancel}
-      statusBarTranslucent
-    >
-      <View style={styles.modalRoot}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Đóng hộp thoại"
-          style={StyleSheet.absoluteFill}
-          onPress={onCancel}
-        />
-        <View accessibilityViewIsModal style={styles.dialog}>
-          <ThemedText type="heading">{title}</ThemedText>
-          <ThemedText type="bodySmall" style={styles.dialogMessage}>
-            {message}
-          </ThemedText>
-          <View style={styles.dialogActions}>
-            <AdminButton
-              label="Hủy"
-              variant="secondary"
-              onPress={onCancel}
-              style={styles.dialogButton}
-            />
-            <AdminButton
-              label={confirmLabel}
-              variant={destructive ? "danger" : "primary"}
-              loading={loading}
-              onPress={onConfirm}
-              style={styles.dialogButton}
-            />
-          </View>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 export const adminStyles = StyleSheet.create({
   screen: { paddingTop: 20, paddingBottom: 32, gap: 14 },
   listScreen: { paddingTop: 16, paddingHorizontal: 20, paddingBottom: 32, gap: 20 },
@@ -860,24 +801,5 @@ const styles = StyleSheet.create({
   sheetSearchContainer: {
     paddingBottom: 12,
   },
-  modalRoot: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-    backgroundColor: "rgba(17, 24, 39, 0.5)",
-  },
-  dialog: {
-    width: "100%",
-    maxWidth: 345,
-    padding: 20,
-    gap: 14,
-    backgroundColor: Colors.light.surface,
-    borderRadius: radii.md,
-    ...effects.floating,
-  },
-  dialogMessage: { color: Colors.light.textSecondary },
-  dialogActions: { flexDirection: "row", gap: 10, marginTop: 4 },
-  dialogButton: { flex: 1 },
   pressed: { opacity: 0.72 },
 });

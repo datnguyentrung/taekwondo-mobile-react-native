@@ -257,6 +257,7 @@ describe("CourseCreateSheet", () => {
       courseSchedules: [
         {
           classScheduleId: "schedule-api-1",
+          sessionType: "STANDARD",
           startDate: formatDateYMD(Date.now()),
           endDate: null,
           status: "ACTIVE",
@@ -330,12 +331,14 @@ describe("CourseCreateSheet", () => {
     expect(mockCreate.mock.calls[0][0].courseSchedules).toEqual([
       {
         classScheduleId: "schedule-api-1",
+          sessionType: "STANDARD",
         startDate: formatDateYMD(Date.now()),
         endDate: null,
         status: "ACTIVE",
       },
       {
         classScheduleId: "schedule-api-2",
+          sessionType: "STANDARD",
         startDate: formatDateYMD(Date.now()),
         endDate: null,
         status: "ACTIVE",

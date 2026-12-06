@@ -8,7 +8,6 @@ import { mapCourseApiToView } from "@/features/course/domain/course.mappers";
 import type { CourseScheduleView, CourseView } from "@/features/course/domain/course.types";
 import { CourseActionButtons } from "@/features/course/components/CourseActionButtons";
 import { CourseEditSheet } from "@/features/course/components/CourseEditSheet";
-import { CourseScheduleFormSheet } from "@/features/course/components/CourseScheduleFormSheet";
 import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
 import type { CourseRouteProps } from "@/features/student-commerce/types";
@@ -37,7 +36,6 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
   const toast = useToast();
   const [isEditSheetVisible, setIsEditSheetVisible] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [scheduleToEdit, setScheduleToEdit] = useState<CourseScheduleView>();
   const [isDeleting, setIsDeleting] = useState(false);
   const deleteAbortControllerRef = useRef<AbortController | null>(null);
   const scheduleDeleteAbortControllerRef = useRef<AbortController | null>(null);
@@ -135,7 +133,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
 
   const handleScheduleUpdate = useCallback(async (
     target: CourseScheduleView,
-    request: { classScheduleId: string; startDate: string; endDate: string | null; status: "ACTIVE" | "INACTIVE" },
+    request: import("../api/course.dto").CourseScheduleUpdateRequest,
     successMessage: string,
   ) => {
     const targetCourseId = course?.courseId ?? courseId;
@@ -146,7 +144,6 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
         courseScheduleId: target.courseScheduleId,
         request,
       });
-      setScheduleToEdit(undefined);
       toast.show({ message: successMessage, variant: "success" });
     } catch (error) {
       toast.show({ message: getApiErrorMessage(error, "Không thể cập nhật lịch học. Vui lòng thử lại."), variant: "error" });
@@ -160,6 +157,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
       target,
       {
         classScheduleId: target.classScheduleId,
+          sessionType: target.sessionType ?? "STANDARD",
         startDate: target.startDate,
         endDate: nextStatus === "INACTIVE"
           ? target.endDate ?? (target.startDate > today ? target.startDate : today)
@@ -243,10 +241,25 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
               onOpenStudents={() =>
                 router.push(asHref(`/courses/${course.courseId}/members/students`))
               }
-              onOpenSchedules={() =>
-                router.push(asHref(`/courses/${course.courseId}/schedules`))
+              onOpenSchedules={(sessionType) =>
+                router.push(
+                  asHref(
+                    sessionType
+                      ? `/courses/${course.courseId}/schedules?sessionType=${sessionType}`
+                      : `/courses/${course.courseId}/schedules`,
+                  ),
+                )
               }
-              onEditSchedule={canOpenScheduleEditor ? setScheduleToEdit : undefined}
+              onEditSchedule={
+                canOpenScheduleEditor
+                  ? (schedule) =>
+                      router.push(
+                        asHref(
+                          `/courses/${course.courseId}/schedules/${schedule.courseScheduleId}/edit`,
+                        ),
+                      )
+                  : undefined
+              }
               onToggleScheduleStatus={canUpdateCourse ? handleToggleScheduleStatus : undefined}
               onDeleteSchedule={canUpdateCourse ? handleScheduleDelete : undefined}
               onCancelScheduleDelete={canUpdateCourse ? handleCancelScheduleDelete : undefined}
@@ -267,19 +280,6 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
         initialData={editInitialData}
         onClose={() => setIsEditSheetVisible(false)}
         onSuccess={handleEditSuccess}
-      />
-
-      <CourseScheduleFormSheet
-        visible={Boolean(scheduleToEdit)}
-        mode="edit"
-        courseId={course?.courseId ?? courseId}
-        schedule={scheduleToEdit}
-        submitting={updateSchedule.isPending}
-        onClose={() => setScheduleToEdit(undefined)}
-        onSubmit={(request) => {
-          if (!scheduleToEdit) return;
-          void handleScheduleUpdate(scheduleToEdit, request, "Cập nhật lịch học thành công");
-        }}
       />
 
       <ConfirmationDialog

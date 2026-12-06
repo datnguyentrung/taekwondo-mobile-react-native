@@ -4,7 +4,6 @@ const routes: readonly [string, string][] = [
   ["/courses", "course-list"],
   ["/account/courses", "course-list"],
   ["/account/course-registration", "course-list"],
-  ["/admin/training-plans", "training-plan-list"],
   ["/students", "student-list"],
   ["/coaches", "coach-list"],
   ["/admin/roles", "role-permission-admin"],

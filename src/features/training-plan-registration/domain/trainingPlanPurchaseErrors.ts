@@ -1,7 +1,7 @@
 const trainingPlanPurchaseMessages: Readonly<Record<string, string>> = {
   TRAINING_PLAN_SCHEDULE_CONFLICT:
     "Các ca đã chọn bị trùng giờ. Vui lòng chọn ca khác.",
-  TRAINING_PLAN_REQUIREMENT_NOT_MET:
+  TRAINING_PLAN_QUOTA_NOT_MET:
     "Lịch đã chọn bị trùng giờ hoặc chưa đáp ứng yêu cầu của gói. Vui lòng kiểm tra lại từng loại buổi tập.",
   INSUFFICIENT_BALANCE:
     "Số dư ví không đủ để thanh toán gói học. Vui lòng nạp thêm tiền rồi thử lại.",

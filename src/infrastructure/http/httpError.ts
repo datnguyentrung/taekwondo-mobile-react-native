@@ -23,6 +23,13 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
     }
 
     const status = error.response.status;
+    const code = getApiErrorCode(error);
+    if (status === 409 && code && [
+      'COURSE_SCHEDULE_CHANGE_CONFLICT', 'COURSE_SCHEDULE_EFFECTIVE_DATE_REQUIRED', 'COURSE_SCHEDULE_QUOTA_CONFLICT',
+    ].includes(code)) {
+      const detail = error.response.data?.detail;
+      if (typeof detail === 'string' && detail.trim()) return detail;
+    }
     if (status === 401) {
       return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     }

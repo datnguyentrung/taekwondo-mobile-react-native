@@ -1,3 +1,4 @@
+import { isScheduleSelectionValid, buildRecurringSchedules } from "@/features/training-plan-registration/domain/trainingPlanSelection";
 import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import {
@@ -86,10 +87,10 @@ const createReference = () => `TP-MOBILE-${Date.now()}`;
 function groupPlans(plans: TrainingPlanCatalogItem[]): PlanGroup[] {
   const groups = new Map<string, PlanGroup>();
   for (const plan of plans) {
-    const key = `${plan.name}-${plan.level}`;
+    const key = plan.course.courseId;
     const group = groups.get(key) ?? {
       key,
-      name: plan.name,
+      name: plan.course.name,
       level: plan.level,
       variants: [],
     };
@@ -179,7 +180,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
     () => new Set(),
   );
   const [startDate, setStartDate] = useState(today());
-  const [schedulesByRequirement, setSchedulesByRequirement] = useState<
+  const [schedulesByType, setSchedulesByType] = useState<
     Record<string, string[]>
   >({});
   const reference = useRef(createReference());
@@ -202,13 +203,13 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
 
   const allScheduleOptions = useMemo(
     () =>
-      options.data?.recurringRequirements.flatMap(
+      options.data?.scheduleGroups.flatMap(
         (requirement) => requirement.options,
       ) ?? [],
     [options.data],
   );
   const selectedScheduleOptions = useMemo(() => {
-    return Object.values(schedulesByRequirement)
+    return Object.values(schedulesByType)
       .flat()
       .map((scheduleId) =>
         allScheduleOptions.find(
@@ -218,17 +219,12 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
       .filter(
         (option): option is TrainingPlanScheduleOption => Boolean(option),
       );
-  }, [allScheduleOptions, schedulesByRequirement]);
+  }, [allScheduleOptions, schedulesByType]);
   const hasScheduleConflict = hasScheduleTimeConflicts(
     selectedScheduleOptions,
   );
 
-  const validRecurring =
-    options.data?.recurringRequirements.every(
-      (requirement) =>
-        (schedulesByRequirement[requirement.requirementId] ?? []).length ===
-        requirement.sessionsPerWeek,
-    ) ?? false;
+  const validRecurring = isScheduleSelectionValid(options.data?.scheduleGroups ?? [], schedulesByType);
   const hasInsufficientBalance = Boolean(
     selectedPlan &&
       wallet.data &&
@@ -250,19 +246,19 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
 
   const choosePlan = (plan: TrainingPlanCatalogItem) => {
     setSelectedPlan(plan);
-    setSchedulesByRequirement({});
+    setSchedulesByType({});
     setPlanSheet(false);
   };
   const toggleSchedule = (
-    requirementId: string,
+    groupType: string,
     limit: number,
     optionId: string,
   ) => {
-    const currentIds = schedulesByRequirement[requirementId] ?? [];
+    const currentIds = schedulesByType[groupType] ?? [];
     if (currentIds.includes(optionId)) {
-      setSchedulesByRequirement((current) => ({
+      setSchedulesByType((current) => ({
         ...current,
-        [requirementId]: currentIds.filter((id) => id !== optionId),
+        [groupType]: currentIds.filter((id) => id !== optionId),
       }));
       return;
     }
@@ -282,13 +278,13 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
       return;
     }
 
-    setSchedulesByRequirement((current) => ({
+    setSchedulesByType((current) => ({
       ...current,
-      [requirementId]: [...currentIds, optionId],
+      [groupType]: [...currentIds, optionId],
     }));
   };
   const submit = () => {
-    if (!selectedStudent || !selectedPlan || !options.data) return;
+    if (!selectedStudent || !selectedPlan || !options.data || !validRecurring) return;
     const abortController = new AbortController();
     purchaseAbortController.current = abortController;
     setConfirmingPayment(false);
@@ -298,13 +294,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
           studentPersonId: selectedStudent.personId,
           trainingPlanId: selectedPlan.trainingPlanId,
           startDate,
-          recurringSchedules: Object.entries(schedulesByRequirement).flatMap(
-            ([requirementId, scheduleIds]) =>
-              scheduleIds.map((courseScheduleId) => ({
-                requirementId,
-                courseScheduleId,
-              })),
-          ),
+          recurringSchedules: buildRecurringSchedules(options.data.scheduleGroups, schedulesByType),
           externalReference: reference.current,
           note: `Đăng ký gói ${selectedPlan.name}`,
         },
@@ -314,7 +304,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
         onSuccess: () => {
           reference.current = createReference();
           setSelectedPlan(undefined);
-          setSchedulesByRequirement({});
+          setSchedulesByType({});
           toast.show({
             message: "Đã mua gói và chốt lịch học.",
             variant: "success",
@@ -400,7 +390,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
             <StepChoice
               icon={<Layers />}
               completed={Boolean(selectedPlan)}
-              title={selectedPlan?.name ?? "Chọn gói học"}
+              title={selectedPlan ? `${selectedPlan.course.name} · ${selectedPlan.name}` : "Chọn gói học"}
               subtitle={
                 selectedPlan
                   ? `${selectedPlan.durationMonths} tháng · ${selectedPlan.includedSessionCount} buổi · ${money(selectedPlan.finalPrice)}`
@@ -435,16 +425,16 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
               ) : null}
               {!options.isFetching &&
               !options.isError &&
-              options.data?.recurringRequirements.length === 0 ? (
+              options.data?.scheduleGroups.length === 0 ? (
                 <InlineState message="Gói này chưa có quota lịch học để đăng ký." />
               ) : null}
-              {options.data?.recurringRequirements.map((requirement) => {
+              {options.data?.scheduleGroups.map((requirement) => {
                 const ids =
-                  schedulesByRequirement[requirement.requirementId] ?? [];
+                  schedulesByType[requirement.sessionType] ?? [];
                 const complete = ids.length === requirement.sessionsPerWeek;
                 return (
                   <StepChoice
-                    key={requirement.requirementId}
+                    key={requirement.sessionType}
                     icon={<Clock />}
                     completed={complete}
                     title={SessionTypeLabel[requirement.sessionType]}
@@ -453,7 +443,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
                         ? `Đã chốt ${ids.length}/${requirement.sessionsPerWeek} ca mỗi tuần`
                         : `Cần chọn ${requirement.sessionsPerWeek} ca mỗi tuần · đã chọn ${ids.length}`
                     }
-                    onPress={() => setScheduleSheetFor(requirement.requirementId)}
+                    onPress={() => setScheduleSheetFor(requirement.sessionType)}
                   />
                 );
               })}
@@ -519,7 +509,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
                 onPress={() => {
                   setInternalStudent(student);
                   setSelectedPlan(undefined);
-                  setSchedulesByRequirement({});
+                  setSchedulesByType({});
                   setStudentSheet(false);
                 }}
                 leading={<RowIcon icon={<User />} />}
@@ -569,12 +559,12 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
         ) : null}
       </BottomSheetWindow>
       <ScheduleSheet
-        requirement={options.data?.recurringRequirements.find(
-          (item) => item.requirementId === scheduleSheetFor,
+        requirement={options.data?.scheduleGroups.find(
+          (item) => item.sessionType === scheduleSheetFor,
         )}
         selectedIds={
           scheduleSheetFor
-            ? (schedulesByRequirement[scheduleSheetFor] ?? [])
+            ? (schedulesByType[scheduleSheetFor] ?? [])
             : []
         }
         onClose={() => setScheduleSheetFor(undefined)}
@@ -588,7 +578,7 @@ export function TrainingPlanRegistrationScreen({ studentCode }: Props) {
         selectedValue={startDate}
         onSelect={(value) => {
           setStartDate(value);
-          setSchedulesByRequirement({});
+          setSchedulesByType({});
           setDatePickerOpen(false);
         }}
         onClose={() => setDatePickerOpen(false)}
@@ -874,7 +864,6 @@ function ScheduleSheet({
   onToggle,
 }: {
   requirement?: {
-    requirementId: string;
     sessionType: SessionType;
     label: string;
     sessionsPerWeek: number;
@@ -882,7 +871,7 @@ function ScheduleSheet({
   };
   selectedIds: string[];
   onClose: () => void;
-  onToggle: (requirementId: string, limit: number, optionId: string) => void;
+  onToggle: (groupType: string, limit: number, optionId: string) => void;
 }) {
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
     () => new Set(),
@@ -955,7 +944,7 @@ function ScheduleSheet({
                         ? undefined
                         : () =>
                             onToggle(
-                              requirement.requirementId,
+                              requirement.sessionType,
                               requirement.sessionsPerWeek,
                               option.courseScheduleId,
                             )

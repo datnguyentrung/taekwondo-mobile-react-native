@@ -1,3 +1,4 @@
+import type { SessionType } from "@/features/training-plan/constants/training-plan.constants";
 import type {
   ClassScheduleResponse,
   ClassScheduleSimpleResponse,
@@ -7,6 +8,8 @@ import type { AssignmentType } from "@/features/course-staff-assignment/constant
 import type { CourseLevel, CourseStatus } from "../constants/course.constants";
 
 export interface CourseScheduleResponse {
+  successorScheduleId?: string | null;
+  sessionType?: SessionType;
   courseScheduleId: string;
   courseId?: string;
   classSchedule: ClassScheduleResponse;
@@ -25,6 +28,8 @@ export interface CourseScheduleStaffAssignmentResponse {
 }
 
 export interface CourseScheduleSimpleResponse {
+  successorScheduleId?: string | null;
+  sessionType?: SessionType;
   courseScheduleId: string;
   course?: CourseBriefResponse;
   classSchedule: ClassScheduleSimpleResponse;
@@ -35,10 +40,22 @@ export interface CourseScheduleSimpleResponse {
 }
 
 export interface CourseScheduleUpsertRequest {
+  sessionType: SessionType;
   classScheduleId: string;
   startDate: string;
   endDate: string | null;
   status: "ACTIVE" | "INACTIVE";
+}
+
+export interface CourseScheduleUpdateRequest extends CourseScheduleUpsertRequest {
+  effectiveFrom?: string;
+}
+
+export interface CourseScheduleTypeChangePolicy {
+  requiresEffectiveDate: boolean;
+  enrollmentCount: number;
+  bookingCount: number;
+  suggestedEffectiveFrom: string;
 }
 
 export interface CourseCreateRequest {

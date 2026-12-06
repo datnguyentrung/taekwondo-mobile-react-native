@@ -3,7 +3,7 @@ import { useCallback, useMemo } from "react";
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
 import { courseApi } from "../api/courseApi";
-import type { CourseCreateRequest, CourseResponse, CourseScheduleResponse, CourseScheduleUpsertRequest, CourseUpdateRequest } from "../api/course.dto";
+import type { CourseCreateRequest, CourseResponse, CourseScheduleResponse, CourseScheduleUpsertRequest, CourseScheduleUpdateRequest, CourseUpdateRequest } from "../api/course.dto";
 import { classScheduleApi } from "@/features/class-schedule/api/classScheduleApi";
 import { mapCourseApiToView } from "../domain/course.mappers";
 import type { CourseCatalogTab } from "../domain/course.types";
@@ -123,7 +123,7 @@ export function useUpdateCourseSchedule() {
     mutationFn: ({ courseScheduleId, request, signal }: {
       courseId: string;
       courseScheduleId: string;
-      request: CourseScheduleUpsertRequest;
+      request: CourseScheduleUpdateRequest;
       signal?: AbortSignal;
     }) => courseApi.updateSchedule(courseScheduleId, request, { signal }),
     onSuccess: async (schedule: CourseScheduleResponse, variables) => {
@@ -131,13 +131,36 @@ export function useUpdateCourseSchedule() {
       queryClient.setQueryData<CourseResponse>(courseCatalogKeys.detail(courseId), (course) =>
         course ? {
           ...course,
-          courseSchedules: course.courseSchedules.map((item) =>
-            item.courseScheduleId === schedule.courseScheduleId ? schedule : item,
-          ),
+          courseSchedules: schedule.courseScheduleId === variables.courseScheduleId
+            ? course.courseSchedules.map((item) => item.courseScheduleId === schedule.courseScheduleId ? schedule : item)
+            : [...course.courseSchedules.map((item) => item.courseScheduleId === variables.courseScheduleId
+              ? { ...item, endDate: variables.request.effectiveFrom
+                ? formatPreviousDate(variables.request.effectiveFrom) : item.endDate, successorScheduleId: schedule.courseScheduleId } : item), schedule],
         } : course,
       );
       await queryClient.invalidateQueries({ queryKey: courseCatalogKeys.all });
+      await Promise.all([
+        ['training-plan-registration'], ['student-enrollments'], ['student-enrollment-schedules'],
+        ['class-sessions'], ['course-schedule-type-change-policy'],
+        ['enrollment-schedule-change-options'], ['student-session-bookings'],
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
+  });
+}
+
+function formatPreviousDate(value: string) {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+export function useCourseScheduleTypeChangePolicy(id?: string, enabled = false) {
+  return useQuery({
+    queryKey: ['course-schedule-type-change-policy', id],
+    queryFn: ({ signal }) => courseApi.typeChangePolicy(id!, signal),
+    enabled: enabled && Boolean(id),
+    retry: false,
+    gcTime: 0,
   });
 }
 

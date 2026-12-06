@@ -1,166 +1,245 @@
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import { courseApi } from "@/features/course/api/courseApi";
+import type { CourseSimpleResponse } from "@/features/course/api/course.dto";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
+import { ThemedText } from "@/shared/ui/ThemedText";
 import {
   AdminButton,
   AdminChip,
   AdminField,
+  AdminPickerField,
+  AdminPickerSheet,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import {
-  formatNumberWithCommas,
-  parseRawNumber,
-} from "@/shared/utils/currency";
-import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { formatNumberWithCommas, parseRawNumber } from "@/shared/utils/currency";
+import { Colors, Spacing } from "@/theme";
 import type {
-  ScheduleLevel,
   TrainingPlanCreateRequest,
   TrainingPlanSimpleResponse,
   TrainingPlanStatus,
 } from "../api/trainingPlan.dto";
 
-type Form = {
-  level: ScheduleLevel;
-  durationMonths: string;
-  includedSessionCount: string;
-  basePrice: string;
-  finalPrice: string;
-  status: TrainingPlanStatus;
-};
-const initial: Form = {
-  level: "BASIC",
-  durationMonths: "1",
-  includedSessionCount: "8",
-  basePrice: "",
-  finalPrice: "",
-  status: "ACTIVE",
-};
-
-function planToForm(plan: TrainingPlanSimpleResponse): Form {
-  return {
-    level: plan.level,
-    durationMonths: String(plan.durationMonths),
-    includedSessionCount: String(plan.includedSessionCount),
-    basePrice: formatNumberWithCommas(plan.basePrice),
-    finalPrice: formatNumberWithCommas(plan.finalPrice),
-    status: plan.status,
-  };
-}
-
-// Extracted so the `key` prop can force a remount (and useState reset)
-// each time the sheet opens — avoids setState-in-effect and ref-in-render.
-function FormBody({
-  visible,
-  plan,
-  submitting,
-  onClose,
-  onSubmit,
-}: {
+type Props = {
   visible: boolean;
   plan?: TrainingPlanSimpleResponse | null;
+  courseId?: string;
   submitting: boolean;
   onClose: () => void;
   onSubmit: (request: TrainingPlanCreateRequest) => void;
-}) {
-  const [form, setForm] = useState<Form>(plan ? planToForm(plan) : initial);
-  const set = (key: keyof Form, value: string) =>
-    setForm((current) => ({ ...current, [key]: value }));
-  const setCurrency = (key: "basePrice" | "finalPrice", value: string) =>
-    set(key, formatNumberWithCommas(value));
+};
+
+const MAX_INT32 = 2147483647;
+
+function isValidPositiveOrZeroInt(value: string): boolean {
+  return (
+    /^\d+$/.test(value) &&
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) <= MAX_INT32
+  );
+}
+
+function FormBody({
+  visible,
+  plan,
+  courseId,
+  submitting,
+  onClose,
+  onSubmit,
+}: Props) {
+  const [selectedCourse, setCourse] = useState(
+    plan?.course.courseId ?? courseId ?? "",
+  );
+  const [required, setRequired] = useState(
+    String(plan?.requiredSessionsPerWeek ?? 0),
+  );
+  const [standard, setStandard] = useState(
+    String(plan?.standardSessionsPerWeek ?? 2),
+  );
+  const [months, setMonths] = useState(String(plan?.durationMonths ?? 1));
+  const [sessions, setSessions] = useState(
+    String(plan?.includedSessionCount ?? 8),
+  );
+  const [basePrice, setBase] = useState(
+    plan ? formatNumberWithCommas(plan.basePrice) : "",
+  );
+  const [finalPrice, setPrice] = useState(
+    plan ? formatNumberWithCommas(plan.finalPrice) : "",
+  );
+  const [status, setStatus] = useState<TrainingPlanStatus>(
+    plan?.status ?? "ACTIVE",
+  );
+  const [picking, setPicking] = useState(false);
+
+  const courses = useQuery({
+    queryKey: ["plan-course-picker"],
+    enabled: visible,
+    staleTime: 30_000,
+    queryFn: async ({ signal }) => {
+      const result: CourseSimpleResponse[] = [];
+      for (let page = 0; ; page++) {
+        const data = await courseApi.list({ page, size: 100 }, { signal });
+        result.push(...data.content);
+        if (data.last || !data.content.length || page + 1 >= data.totalPages) {
+          return result;
+        }
+      }
+    },
+  });
+
   const valid =
-    Number(form.durationMonths) > 0 &&
-    Number(form.includedSessionCount) > 0 &&
-    parseRawNumber(form.finalPrice) >= 0;
+    Boolean(selectedCourse) &&
+    [required, standard, months, sessions].every(isValidPositiveOrZeroInt) &&
+    Number(required) + Number(standard) > 0 &&
+    Number(months) > 0 &&
+    Number(sessions) > 0;
+
+  const submitLabel = plan ? "Lưu thay đổi" : "Tạo gói học";
+
   return (
     <BottomSheetWindow
       visible={visible}
       title={plan ? "Chỉnh sửa gói học" : "Tạo gói học"}
-      heightRatio={0.9}
       onClose={onClose}
+      overlay={
+        <AdminPickerSheet
+          visible={picking}
+          presentation="inline"
+          title="Chọn khóa học"
+          searchable
+          loading={courses.isPending}
+          options={(courses.data ?? []).map((c) => ({
+            value: c.courseId,
+            label: c.name,
+          }))}
+          selectedValue={selectedCourse}
+          onSelect={(id) => {
+            setCourse(id);
+            setPicking(false);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      }
       footer={
-        <View style={styles.footer}>
-          <AdminButton
-            label="Hủy"
-            variant="secondary"
-            onPress={onClose}
-            style={styles.button}
-          />
-          <AdminButton
-            label={plan ? "Lưu thay đổi" : "Tiếp tục cấu hình"}
-            disabled={!valid}
-            loading={submitting}
-            onPress={() =>
-              onSubmit({
-                level: form.level,
-                durationMonths: Number(form.durationMonths),
-                includedSessionCount: Number(form.includedSessionCount),
-                basePrice: parseRawNumber(form.basePrice),
-                finalPrice: parseRawNumber(form.finalPrice),
-                status: form.status,
-              })
-            }
-            style={styles.button}
-          />
-        </View>
+        <FloatingActionBar
+          placement="sheet"
+          actions={[
+            {
+              label: "Hủy",
+              accessibilityLabel: "Hủy",
+              variant: "outline",
+              disabled: submitting,
+              onPress: onClose,
+              flex: 1,
+            },
+            {
+              label: submitLabel,
+              accessibilityLabel: submitLabel,
+              variant: "primary",
+              loading: submitting,
+              disabled: !valid,
+              onPress: () =>
+                onSubmit({
+                  courseId: selectedCourse,
+                  requiredSessionsPerWeek: Number(required),
+                  standardSessionsPerWeek: Number(standard),
+                  durationMonths: Number(months),
+                  includedSessionCount: Number(sessions),
+                  basePrice: parseRawNumber(basePrice),
+                  finalPrice: parseRawNumber(finalPrice),
+                  status,
+                }),
+              flex: 1.3,
+            },
+          ]}
+        />
       }
     >
       <View style={styles.content}>
-        <View style={styles.group}>
-          <View style={styles.flex}>
-            <AdminField
-              label="Thời lượng (tháng) *"
-              value={form.durationMonths}
-              onChangeText={(v) => set("durationMonths", v)}
-              keyboardType="numeric"
-            />
-          </View>
-          <View style={styles.flex}>
-            <AdminField
-              label="Số buổi trong gói *"
-              value={form.includedSessionCount}
-              onChangeText={(v) => set("includedSessionCount", v)}
-              keyboardType="numeric"
-            />
-          </View>
-        </View>
-        <AdminField
-          label="Giá gốc (đ)"
-          value={form.basePrice}
-          onChangeText={(v) => setCurrency("basePrice", v)}
-          keyboardType="numeric"
+        <AdminPickerField
+          label="Khóa học"
+          placeholder="Chọn khóa học"
+          valueLabel={
+            courses.data?.find((c) => c.courseId === selectedCourse)?.name ??
+            plan?.course.name
+          }
+          onPress={() => {
+            if (!courseId) setPicking(true);
+          }}
         />
-        <AdminField
-          label="Giá bán (đ) *"
-          value={form.finalPrice}
-          onChangeText={(v) => setCurrency("finalPrice", v)}
-          keyboardType="numeric"
-        />
-        <View>
-          <View style={styles.chips}>
-            {(["BASIC", "ADVANCED", "EXPERT"] as const).map((value) => (
-              <AdminChip
-                key={value}
-                label={
-                  {
-                    BASIC: "Cơ bản",
-                    ADVANCED: "Nâng cao",
-                    EXPERT: "Chuyên sâu",
-                  }[value]
-                }
-                selected={form.level === value}
-                onPress={() => set("level", value)}
-              />
-            ))}
-          </View>
+        {courses.isError ? (
+          <AdminButton
+            label="Thử tải lại khóa học"
+            onPress={() => void courses.refetch()}
+          />
+        ) : null}
+        <ThemedText type="bodySmall" style={styles.hint}>
+          Cấp độ được lấy từ khóa học. Gói đã bán không thể thay đổi cấu hình số
+          buổi.
+        </ThemedText>
+
+        <View style={styles.fieldRow}>
+          <AdminField
+            style={styles.halfField}
+            label="Buổi bắt buộc/tuần"
+            value={required}
+            onChangeText={setRequired}
+            keyboardType="numeric"
+          />
+          <AdminField
+            style={styles.halfField}
+            label="Buổi tiêu chuẩn/tuần"
+            value={standard}
+            onChangeText={setStandard}
+            keyboardType="numeric"
+          />
         </View>
-        <View style={styles.chips}>
+
+        <View style={styles.fieldRow}>
+          <AdminField
+            style={styles.halfField}
+            label="Thời lượng (tháng)"
+            value={months}
+            onChangeText={setMonths}
+            keyboardType="numeric"
+          />
+          <AdminField
+            style={styles.halfField}
+            label="Tổng số buổi trong gói"
+            value={sessions}
+            onChangeText={setSessions}
+            keyboardType="numeric"
+          />
+        </View>
+
+        <View style={styles.fieldRow}>
+          <AdminField
+            style={styles.halfField}
+            label="Giá gốc (đ)"
+            value={basePrice}
+            onChangeText={(v) => setBase(formatNumberWithCommas(v))}
+            keyboardType="numeric"
+          />
+          <AdminField
+            style={styles.halfField}
+            label="Giá bán (đ)"
+            value={finalPrice}
+            onChangeText={(v) => setPrice(formatNumberWithCommas(v))}
+            keyboardType="numeric"
+          />
+        </View>
+
+        <View style={styles.chipRow}>
           <AdminChip
             label="Đang bán"
-            selected={form.status === "ACTIVE"}
-            onPress={() => set("status", "ACTIVE")}
+            selected={status === "ACTIVE"}
+            onPress={() => setStatus("ACTIVE")}
           />
           <AdminChip
             label="Tạm dừng"
-            selected={form.status === "INACTIVE"}
-            onPress={() => set("status", "INACTIVE")}
+            selected={status === "INACTIVE"}
+            onPress={() => setStatus("INACTIVE")}
           />
         </View>
       </View>
@@ -168,38 +247,39 @@ function FormBody({
   );
 }
 
-export function TrainingPlanFormSheet({
-  visible,
-  plan,
-  submitting,
-  onClose,
-  onSubmit,
-}: {
-  visible: boolean;
-  plan?: TrainingPlanSimpleResponse | null;
-  submitting: boolean;
-  onClose: () => void;
-  onSubmit: (request: TrainingPlanCreateRequest) => void;
-}) {
-  // The key changes every time the sheet opens, causing FormBody to remount
-  // and reinitialize its useState — no useEffect or render-time ref needed.
-  const openKey = visible ? `open-${plan?.trainingPlanId ?? "new"}` : "closed";
+export function TrainingPlanFormSheet(props: Props) {
   return (
     <FormBody
-      key={openKey}
-      visible={visible}
-      plan={plan}
-      submitting={submitting}
-      onClose={onClose}
-      onSubmit={onSubmit}
+      key={
+        props.visible
+          ? `open-${props.plan?.trainingPlanId ?? props.courseId ?? "new"}`
+          : "closed"
+      }
+      {...props}
     />
   );
 }
+
 const styles = StyleSheet.create({
-  content: { gap: 18, paddingTop: 14, paddingBottom: 18 },
-  group: { flexDirection: "row", gap: 12 },
-  flex: { flex: 1 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  footer: { flexDirection: "row", gap: 10 },
-  button: { flex: 1 },
+  content: {
+    paddingTop: 16,
+    paddingBottom: 24,
+    gap: 16,
+  },
+  hint: {
+    color: Colors.light.textSecondary,
+  },
+  fieldRow: {
+    flexDirection: "row",
+    gap: Spacing.two,
+    alignItems: "flex-end",
+  },
+  halfField: {
+    flex: 1,
+    minWidth: 0,
+  },
+  chipRow: {
+    flexDirection: "row",
+    gap: Spacing.two,
+  },
 });

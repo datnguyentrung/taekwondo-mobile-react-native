@@ -1,476 +1,301 @@
+import { useState } from "react";
 import { useLocalSearchParams } from "expo-router";
-import { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
-
+import { StyleSheet, View } from "react-native";
 import { Permission, useCan } from "@/features/authorization";
-import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
-import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
+import {
+  FloatingActionBar,
+  type FloatingActionItem,
+} from "@/shared/ui/FloatingActionBar";
+import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import {
-  AdminAddIconButton,
   AdminButton,
   AdminChip,
   AdminEmptyState,
   AdminField,
   AdminListRow,
-  AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import { SegmentedTabs } from "@/shared/ui/commerce/CommercePrimitives";
-import { Colors } from "@/theme";
-
-import type { SessionType } from "../api/trainingPlan.dto";
-import {
-  TrainingPlanConfigurationDetailSheet,
-  type ConfigurationSelection,
-} from "../components/TrainingPlanConfigurationDetailSheet";
-import {
-  SessionTypeLabel,
-  SessionTypeValues,
-} from "../constants/training-plan.constants";
+import { getApiErrorMessage } from "@/infrastructure/http/httpError";
+import { Colors, Spacing } from "@/theme";
+import type {
+  AddonStatus,
+  TrainingPlanAddonSimpleResponse,
+} from "../api/trainingPlan.dto";
 import {
   useCreateTrainingPlanAddon,
-  useCreateTrainingPlanRequirement,
   useDeleteTrainingPlanAddon,
-  useDeleteTrainingPlanRequirement,
   useTrainingPlan,
+  useTrainingPlanAddons,
   useUpdateTrainingPlanAddon,
-  useUpdateTrainingPlanRequirement,
 } from "../queries/trainingPlanQueries";
 
-type ConfigurationMode = "requirements" | "addons";
-type CreateSheet = ConfigurationMode | null;
-
-const configurationTabs = [
-  { value: "requirements", label: "Yêu cầu" },
-  { value: "addons", label: "Add-on" },
-] as const;
+function isValidAddonInput(name: string, extra: string, price: string): boolean {
+  return (
+    Boolean(name.trim()) &&
+    /^\d+$/.test(extra) &&
+    Number(extra) > 0 &&
+    Number.isFinite(Number(price)) &&
+    Number(price) >= 0
+  );
+}
 
 export function TrainingPlanConfigurationScreen() {
   const { trainingPlanId } = useLocalSearchParams<{ trainingPlanId: string }>();
   const toast = useToast();
-  const query = useTrainingPlan(trainingPlanId);
-  const createRequirement = useCreateTrainingPlanRequirement();
-  const createAddon = useCreateTrainingPlanAddon();
-  const updateRequirement = useUpdateTrainingPlanRequirement();
-  const updateAddon = useUpdateTrainingPlanAddon();
-  const deleteRequirement = useDeleteTrainingPlanRequirement();
-  const deleteAddon = useDeleteTrainingPlanAddon();
-  const canCreateRequirement = useCan(
-    Permission.TRAINING_PLAN_REQUIREMENT_CREATE,
-  );
-  const canCreateAddon = useCan(Permission.TRAINING_PLAN_ADDON_CREATE);
-  const [mode, setMode] = useState<ConfigurationMode>("requirements");
-  const [search, setSearch] = useState("");
-  const [sheet, setSheet] = useState<CreateSheet>(null);
-  const [sessionType, setSessionType] = useState<SessionType>("REQUIRED");
-  const [sessions, setSessions] = useState("2");
+  const plan = useTrainingPlan(trainingPlanId);
+  const query = useTrainingPlanAddons({ trainingPlanId, size: 100 });
+  const create = useCreateTrainingPlanAddon();
+  const update = useUpdateTrainingPlanAddon();
+  const remove = useDeleteTrainingPlanAddon();
+  const canCreate = useCan(Permission.TRAINING_PLAN_ADDON_CREATE);
+  const canUpdate = useCan(Permission.TRAINING_PLAN_ADDON_UPDATE);
+  const canDelete = useCan(Permission.TRAINING_PLAN_ADDON_DELETE);
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<TrainingPlanAddonSimpleResponse>();
   const [name, setName] = useState("");
   const [extra, setExtra] = useState("1");
-  const [price, setPrice] = useState("");
-  const [selection, setSelection] = useState<ConfigurationSelection>();
-  const [editing, setEditing] = useState<ConfigurationSelection>();
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [price, setPrice] = useState("0");
+  const [status, setStatus] = useState<AddonStatus>("ACTIVE");
   const [deleting, setDeleting] = useState(false);
-  const deleteAbortRef = useRef<AbortController | undefined>(undefined);
 
-  const plan = query.data;
-  const normalizedSearch = search.trim().toLocaleLowerCase("vi-VN");
-  const requirements = useMemo(
-    () =>
-      (plan?.requirements ?? []).filter((item) =>
-        label(item.sessionType)
-          .toLocaleLowerCase("vi-VN")
-          .includes(normalizedSearch),
-      ),
-    [normalizedSearch, plan?.requirements],
-  );
-  const addons = useMemo(
-    () =>
-      (plan?.addons ?? []).filter((item) =>
-        item.name.toLocaleLowerCase("vi-VN").includes(normalizedSearch),
-      ),
-    [normalizedSearch, plan?.addons],
-  );
+  const canSave = editing ? canUpdate : canCreate;
+  const isSaving = create.isPending || update.isPending;
+  const isValid = isValidAddonInput(name, extra, price);
 
-  const canCreate =
-    mode === "requirements" ? canCreateRequirement : canCreateAddon;
-  const createLabel = mode === "requirements" ? "Thêm yêu cầu" : "Thêm add-on";
+  function openSheet(item?: TrainingPlanAddonSimpleResponse) {
+    setEditing(item);
+    setName(item?.name ?? "");
+    setExtra(String(item?.extraSessionsPerWeek ?? 1));
+    setPrice(String(item?.price ?? 0));
+    setStatus(item?.status ?? "ACTIVE");
+    setOpen(true);
+  }
 
-  const saveRequirement = async () => {
-    if (!trainingPlanId) return;
+  async function save() {
     try {
-      await createRequirement.mutateAsync({
-        trainingPlanId,
-        sessionType,
-        sessionsPerWeek: Number(sessions),
-      });
-      setSheet(null);
-      toast.show({ message: "Đã thêm yêu cầu.", variant: "success" });
-    } catch (error) {
-      toast.show({
-        message: getApiErrorMessage(error, "Không thể thêm yêu cầu."),
-        variant: "error",
-      });
-    }
-  };
-
-  const saveAddon = async () => {
-    if (!trainingPlanId) return;
-    try {
-      await createAddon.mutateAsync({
-        trainingPlanId,
-        name,
+      const request = {
+        name: name.trim(),
         extraSessionsPerWeek: Number(extra),
         price: Number(price),
-        status: "ACTIVE",
-      });
-      setSheet(null);
-      toast.show({ message: "Đã thêm add-on.", variant: "success" });
-    } catch (error) {
+        status,
+      };
+      if (editing) {
+        await update.mutateAsync({ id: editing.trainingPlanAddonId, request });
+      } else {
+        await create.mutateAsync({ ...request, trainingPlanId });
+      }
+      setOpen(false);
+      toast.show({ message: "Đã lưu add-on.", variant: "success" });
+    } catch (e) {
       toast.show({
-        message: getApiErrorMessage(error, "Không thể thêm add-on."),
+        message: getApiErrorMessage(e, "Không thể lưu add-on."),
         variant: "error",
       });
     }
-  };
+  }
 
-  const openEdit = () => {
-    if (!selection) return;
-    setEditing(selection);
-    if (selection.kind === "requirement") {
-      setSessionType(selection.item.sessionType);
-      setSessions(String(selection.item.sessionsPerWeek));
-    } else {
-      setName(selection.item.name);
-      setExtra(String(selection.item.extraSessionsPerWeek));
-      setPrice(String(selection.item.price));
-    }
-  };
-
-  const saveEdit = async () => {
+  async function destroy() {
     if (!editing) return;
     try {
-      if (editing.kind === "requirement") {
-        await updateRequirement.mutateAsync({
-          id: editing.item.trainingPlanRequirementId,
-          request: { sessionType, sessionsPerWeek: Number(sessions) },
-        });
-      } else {
-        await updateAddon.mutateAsync({
-          id: editing.item.trainingPlanAddonId,
-          request: {
-            name,
-            extraSessionsPerWeek: Number(extra),
-            price: Number(price),
-            status: editing.item.status,
-          },
-        });
-      }
-      setEditing(undefined);
-      setSelection(undefined);
-      toast.show({ message: "Đã cập nhật cấu hình.", variant: "success" });
-    } catch (error) {
+      await remove.mutateAsync({ id: editing.trainingPlanAddonId });
+      setDeleting(false);
+      setOpen(false);
+    } catch (e) {
+      setDeleting(false);
       toast.show({
-        message: getApiErrorMessage(error, "Không thể cập nhật cấu hình."),
+        message: getApiErrorMessage(e, "Không thể xóa add-on."),
         variant: "error",
       });
     }
-  };
-
-  const confirmDelete = async () => {
-    if (!selection) return;
-    setConfirmingDelete(false);
-    setDeleting(true);
-    const controller = new AbortController();
-    deleteAbortRef.current = controller;
-    try {
-      if (selection.kind === "requirement")
-        await deleteRequirement.mutateAsync({
-          id: selection.item.trainingPlanRequirementId,
-          signal: controller.signal,
-        });
-      else
-        await deleteAddon.mutateAsync({
-          id: selection.item.trainingPlanAddonId,
-          signal: controller.signal,
-        });
-      setSelection(undefined);
-      toast.show({ message: "Đã xóa cấu hình.", variant: "success" });
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
-        toast.show({
-          message: getApiErrorMessage(error, "Không thể xóa cấu hình."),
-          variant: "error",
-        });
-      }
-    } finally {
-      deleteAbortRef.current = undefined;
-      setDeleting(false);
-    }
-  };
-
-  if (query.isPending) {
-    return (
-      <StackScreenLayout title="Yêu cầu & Add-on">
-        <View style={[styles.content, styles.loading]}>
-          <ActivityIndicator color={Colors.light.primary} />
-        </View>
-      </StackScreenLayout>
-    );
   }
-  if (!plan) {
-    return (
-      <StackScreenLayout title="Yêu cầu & Add-on">
-        <View style={styles.content}>
-          <AdminEmptyState message="Không tìm thấy gói học" />
-        </View>
-      </StackScreenLayout>
-    );
+
+  const sheetActions: FloatingActionItem[] = [];
+  if (!editing && canCreate) {
+    sheetActions.push({
+      label: "Hủy",
+      accessibilityLabel: "Hủy",
+      variant: "outline",
+      disabled: isSaving,
+      onPress: () => setOpen(false),
+      flex: 1,
+    });
+  }
+  if (editing && canDelete) {
+    sheetActions.push({
+      label: "Xóa",
+      accessibilityLabel: "Xóa add-on",
+      variant: "danger",
+      disabled: isSaving || remove.isPending,
+      onPress: () => setDeleting(true),
+      flex: 1,
+    });
+  }
+  if (canSave) {
+    sheetActions.push({
+      label: "Lưu",
+      accessibilityLabel: "Lưu add-on",
+      variant: "primary",
+      loading: isSaving,
+      disabled: !isValid,
+      onPress: () => void save(),
+      flex: 1.3,
+    });
   }
 
   return (
     <>
-      <StackScreenLayout title="Yêu cầu & Add-on">
-        <View style={styles.content}>
-          <SegmentedTabs
-            value={mode}
-            tabs={[...configurationTabs]}
-            onChange={setMode}
-          />
-          <View style={styles.searchRow}>
-            <View style={styles.grow}>
-              <AdminSearchField
-                value={search}
-                onChangeText={setSearch}
-                placeholder={
-                  mode === "requirements"
-                    ? "Tìm loại yêu cầu"
-                    : "Tìm tên add-on"
-                }
-                accessibilityLabel={
-                  mode === "requirements"
-                    ? "Tìm kiếm yêu cầu"
-                    : "Tìm kiếm add-on"
-                }
-              />
-            </View>
-            {canCreate ? (
-              <AdminAddIconButton
-                accessibilityLabel={createLabel}
-                onPress={() => setSheet(mode)}
-              />
-            ) : null}
-          </View>
-          {mode === "requirements" ? (
-            requirements.length === 0 ? (
-              <AdminEmptyState message="Không tìm thấy yêu cầu phù hợp" />
-            ) : (
-              requirements.map((item) => (
-                <AdminListRow
-                  key={item.trainingPlanRequirementId}
-                  title={label(item.sessionType)}
-                  subtitle={`${item.sessionsPerWeek} buổi/tuần`}
-                  onPress={() => setSelection({ kind: "requirement", item })}
-                />
-              ))
-            )
-          ) : addons.length === 0 ? (
-            <AdminEmptyState message="Không tìm thấy add-on phù hợp" />
+      <StackScreenLayout
+        title="Add-on gói học"
+        onRefresh={async () => {
+          await query.refetch();
+        }}
+        refreshing={query.isRefetching}
+        floatingContent={
+          canCreate ? (
+            <FloatingActionBar
+              actions={[
+                {
+                  label: "Thêm add-on",
+                  accessibilityLabel: "Thêm add-on",
+                  variant: "primary",
+                  onPress: () => openSheet(),
+                },
+              ]}
+            />
+          ) : undefined
+        }
+      >
+        <View
+          style={[
+            styles.content,
+            canCreate ? styles.contentWithFloatingBar : styles.contentDefaultBottom,
+          ]}
+        >
+          {plan.data?.course.name ? (
+            <ThemedText type="body">{plan.data.course.name}</ThemedText>
+          ) : null}
+          <ThemedText type="bodySmall" style={styles.hint}>
+            Add-on chỉ tăng số buổi tiêu chuẩn mỗi tuần.
+          </ThemedText>
+          {query.isPending ? (
+            <ThemedText type="bodySmall">Đang tải...</ThemedText>
+          ) : query.isError ? (
+            <AdminButton label="Thử lại" onPress={() => void query.refetch()} />
+          ) : !query.data?.content.length ? (
+            <AdminEmptyState message="Chưa có add-on." />
           ) : (
-            addons.map((item) => (
+            query.data.content.map((item) => (
               <AdminListRow
                 key={item.trainingPlanAddonId}
                 title={item.name}
-                subtitle={`+${item.extraSessionsPerWeek} buổi/tuần · ${formatMoney(item.price)}`}
-                meta={
-                  <AdminChip
-                    label={item.status === "ACTIVE" ? "Đang bán" : "Tạm dừng"}
-                    tone={item.status === "ACTIVE" ? "success" : "danger"}
-                  />
-                }
-                onPress={() => setSelection({ kind: "addon", item })}
+                subtitle={`+${item.extraSessionsPerWeek} buổi tiêu chuẩn/tuần · ${item.price.toLocaleString("vi-VN")} đ`}
+                onPress={() => openSheet(item)}
               />
             ))
           )}
         </View>
       </StackScreenLayout>
-      <TrainingPlanConfigurationDetailSheet
-        selection={selection}
-        onClose={() => setSelection(undefined)}
-        onEdit={openEdit}
-        onDelete={() => setConfirmingDelete(true)}
+
+      <BottomSheetWindow
+        visible={open}
+        title={editing ? "Chi tiết add-on" : "Thêm add-on"}
+        onClose={() => setOpen(false)}
         overlay={
-          <>
-            <ConfirmationDialog
-              visible={confirmingDelete}
-              presentation="inline"
-              title="Xóa cấu hình"
-              description="Thao tác này không thể hoàn tác."
-              confirmLabel="Xóa"
-              cancelLabel="Hủy"
-              confirmVariant="danger"
-              onCancel={() => setConfirmingDelete(false)}
-              onConfirm={() => void confirmDelete()}
-            />
-            <CancellableLoadingOverlay
-              visible={deleting}
-              message="Đang xóa cấu hình..."
-              cancelLabel="Hủy"
-              onCancel={() => deleteAbortRef.current?.abort()}
-            />
-            <BottomSheetWindow
-              visible={Boolean(editing)}
-              presentation="inline"
-              title={
-                editing?.kind === "requirement"
-                  ? "Chỉnh sửa yêu cầu"
-                  : "Chỉnh sửa add-on"
-              }
-              heightRatio={editing?.kind === "requirement" ? 0.52 : 0.58}
-              onClose={() => setEditing(undefined)}
-              footer={
-                <AdminButton
-                  label="Lưu thay đổi"
-                  loading={updateRequirement.isPending || updateAddon.isPending}
-                  onPress={() => void saveEdit()}
-                />
-              }
-            >
-              {editing?.kind === "requirement" ? (
-                <View style={styles.sheet}>
-                  <View style={styles.chips}>
-                    {SessionTypeValues.map((value) => (
-                      <AdminChip
-                        key={value}
-                        label={label(value)}
-                        selected={sessionType === value}
-                        onPress={() => setSessionType(value)}
-                      />
-                    ))}
-                  </View>
-                  <AdminField
-                    label="Số buổi/tuần"
-                    value={sessions}
-                    onChangeText={setSessions}
-                    keyboardType="numeric"
-                  />
-                </View>
-              ) : (
-                <View style={styles.sheet}>
-                  <AdminField
-                    label="Tên add-on"
-                    value={name}
-                    onChangeText={setName}
-                  />
-                  <AdminField
-                    label="Số buổi tăng thêm/tuần"
-                    value={extra}
-                    onChangeText={setExtra}
-                    keyboardType="numeric"
-                  />
-                  <AdminField
-                    label="Giá bán (đ)"
-                    value={price}
-                    onChangeText={setPrice}
-                    keyboardType="numeric"
-                  />
-                </View>
-              )}
-            </BottomSheetWindow>
-          </>
-        }
-      />
-      <BottomSheetWindow
-        visible={sheet === "requirements"}
-        title="Thêm yêu cầu buổi tập"
-        heightRatio={0.52}
-        onClose={() => setSheet(null)}
-        footer={
-          <AdminButton
-            label="Lưu yêu cầu"
-            loading={createRequirement.isPending}
-            onPress={saveRequirement}
+          <ConfirmationDialog
+            presentation="inline"
+            visible={deleting}
+            title="Xóa add-on?"
+            description="Thao tác này không thể hoàn tác."
+            confirmLabel="Xóa"
+            confirmVariant="danger"
+            pending={remove.isPending}
+            onCancel={() => setDeleting(false)}
+            onConfirm={() => void destroy()}
           />
+        }
+        footer={
+          sheetActions.length ? (
+            <FloatingActionBar placement="sheet" actions={sheetActions} />
+          ) : undefined
         }
       >
-        <View style={styles.sheet}>
-          <View style={styles.chips}>
-            {SessionTypeValues.map((value) => (
-              <AdminChip
-                key={value}
-                label={label(value)}
-                selected={sessionType === value}
-                onPress={() => setSessionType(value)}
-              />
-            ))}
-          </View>
-          <AdminField
-            label="Số buổi/tuần"
-            value={sessions}
-            onChangeText={setSessions}
-            keyboardType="numeric"
-          />
-        </View>
-      </BottomSheetWindow>
-      <BottomSheetWindow
-        visible={sheet === "addons"}
-        title="Thêm add-on"
-        heightRatio={0.58}
-        onClose={() => setSheet(null)}
-        footer={
-          <AdminButton
-            label="Lưu add-on"
-            loading={createAddon.isPending}
-            onPress={saveAddon}
-          />
-        }
-      >
-        <View style={styles.sheet}>
+        <View style={styles.sheetForm}>
           <AdminField
             label="Tên add-on"
             value={name}
             onChangeText={setName}
-            placeholder="Ví dụ: PT kèm riêng"
+            editable={canSave}
           />
-          <AdminField
-            label="Số buổi tăng thêm/tuần"
-            value={extra}
-            onChangeText={setExtra}
-            keyboardType="numeric"
-          />
-          <AdminField
-            label="Giá bán (đ)"
-            value={price}
-            onChangeText={setPrice}
-            keyboardType="numeric"
-          />
+          <View style={styles.fieldRow}>
+            <AdminField
+              style={styles.halfField}
+              label="Buổi tiêu chuẩn tăng thêm/tuần"
+              value={extra}
+              onChangeText={setExtra}
+              keyboardType="numeric"
+              editable={canSave}
+            />
+            <AdminField
+              style={styles.halfField}
+              label="Giá (đ)"
+              value={price}
+              onChangeText={setPrice}
+              keyboardType="numeric"
+              editable={canSave}
+            />
+          </View>
+          <View style={styles.chipRow}>
+            <AdminChip
+              label="Đang bán"
+              selected={status === "ACTIVE"}
+              onPress={canSave ? () => setStatus("ACTIVE") : undefined}
+            />
+            <AdminChip
+              label="Tạm dừng"
+              selected={status === "INACTIVE"}
+              onPress={canSave ? () => setStatus("INACTIVE") : undefined}
+            />
+          </View>
         </View>
       </BottomSheetWindow>
     </>
   );
 }
 
-function label(value: SessionType) {
-  return SessionTypeLabel[value];
-}
-
-function formatMoney(value: number) {
-  return `${new Intl.NumberFormat("vi-VN").format(value)}đ`;
-}
-
 const styles = StyleSheet.create({
   content: {
+    paddingTop: 12,
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 128,
-    gap: 20,
+    gap: 16,
   },
-  loading: { alignItems: "center", paddingVertical: 48 },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  grow: { flex: 1 },
-  sheet: { gap: 16, paddingTop: 14, paddingBottom: 12 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  contentWithFloatingBar: {
+    paddingBottom: 140,
+  },
+  contentDefaultBottom: {
+    paddingBottom: 32,
+  },
+  hint: {
+    color: Colors.light.textSecondary,
+  },
+  sheetForm: {
+    paddingTop: 16,
+    paddingBottom: 24,
+    gap: 16,
+  },
+  fieldRow: {
+    flexDirection: "row",
+    gap: Spacing.two,
+    alignItems: "flex-end",
+  },
+  halfField: {
+    flex: 1,
+    minWidth: 0,
+  },
+  chipRow: {
+    flexDirection: "row",
+    gap: Spacing.two,
+  },
 });

@@ -19,7 +19,6 @@ import {
   AdminButton,
   AdminCard,
   AdminChip,
-  AdminConfirmDialog,
   AdminEmptyState,
   AdminField,
   AdminInfoBanner,
@@ -368,12 +367,12 @@ function RoleCreateForm() {
         variant="secondary"
         onPress={() => router.back()}
       />
-      <AdminConfirmDialog
-        confirming={confirming}
+      <ConfirmationDialog
+        visible={confirming}
         title="Tạo vai trò mới?"
-        message={`Vai trò “${name}” sẽ được tạo và chuyển sang bước phân quyền.`}
+        description={`Vai trò “${name}” sẽ được tạo và chuyển sang bước phân quyền.`}
         confirmLabel="Tạo mới"
-        loading={save.isPending}
+        pending={save.isPending}
         onCancel={() => setConfirming(false)}
         onConfirm={() =>
           save.mutate({
@@ -465,12 +464,12 @@ function RoleEditForm({ role }: { role: RoleResponse }) {
         variant="text"
         onPress={() => setConfirmDelete(true)}
       />
-      <AdminConfirmDialog
-        confirming={confirming}
+      <ConfirmationDialog
+        visible={confirming}
         title="Lưu thay đổi?"
-        message="Thông tin vai trò sẽ được cập nhật ngay."
+        description="Thông tin vai trò sẽ được cập nhật ngay."
         confirmLabel="Lưu"
-        loading={save.isPending}
+        pending={save.isPending}
         onCancel={() => setConfirming(false)}
         onConfirm={() =>
           save.mutate({
@@ -483,13 +482,13 @@ function RoleEditForm({ role }: { role: RoleResponse }) {
           })
         }
       />
-      <AdminConfirmDialog
-        confirming={confirmDelete}
+      <ConfirmationDialog
+        visible={confirmDelete}
         title="Xóa vai trò?"
-        message="Vai trò sẽ bị xóa vĩnh viễn và không thể hoàn tác."
+        description="Vai trò sẽ bị xóa vĩnh viễn và không thể hoàn tác."
         confirmLabel="Xóa"
-        destructive
-        loading={remove.isPending}
+        confirmVariant="danger"
+        pending={remove.isPending}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => remove.mutate(role.code)}
       />

@@ -14,7 +14,7 @@ type Props = {
 };
 
 export function CourseScheduleDetailWindow({ schedule, onClose, onEdit, onToggleStatus, onDelete, onCancelDelete, deleting, actionPending }: Props) {
-  const actions = schedule && (onEdit || onToggleStatus || onDelete) ? {
+  const actions = schedule && !schedule.successorScheduleId && (onEdit || onToggleStatus || onDelete) ? {
     disabled: actionPending,
     loading: actionPending,
     deleting,
@@ -37,7 +37,7 @@ export function CourseScheduleDetailWindow({ schedule, onClose, onEdit, onToggle
       branchName: schedule.branchName,
       startDate: schedule.startDate,
       endDate: schedule.endDate,
-      statusLabel: schedule.status === "ACTIVE" ? "Đang hoạt động" : "Đã tạm dừng",
+      statusLabel: schedule.successorScheduleId ? "Phiên bản cũ" : schedule.status === "ACTIVE" ? "Đang hoạt động" : "Đã tạm dừng",
       staff: schedule.staffAssignments.map((staff) => ({ id: staff.assignmentId, fullName: staff.fullName, roleLabel: staff.roleLabel, isPrimary: staff.isPrimary })),
     } : undefined}
   />;

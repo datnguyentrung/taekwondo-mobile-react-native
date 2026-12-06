@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { Plus, Trash6 } from "reicon-react-native";
+import { Trash6 } from "reicon-react-native";
 
 import type {
   CourseStaffAssignmentCreateRequest,
@@ -30,6 +30,7 @@ import {
   AdminChip,
   AdminField,
   AdminLoadingState,
+  AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
@@ -101,6 +102,7 @@ export function CourseScheduleStaffAssignmentsSection({
   const deleteAssignmentMutation = useDeleteCourseScheduleStaffAssignment(courseId, courseScheduleId);
   const [editingId, setEditingId] = useState<string>();
   const [isCreating, setIsCreating] = useState(false);
+  const [listSearch, setListSearch] = useState("");
   const [search, setSearch] = useState("");
   const [selectedPerson, setSelectedPerson] = useState<PersonChoice>();
   const [isPersonPickerVisible, setIsPersonPickerVisible] = useState(true);
@@ -168,6 +170,22 @@ export function CourseScheduleStaffAssignmentsSection({
     ),
     [assignmentsQuery.data?.content],
   );
+  const filteredAssignments = useMemo(() => {
+    const keyword = listSearch.trim().toLocaleLowerCase("vi-VN");
+    if (!keyword) return assignments;
+    return assignments.filter((assignment) =>
+      [
+        assignment.staffPerson.fullName,
+        assignment.staffPerson.personCode,
+        AssignmentTypeLabel[assignment.assignmentType],
+        CourseStaffAssignmentStatusLabel[assignment.assignmentStatus],
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase("vi-VN")
+        .includes(keyword),
+    );
+  }, [assignments, listSearch]);
   const candidates = candidatesQuery.data?.content ?? [];
 
   const openCreate = useCallback(() => {
@@ -274,8 +292,15 @@ export function CourseScheduleStaffAssignmentsSection({
   if (!isCreating && !isEditing) {
     return (
       <View style={styles.container}>
-        <View style={styles.headerRow}>
-          <ThemedText type="bodySmall" style={styles.heading}>Nhân sự phụ trách</ThemedText>
+        <View style={styles.searchRow}>
+          <View style={styles.searchFieldWrap}>
+            <AdminSearchField
+              value={listSearch}
+              onChangeText={setListSearch}
+              placeholder="Tìm nhân sự phụ trách"
+              accessibilityLabel="Tìm nhân sự phụ trách"
+            />
+          </View>
           {canCreate ? (
             <AdminAddIconButton
               accessibilityLabel="Thêm phân công"
@@ -285,8 +310,12 @@ export function CourseScheduleStaffAssignmentsSection({
         </View>
         {canRead && assignmentsQuery.isLoading ? <AdminLoadingState /> : null}
         {canRead && assignmentsQuery.isError ? <ThemedText type="bodySmall" style={styles.message}>Không thể tải phân công nhân sự.</ThemedText> : null}
-        {canRead && !assignmentsQuery.isLoading && !assignmentsQuery.isError && assignments.length === 0 ? <ThemedText type="bodySmall" style={styles.message}>Chưa có nhân sự được phân công.</ThemedText> : null}
-        {assignments.map((assignment) => (
+        {canRead && !assignmentsQuery.isLoading && !assignmentsQuery.isError && filteredAssignments.length === 0 ? (
+          <ThemedText type="bodySmall" style={styles.message}>
+            {assignments.length > 0 ? "Không tìm thấy nhân sự phù hợp." : "Chưa có nhân sự được phân công."}
+          </ThemedText>
+        ) : null}
+        {filteredAssignments.map((assignment) => (
           <Pressable key={assignment.courseStaffAssignmentId} accessibilityRole="button" accessibilityLabel={`Phân công ${assignment.staffPerson.fullName}`} disabled={!canUpdate && !canEnd} onPress={() => openEdit(assignment)} style={({ pressed }) => [styles.assignmentRow, !canUpdate && !canEnd && styles.assignmentReadOnly, pressed && (canUpdate || canEnd) && styles.pressed]}>
             <View style={styles.avatar}><ThemedText type="bodySmall" style={styles.avatarText}>{assignment.staffPerson.fullName.trim().charAt(0).toUpperCase()}</ThemedText></View>
             <View style={styles.assignmentMain}>
@@ -364,6 +393,8 @@ function FieldError({ message }: { message: string }) {
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.three },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  searchFieldWrap: { flex: 1 },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.two },
   heading: { color: Colors.light.text, fontWeight: "700" },
   addButton: { width: 44, height: 44, borderRadius: radii.md, alignItems: "center", justifyContent: "center", backgroundColor: Colors.light.primary, borderCurve: "continuous" },

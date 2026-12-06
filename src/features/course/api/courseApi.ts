@@ -8,6 +8,8 @@ import type {
   CourseSimpleResponse,
   CourseScheduleResponse,
   CourseScheduleUpsertRequest,
+  CourseScheduleUpdateRequest,
+  CourseScheduleTypeChangePolicy,
   CourseUpdateRequest,
 } from "./course.dto";
 
@@ -56,7 +58,7 @@ export const courseApi = {
   },
   async updateSchedule(
     courseScheduleId: string,
-    request: CourseScheduleUpsertRequest,
+    request: CourseScheduleUpdateRequest,
     options?: { signal?: AbortSignal },
   ): Promise<CourseScheduleResponse> {
     const response = await javaApi.put<CourseScheduleResponse>(
@@ -65,6 +67,9 @@ export const courseApi = {
       { signal: options?.signal },
     );
     return response.data;
+  },
+  async typeChangePolicy(courseScheduleId: string, signal?: AbortSignal): Promise<CourseScheduleTypeChangePolicy> {
+    return (await javaApi.get<CourseScheduleTypeChangePolicy>(`/course-schedules/${courseScheduleId}/type-change-policy`, { signal })).data;
   },
   async removeSchedule(
     courseScheduleId: string,

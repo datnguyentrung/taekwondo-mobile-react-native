@@ -51,6 +51,8 @@ export function mapCourseApiToView(
       startDate: courseSchedule.startDate,
       endDate: courseSchedule.endDate,
       status: courseSchedule.status,
+      sessionType: courseSchedule.sessionType ?? "STANDARD",
+      successorScheduleId: courseSchedule.successorScheduleId,
       staffAssignments: staffAssignments.map((assignment) => ({
         assignmentId: assignment.courseStaffAssignmentId,
         id: assignment.staffPerson.personId,

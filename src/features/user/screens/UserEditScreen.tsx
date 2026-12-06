@@ -1,3 +1,4 @@
+import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -11,7 +12,6 @@ import {
   AdminButton,
   AdminCard,
   AdminChip,
-  AdminConfirmDialog,
   AdminField,
   AdminInfoBanner,
   AdminSectionHeader,
@@ -117,12 +117,12 @@ export function UserEditScreen() {
           onPress={() => setConfirming(true)}
         />
         <AdminButton label="Xóa người dùng" variant="text" onPress={() => setConfirmDelete(true)} />
-        <AdminConfirmDialog
-          confirming={confirming}
+        <ConfirmationDialog
+          visible={confirming}
           title="Lưu thay đổi?"
-          message="Số điện thoại và trạng thái tài khoản sẽ được cập nhật ngay."
+          description="Số điện thoại và trạng thái tài khoản sẽ được cập nhật ngay."
           confirmLabel="Lưu"
-          loading={save.isPending}
+          pending={save.isPending}
           onCancel={() => setConfirming(false)}
           onConfirm={() =>
             save.mutate({
@@ -137,13 +137,13 @@ export function UserEditScreen() {
             })
           }
         />
-        <AdminConfirmDialog
-          confirming={confirmDelete}
+        <ConfirmationDialog
+          visible={confirmDelete}
           title="Xóa người dùng?"
-          message="Tài khoản và các liên kết liên quan sẽ bị ảnh hưởng. Thao tác này không thể hoàn tác."
+          description="Tài khoản và các liên kết liên quan sẽ bị ảnh hưởng. Thao tác này không thể hoàn tác."
           confirmLabel="Xóa"
-          destructive
-          loading={remove.isPending}
+          confirmVariant="danger"
+          pending={remove.isPending}
           onCancel={() => setConfirmDelete(false)}
           onConfirm={() => remove.mutate(userId as string)}
         />

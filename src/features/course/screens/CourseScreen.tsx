@@ -11,6 +11,8 @@ import { Plus, Tuning } from "reicon-react-native";
 
 import { useAuthSession } from "@/features/authentication";
 import { Permission, useCan } from "@/features/authorization";
+import type { CoursePurchaseHistoryGroupResponse } from "@/features/course-purchase/api/course-purchase.dto";
+import { usePersonCoursePurchaseHistory } from "@/features/course-purchase/queries/coursePurchaseQueries";
 import type { CourseResponse } from "@/features/course/api/course.dto";
 import { CourseCatalogSearchField } from "@/features/course/components/CourseCatalogSearchField";
 import { CourseCreateSheet } from "@/features/course/components/CourseCreateSheet";
@@ -18,8 +20,6 @@ import { MyCoursePurchaseGroupCard } from "@/features/course/components/MyCourse
 import type { CourseCatalogTab } from "@/features/course/domain/course.types";
 import { useCourseCatalog } from "@/features/course/queries/courseCatalogQueries";
 import { COURSE_CATALOG_TABS } from "@/features/course/utils/courseCatalogViewModel";
-import type { CoursePurchaseHistoryGroupResponse } from "@/features/course-purchase/api/course-purchase.dto";
-import { usePersonCoursePurchaseHistory } from "@/features/course-purchase/queries/coursePurchaseQueries";
 import { CourseCatalogCard } from "@/features/student-commerce/components/StudentCommercePrimitives";
 import { asHref } from "@/features/student-commerce/utils/studentCommerceUtils";
 import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infiniteList.config";
@@ -30,7 +30,6 @@ import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
 import {
   FilterSheetActions,
@@ -41,13 +40,15 @@ import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { normalizeVietnameseSearch } from "@/shared/utils/string";
 import { Colors } from "@/theme";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type ReadOnlyCourseMode = "explore" | "mine";
 
-const READ_ONLY_TABS: readonly { value: ReadOnlyCourseMode; label: string }[] = [
-  { value: "explore", label: "Khám phá" },
-  { value: "mine", label: "Khóa học của tôi" },
-];
+const READ_ONLY_TABS: readonly { value: ReadOnlyCourseMode; label: string }[] =
+  [
+    { value: "mine", label: "Khóa học của tôi" },
+    { value: "explore", label: "Khám phá" },
+  ];
 
 const EXPLORE_DEFAULT_STATUSES: readonly CourseCatalogTab[] = [
   "registration",
@@ -68,8 +69,7 @@ export function CourseCatalogScreen({
   const isReadOnlyCourseUser =
     !canCreateCourse && !canUpdateCourse && !canDeleteCourse;
 
-  const [readOnlyMode, setReadOnlyMode] =
-    useState<ReadOnlyCourseMode>("explore");
+  const [readOnlyMode, setReadOnlyMode] = useState<ReadOnlyCourseMode>("mine");
   const defaultStatuses = useMemo<readonly CourseCatalogTab[]>(
     () => (isReadOnlyCourseUser ? EXPLORE_DEFAULT_STATUSES : [initialTab]),
     [initialTab, isReadOnlyCourseUser],
@@ -197,9 +197,13 @@ export function CourseCatalogScreen({
               accessibilityLabel="Đăng ký gói học"
               testID="my-courses-register-button"
               style={{ bottom: Math.max(insets.bottom, 16) + 16 }}
-              onPress={() => router.push(asHref(
-                `/students/${encodeURIComponent(activeContext.personCode!)}/course-registration`,
-              ))}
+              onPress={() =>
+                router.push(
+                  asHref(
+                    `/students/${encodeURIComponent(activeContext.personCode!)}/course-registration`,
+                  ),
+                )
+              }
             />
           ) : undefined
         }
@@ -233,7 +237,9 @@ export function CourseCatalogScreen({
                 onPressPurchase={(purchase, courseId) => {
                   if (purchase.studentEnrollmentId) {
                     router.push(
-                      asHref(`/account/courses/${purchase.studentEnrollmentId}`),
+                      asHref(
+                        `/account/courses/${purchase.studentEnrollmentId}`,
+                      ),
                     );
                     return;
                   }
@@ -250,12 +256,18 @@ export function CourseCatalogScreen({
                 tintColor={Colors.light.primary}
               />
             }
-            contentContainerStyle={[styles.list, { paddingBottom: 100 + insets.bottom }]}
+            contentContainerStyle={[
+              styles.list,
+              { paddingBottom: 100 + insets.bottom },
+            ]}
             ListHeaderComponent={listHeader}
             ListEmptyComponent={
               myPurchasesQuery.isLoading ? (
                 <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="large" color={Colors.light.primary} />
+                  <ActivityIndicator
+                    size="large"
+                    color={Colors.light.primary}
+                  />
                 </View>
               ) : (
                 <View style={styles.loadingContainer}>
@@ -296,7 +308,10 @@ export function CourseCatalogScreen({
             ListEmptyComponent={
               coursesQuery.isInitialLoading ? (
                 <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="large" color={Colors.light.primary} />
+                  <ActivityIndicator
+                    size="large"
+                    color={Colors.light.primary}
+                  />
                 </View>
               ) : (
                 <View style={styles.loadingContainer}>

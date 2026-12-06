@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import { Plus } from "reicon-react-native";
 
 import { Permission } from "@/features/authorization/domain/permissions";
@@ -26,7 +27,14 @@ import { Colors, Spacing, effects, radii } from "@/theme";
 
 import { groupCourseSchedulesByBranch } from "./CourseScheduleListScreen.logic";
 
-export function CourseScheduleListScreen({ courseId }: { courseId: string }) {
+export function CourseScheduleListScreen({
+  courseId,
+  sessionType,
+}: {
+  courseId: string;
+  sessionType?: CourseScheduleView["sessionType"];
+}) {
+  const router = useRouter();
   const toast = useToast();
   const canUpdate = useCan(Permission.COURSE_UPDATE);
   const canReadAssignments = useCan(Permission.COURSE_STAFF_ASSIGNMENT_READ);
@@ -43,7 +51,6 @@ export function CourseScheduleListScreen({ courseId }: { courseId: string }) {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<CourseScheduleView>();
-  const [editing, setEditing] = useState<CourseScheduleView>();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const course = useMemo(() => query.data ? mapCourseApiToView(query.data) : undefined, [query.data]);
 
@@ -52,13 +59,20 @@ export function CourseScheduleListScreen({ courseId }: { courseId: string }) {
     return () => clearTimeout(timeout);
   }, [searchInput]);
 
-  const schedules = useMemo(() => sortCourseSchedules(course?.schedules ?? []).filter((schedule) => matchesSearch(schedule, search)), [course?.schedules, search]);
+  const schedules = useMemo(
+    () =>
+      sortCourseSchedules(course?.schedules ?? []).filter(
+        (schedule) =>
+          (!sessionType || (schedule.sessionType ?? "STANDARD") === sessionType) &&
+          matchesSearch(schedule, search),
+      ),
+    [course?.schedules, search, sessionType],
+  );
   const scheduleGroups = useMemo(() => groupCourseSchedulesByBranch(schedules), [schedules]);
 
-  const updateSchedule = async (target: CourseScheduleView, request: CourseScheduleUpsertRequest, message: string) => {
+  const updateSchedule = async (target: CourseScheduleView, request: import("../api/course.dto").CourseScheduleUpdateRequest, message: string) => {
     try {
       await update.mutateAsync({ courseId, courseScheduleId: target.courseScheduleId, request });
-      setEditing(undefined);
       toast.show({ message, variant: "success" });
     } catch (error) {
       toast.show({ message: getApiErrorMessage(error, "Không thể cập nhật lịch học. Vui lòng thử lại."), variant: "error" });
@@ -78,6 +92,7 @@ export function CourseScheduleListScreen({ courseId }: { courseId: string }) {
     const today = formatDateYMD(Date.now());
     void updateSchedule(target, {
       classScheduleId: target.classScheduleId,
+          sessionType: target.sessionType ?? "STANDARD",
       startDate: target.startDate,
       endDate: nextStatus === "INACTIVE" ? target.endDate ?? (target.startDate > today ? target.startDate : today) : null,
       status: nextStatus,
@@ -172,8 +187,25 @@ export function CourseScheduleListScreen({ courseId }: { courseId: string }) {
         )}
       </View>
     </StackScreenLayout>
-    <CourseScheduleDetailWindow schedule={selected} onClose={() => setSelected(undefined)} onEdit={canOpenEditor ? setEditing : undefined} onToggleStatus={canUpdate ? toggle : undefined} onDelete={canUpdate ? removeSchedule : undefined} onCancelDelete={() => deleteAbortRef.current?.abort()} deleting={remove.isPending} actionPending={update.isPending} />
-    <CourseScheduleFormSheet mode="edit" courseId={courseId} visible={Boolean(editing)} schedule={editing} submitting={update.isPending} onClose={() => setEditing(undefined)} onSubmit={(request) => { if (editing) void updateSchedule(editing, request, "Cập nhật lịch học thành công"); }} />
+    <CourseScheduleDetailWindow
+      schedule={selected}
+      onClose={() => setSelected(undefined)}
+      onEdit={
+        canOpenEditor
+          ? (schedule) => {
+              setSelected(undefined);
+              router.push(
+                `/courses/${courseId}/schedules/${schedule.courseScheduleId}/edit` as never,
+              );
+            }
+          : undefined
+      }
+      onToggleStatus={canUpdate ? toggle : undefined}
+      onDelete={canUpdate ? removeSchedule : undefined}
+      onCancelDelete={() => deleteAbortRef.current?.abort()}
+      deleting={remove.isPending}
+      actionPending={update.isPending}
+    />
     <CourseScheduleFormSheet mode="create" visible={isCreateOpen} submitting={addSchedule.isPending} onClose={() => { if (!addSchedule.isPending) setIsCreateOpen(false); }} onSubmit={(request) => void createSchedule(request)} />
   </>;
 }

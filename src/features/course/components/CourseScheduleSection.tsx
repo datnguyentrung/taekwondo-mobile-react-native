@@ -16,6 +16,7 @@ import { CourseDetailSectionLayout } from "./CourseDetailSectionLayout";
 
 export function sortCourseSchedules(schedules: readonly CourseScheduleView[]) {
   return [...schedules].sort((a, b) => {
+    if (Boolean(a.successorScheduleId) !== Boolean(b.successorScheduleId)) return a.successorScheduleId ? 1 : -1;
     if (a.status !== b.status) return a.status === "ACTIVE" ? -1 : 1;
     const weekdayA =
       typeof a.weekday === "number"
@@ -40,10 +41,12 @@ export function scheduleWeekdayLabel(schedule: CourseScheduleView) {
 }
 
 export function CourseScheduleSection({
+  title = "Lịch học",
   schedules,
   onOpenSchedule,
   onSeeMore,
 }: {
+  title?: string;
   schedules: readonly CourseScheduleView[];
   onOpenSchedule: (schedule: CourseScheduleView) => void;
   onSeeMore?: () => void;
@@ -51,7 +54,7 @@ export function CourseScheduleSection({
   const sorted = sortCourseSchedules(schedules);
   return (
     <CourseDetailSectionLayout
-      title="Lịch học"
+      title={title}
       subtitle={
         sorted.length
           ? `${sorted.length} ca học trong tuần`
@@ -86,7 +89,8 @@ export function ScheduleRow({
     schedule.startTime && schedule.endTime
       ? `${schedule.startTime.slice(0, 5)} - ${schedule.endTime.slice(0, 5)}`
       : "Chưa cập nhật";
-  const inactive = schedule.status === "INACTIVE";
+  const inactive =
+    schedule.status === "INACTIVE" || Boolean(schedule.successorScheduleId);
   return (
     <Pressable
       accessibilityRole="button"
@@ -108,6 +112,11 @@ export function ScheduleRow({
           </ThemedText>
           <ThemedText type="caption" style={styles.muted}>
             {schedule.branchName || "Chưa cập nhật cơ sở"}
+          </ThemedText>
+          <ThemedText type="caption" style={styles.muted}>
+            {schedule.startDate}
+            {schedule.endDate ? ` → ${schedule.endDate}` : ""}
+            {schedule.successorScheduleId ? " · Phiên bản cũ" : ""}
           </ThemedText>
         </View>
         <View style={styles.timingColumn}>

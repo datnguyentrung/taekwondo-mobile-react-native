@@ -17,6 +17,8 @@ export type CourseScheduleStaffView = CourseStaffMemberView & {
 };
 
 export type CourseScheduleView = {
+  successorScheduleId?: string | null;
+  sessionType?: "REQUIRED" | "STANDARD";
   courseScheduleId: string;
   classScheduleId: string;
   weekday?: string | number;

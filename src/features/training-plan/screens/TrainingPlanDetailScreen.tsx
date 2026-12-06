@@ -22,7 +22,8 @@ import {
   useTrainingPlan,
   useUpdateTrainingPlan,
 } from "../queries/trainingPlanQueries";
-import { PlanCard, levelLabel } from "./TrainingPlanManagementScreen";
+import { PlanCard } from "../components/PlanCard";
+import { levelLabel } from "../domain/trainingPlanLabels";
 
 export function TrainingPlanDetailScreen() {
   const { trainingPlanId } = useLocalSearchParams<{ trainingPlanId: string }>();
@@ -63,7 +64,11 @@ export function TrainingPlanDetailScreen() {
         signal: controller.signal,
       });
       toast.show({ message: "Đã xóa gói học.", variant: "success" });
-      router.replace("/admin/training-plans" as never);
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace("/courses" as never);
+      }
     } catch (error) {
       if ((error as { name?: string }).name !== "AbortError") {
         toast.show({
@@ -136,6 +141,9 @@ export function TrainingPlanDetailScreen() {
           <AdminCard>
             <AdminSectionHeader title="Thông tin cơ bản" />
             {[
+              ["Khóa học", plan.course.name],
+              ["Bắt buộc/tuần", String(plan.requiredSessionsPerWeek)],
+              ["Tiêu chuẩn/tuần", String(plan.standardSessionsPerWeek)],
               ["Tên gói học", `${plan.durationMonths} tháng`],
               ["Cấp độ", levelLabel(plan.level)],
               ["Thời lượng", `${plan.durationMonths} tháng`],
@@ -159,20 +167,10 @@ export function TrainingPlanDetailScreen() {
           </AdminCard>
           <NavigationMenu>
             <NavigationMenuItem
-              title="Yêu cầu & Bổ sung"
-              count={plan.requirements.length + plan.addons.length}
+              title="Add-on"
               onPress={() =>
                 router.push(
-                  `/admin/training-plans/${plan.trainingPlanId}/requirements-addons` as never,
-                )
-              }
-            />
-            <NavigationMenuItem
-              title="Khóa học áp dụng"
-              count={plan.accessRules.length}
-              onPress={() =>
-                router.push(
-                  `/admin/training-plans/${plan.trainingPlanId}/courses` as never,
+                  `/admin/training-plans/${plan.trainingPlanId}/addons` as never,
                 )
               }
             />
