@@ -180,6 +180,9 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 - **Nội dung & kiểu chữ trong sheet lọc**: Mở bằng `BottomSheetWindow` (không gắn `heightRatio`), nội dung dùng `MultiSelectFilterContent` (chia nhóm theo `ThemedText type="featureLabel"`, các lựa chọn dùng `AdminChip` kèm nút chọn tất cả / xóa chọn), và `footer` dùng `FilterSheetActions` (2 nút Đặt lại / Áp dụng).
 - Form ngắn dùng `KeyboardAvoidingView`, form dài dùng `KeyboardAwareScrollView`, chat dùng `KeyboardStickyView`; mỗi vùng chỉ dùng một cơ chế keyboard layout chính.
 
+### Quy ước hàng điều hướng (`NavigationMenu` & `NavigationMenuItem`, tham chiếu `PersonDetailScreen.tsx`)
+- Mọi dòng chuyển hướng sang màn hình con (như `"Khóa học tham gia"`, `"Lịch sử tập luyện"`, `"Tài khoản người dùng"`, `"Danh sách ghi danh"`, `"Nội dung đã đăng"`) **bắt buộc tái sử dụng** `NavigationMenu` và `NavigationMenuItem` từ `@/shared/ui/NavigationMenu` (truyền `icon`, `title`, tùy chọn `count` / `subtitle`, `onPress`) thay vì tự viết `Pressable` card cục bộ.
+
 ## Gate review
 
 - Typecheck, lint và test liên quan phải pass.

@@ -32,6 +32,8 @@ export function StudentAttendanceCard({
   canCreate,
   canUpdate,
   isPending,
+  metaText,
+  showEvaluation = true,
   onUpdateAttendanceStatus,
   onUpdateEvaluationStatus,
   onOpenEvaluationNote,
@@ -40,6 +42,8 @@ export function StudentAttendanceCard({
   canCreate: boolean;
   canUpdate: boolean;
   isPending: boolean;
+  metaText?: string;
+  showEvaluation?: boolean;
   onUpdateAttendanceStatus: (newStatus: AttendanceStatus) => Promise<boolean>;
   onUpdateEvaluationStatus: (newStatus: EvaluationStatus) => Promise<boolean>;
   onOpenEvaluationNote: () => void;
@@ -78,8 +82,8 @@ export function StudentAttendanceCard({
               {student?.fullName ?? "Học viên"}
             </ThemedText>
             <ThemedText type="bodySmall" style={styles.studentMeta}>
-              {student?.personCode || "Chưa có mã"} ·{" "}
-              {formatBeltName(student?.currentBelt)}
+              {metaText ??
+                `${student?.personCode || "Chưa có mã"} · ${formatBeltName(student?.currentBelt)}`}
             </ThemedText>
           </View>
           {isPending ? (
@@ -135,7 +139,8 @@ export function StudentAttendanceCard({
 
         </View>
 
-        {evaluationAllowed ? (
+        {showEvaluation ? (
+          evaluationAllowed ? (
           <View style={styles.evaluationRow}>
             {(["GOOD", "AVERAGE", "WEAK"] as const).map((value) => {
               const config = EVALUATION_CONFIG[value];
@@ -194,9 +199,10 @@ export function StudentAttendanceCard({
               Chưa thể đánh giá
             </ThemedText>
           </View>
-        )}
+        )
+        ) : null}
 
-        {evaluationAllowed ? (
+        {showEvaluation && evaluationAllowed ? (
           <View style={styles.noteRow}>
             <ThemedText
               type="bodySmall"

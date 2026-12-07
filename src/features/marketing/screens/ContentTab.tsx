@@ -1,17 +1,10 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import {
-  Eye,
-  Heart,
-  Message,
-  Share,
-  Video,
-  VideoPlay,
-} from "reicon-react-native";
+import { Video, VideoPlay } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
-import { StatusBadge } from "@/shared/ui/StatusBadge";
+import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import {
   Colors,
@@ -19,7 +12,6 @@ import {
   hexToRgba,
   radii,
 } from "@/theme";
-import type { AppIconElement } from "@/theme/icons";
 import {
   PLATFORM_OPTIONS,
   TIME_PERIOD_OPTIONS,
@@ -29,7 +21,6 @@ import type {
   MarketingTimePeriod,
 } from "../domain/marketing.types";
 import { useMarketingStore } from "../store/marketing.store";
-import { DeclareContentSheet } from "../components/DeclareContentSheet";
 import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
 import {
   KpiMetricCard,
@@ -37,8 +28,6 @@ import {
   MarketingSectionHeader,
   formatCompactVi,
 } from "../components/MarketingPrimitives";
-
-type ContentFilterTab = "all" | "high" | "latest";
 
 export function ContentTab({
   filterSheetOpen,
@@ -54,35 +43,11 @@ export function ContentTab({
 
   const [period, setPeriod] = useState<MarketingTimePeriod>("this_week");
   const [platformFilter, setPlatformFilter] = useState<ContentPlatform | "all">("all");
-  const [filterTab, setFilterTab] = useState<ContentFilterTab>("all");
-  const [declareSheetOpen, setDeclareSheetOpen] = useState(false);
-
-  const periodLabel =
-    TIME_PERIOD_OPTIONS.find((p) => p.value === period)?.label ?? "Tuần này";
-  const platformLabel =
-    PLATFORM_OPTIONS.find((p) => p.value === platformFilter)?.label ?? "Mọi nền tảng";
 
   const kpiProgress =
     weeklyContentTarget > 0 ? weeklyContentDone / weeklyContentTarget : 0;
   const kpiPercent = Math.round(kpiProgress * 100);
   const remainingContent = Math.max(0, weeklyContentTarget - weeklyContentDone);
-
-  const filteredContents = useMemo(() => {
-    const base = contents.filter((item) => {
-      if (platformFilter !== "all" && item.platform !== platformFilter) {
-        return false;
-      }
-      if (filterTab === "high" && !item.isHighPerforming) {
-        return false;
-      }
-      return true;
-    });
-
-    if (filterTab === "high") {
-      return [...base].sort((a, b) => b.views - a.views);
-    }
-    return base;
-  }, [contents, filterTab, platformFilter]);
 
   const platformSummary = useMemo(() => {
     const configs = [
@@ -200,97 +165,14 @@ export function ContentTab({
       </View>
 
       {/* Nội dung đã đăng */}
-      <View style={styles.section}>
-        <MarketingSectionHeader
+      <NavigationMenu>
+        <NavigationMenuItem
+          icon={<VideoPlay />}
           title="Nội dung đã đăng"
-          actionLabel="Khai báo"
-          actionVariant="primaryButton"
-          onAction={() => setDeclareSheetOpen(true)}
+          count={contents.length}
+          onPress={() => router.push("/marketing/content/published" as Href)}
         />
-
-        <View style={styles.filterChips}>
-          {(
-            [
-              { key: "all", label: "Tất cả" },
-              { key: "high", label: "Hiệu quả cao" },
-              { key: "latest", label: "Mới nhất" },
-            ] as const
-          ).map((chip) => {
-            const active = chip.key === filterTab;
-            return (
-              <Pressable
-                key={chip.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setFilterTab(chip.key)}
-                style={({ pressed }) => [
-                  styles.filterChip,
-                  active && styles.filterChipActive,
-                  activeEffect(pressed, "pressedScale"),
-                ]}
-              >
-                <ThemedText
-                  type="caption"
-                  style={active ? styles.filterChipTextActive : styles.filterChipText}
-                >
-                  {chip.label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View style={styles.contentList}>
-          {filteredContents.length === 0 ? (
-            <View style={{ paddingVertical: 24, alignItems: "center" }}>
-              <ThemedText type="bodySmall" style={styles.muted}>
-                Chưa có nội dung nào
-              </ThemedText>
-            </View>
-          ) : null}
-          {filteredContents.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              onPress={() => router.push(`/marketing/content/${item.id}` as Href)}
-              style={({ pressed }) => [
-                styles.contentCard,
-                activeEffect(pressed, "pressedScale"),
-              ]}
-            >
-              <View style={styles.thumbBox}>
-                <AppIcon
-                  icon={<VideoPlay />}
-                  size={24}
-                  color={Colors.light.textSecondary}
-                />
-              </View>
-              <View style={styles.contentBody}>
-                <ThemedText type="featureLabel" numberOfLines={2}>
-                  {item.title}
-                </ThemedText>
-                <ThemedText type="caption" style={styles.mutedText}>
-                  {item.platformLabel} · Phụ trách: {item.ownerName}
-                </ThemedText>
-                <View style={styles.metricsRow}>
-                  <MetricInline icon={<Eye />} value={formatCompactVi(item.views)} />
-                  <MetricInline icon={<Heart />} value={formatCompactVi(item.likes)} />
-                  <MetricInline icon={<Message />} value={formatCompactVi(item.comments)} />
-                  <MetricInline icon={<Share />} value={formatCompactVi(item.shares)} />
-                </View>
-                {item.syncStatus === "pending" ? (
-                  <StatusBadge label="Chờ đồng bộ số liệu" tone="neutral" style={styles.syncBadge} />
-                ) : null}
-              </View>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      <DeclareContentSheet
-        visible={declareSheetOpen}
-        onClose={() => setDeclareSheetOpen(false)}
-      />
+      </NavigationMenu>
 
       <MarketingFilterSheet
         visible={filterSheetOpen}
@@ -332,30 +214,9 @@ export function ContentTab({
   );
 }
 
-function MetricInline({
-  icon,
-  value,
-}: {
-  icon: AppIconElement;
-  value: string;
-}) {
-  return (
-    <View style={styles.metricInline}>
-      <AppIcon icon={icon} size={13} color={Colors.light.textSecondary} />
-      <ThemedText type="caption" style={styles.metricInlineText}>
-        {value}
-      </ThemedText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   container: {
     gap: 18,
-  },
-  filterRow: {
-    flexDirection: "row",
-    gap: 10,
   },
   card: {
     backgroundColor: Colors.light.surface,
@@ -409,101 +270,5 @@ const styles = StyleSheet.create({
   },
   platformRight: {
     alignItems: "flex-end",
-  },
-  filterChips: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  filterChip: {
-    minHeight: 34,
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: Colors.light.divider,
-    backgroundColor: Colors.light.surface,
-    justifyContent: "center",
-  },
-  filterChipActive: {
-    backgroundColor: Colors.light.text,
-    borderColor: Colors.light.text,
-  },
-  filterChipText: {
-    color: Colors.light.textSecondary,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  filterChipTextActive: {
-    color: Colors.light.surface,
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  contentList: {
-    gap: 10,
-  },
-  contentCard: {
-    flexDirection: "row",
-    gap: 12,
-    backgroundColor: Colors.light.surface,
-    borderRadius: radii.lg,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: hexToRgba(Colors.light.divider, 0.65),
-    padding: 12,
-  },
-  thumbBox: {
-    width: 72,
-    height: 72,
-    borderRadius: radii.md,
-    borderCurve: "continuous",
-    backgroundColor: hexToRgba(Colors.light.divider, 0.25),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  contentBody: {
-    flex: 1,
-    gap: 4,
-  },
-  metricsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 12,
-    marginTop: 4,
-  },
-  metricInline: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  metricInlineText: {
-    color: Colors.light.textSecondary,
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  syncBadge: {
-    alignSelf: "flex-start",
-    marginTop: 4,
-  },
-  sheetList: {
-    gap: 4,
-    paddingBottom: 16,
-  },
-  sheetSectionTitle: {
-    marginTop: 8,
-    marginBottom: 4,
-    color: Colors.light.textSecondary,
-  },
-  sheetRow: {
-    minHeight: 46,
-    justifyContent: "center",
-    paddingHorizontal: 14,
-    borderRadius: radii.md,
-  },
-  sheetRowSelected: {
-    backgroundColor: hexToRgba(Colors.light.primary, 0.08),
-  },
-  muted: {
-    color: Colors.light.textSecondary,
   },
 });

@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
-import { ChevronRight, Plus, User } from "reicon-react-native";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Check, ChevronRight, Plus, User } from "reicon-react-native";
+import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import type { TrialRegistrationStatus } from "@/contract/java-enums";
 import { Permission, useCan } from "@/features/authorization";
-import { formatToDateString } from "@/features/class-session/domain/calendarDate";
+import {
+  formatToDateString,
+  formatVietnameseDayHeader,
+} from "@/features/class-session/domain/calendarDate";
 import { useClassSessionCalendarQuery } from "@/features/class-session/hooks/useClassSessionCalendarQuery";
 import { useClassSessionDetail } from "@/features/class-session/queries/classSessionQueries";
 import {
@@ -32,7 +35,10 @@ import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { AppIcon } from "@/shared/ui/AppIcon";
-import { AdminPickerSheet } from "@/shared/ui/admin/AdministrationPrimitives";
+import {
+  AdminPickerSheet,
+  AdminSearchField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
@@ -155,15 +161,26 @@ export function SupplementSessionAttendanceScreen({
     );
   }, [sessionSearch, upcomingSessions]);
 
-  const sessionOptions = useMemo(
-    () =>
-      filteredSessions.map((item) => ({
-        value: item.classSessionId,
-        label: item.courseName,
-        description: `${formatSessionDateLabel(item.sessionDate)} · ${item.startTime.slice(0, 5)} - ${item.endTime.slice(0, 5)}`,
-      })),
-    [filteredSessions],
-  );
+  const groupedSessions = useMemo(() => {
+    const map = new Map<string, typeof filteredSessions>();
+    for (const item of filteredSessions) {
+      const list = map.get(item.sessionDate);
+      if (list) {
+        list.push(item);
+      } else {
+        map.set(item.sessionDate, [item]);
+      }
+    }
+    return Array.from(map.keys())
+      .sort()
+      .map((dateString) => ({
+        dateString,
+        headerLabel: formatVietnameseDayHeader(dateString),
+        sessions: [...(map.get(dateString) ?? [])].sort((a, b) =>
+          a.startTime.localeCompare(b.startTime),
+        ),
+      }));
+  }, [filteredSessions]);
 
   const participantOptions = useMemo(() => {
     if (participantKind === "lead") {
@@ -406,22 +423,95 @@ export function SupplementSessionAttendanceScreen({
           />
         </View>
 
-        <AdminPickerSheet
+        <BottomSheetWindow
           visible={picker === "session"}
           title="Chọn buổi học"
-          options={sessionOptions}
-          selectedValue={selectedSessionId}
-          searchable
-          searchPlaceholder="Tìm tên lớp hoặc ngày học..."
-          searchValue={sessionSearch}
-          onSearchChange={setSessionSearch}
-          loading={calendarSessionsQuery.isFetching}
-          onSelect={(id) => setSelectedSessionId(id)}
+          accessibilityLabel="Chọn buổi học"
+          keyboardAware={false}
           onClose={() => {
             setSessionSearch("");
             setPicker(null);
           }}
-        />
+        >
+          <View style={styles.sessionSheetBody}>
+            <AdminSearchField
+              value={sessionSearch}
+              onChangeText={setSessionSearch}
+              placeholder="Tìm tên lớp hoặc ngày học..."
+            />
+
+            {calendarSessionsQuery.isFetching && groupedSessions.length === 0 ? (
+              <View style={styles.sessionSheetState}>
+                <ActivityIndicator size="small" color={Colors.light.primary} />
+              </View>
+            ) : groupedSessions.length === 0 ? (
+              <View style={styles.sessionSheetState}>
+                <ThemedText type="bodySmall" style={styles.personCode}>
+                  Không tìm thấy buổi học phù hợp.
+                </ThemedText>
+              </View>
+            ) : (
+              <View style={styles.sessionGroupList}>
+                {groupedSessions.map((group) => (
+                  <View key={group.dateString} style={styles.sessionGroup}>
+                    <ThemedText
+                      type="subtitle"
+                      style={styles.sessionGroupHeader}
+                    >
+                      {group.headerLabel}
+                    </ThemedText>
+                    <View style={styles.sessionGroupItems}>
+                      {group.sessions.map((item) => {
+                        const selected = selectedSessionId === item.classSessionId;
+                        return (
+                          <Pressable
+                            key={item.classSessionId}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            onPress={() => {
+                              setSelectedSessionId(item.classSessionId);
+                              setSessionSearch("");
+                              setPicker(null);
+                            }}
+                            style={({ pressed }) => [
+                              styles.sessionOption,
+                              selected && styles.personOptionSelected,
+                              pressed && styles.pressed,
+                            ]}
+                          >
+                            <View style={styles.selectTextWrap}>
+                              <ThemedText
+                                type="body"
+                                numberOfLines={1}
+                                style={styles.selectValue}
+                              >
+                                {item.courseName}
+                              </ThemedText>
+                              <ThemedText
+                                type="bodySmall"
+                                style={styles.personCode}
+                              >
+                                {item.startTime.slice(0, 5)} -{" "}
+                                {item.endTime.slice(0, 5)}
+                              </ThemedText>
+                            </View>
+                            {selected ? (
+                              <AppIcon
+                                icon={<Check />}
+                                size={18}
+                                color={Colors.light.primary}
+                              />
+                            ) : null}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        </BottomSheetWindow>
 
         <AdminPickerSheet
           visible={picker === "person"}
@@ -661,5 +751,31 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.light.surface,
   },
   personOptionSelected: { borderWidth: 1, borderColor: Colors.light.primary },
+  sessionSheetBody: { gap: 14, paddingBottom: 16 },
+  sessionSheetState: {
+    minHeight: 80,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  sessionGroupList: { gap: 16 },
+  sessionGroup: { gap: 8 },
+  sessionGroupHeader: {
+    color: Colors.light.text,
+    fontWeight: "700",
+  },
+  sessionGroupItems: { gap: 8 },
+  sessionOption: {
+    minHeight: 58,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: Colors.light.divider,
+    backgroundColor: Colors.light.surface,
+  },
   pressed: { opacity: 0.75 },
 });

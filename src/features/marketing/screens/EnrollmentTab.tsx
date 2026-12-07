@@ -1,10 +1,11 @@
 import { useRouter, type Href } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { ChevronRight, XCircle } from "reicon-react-native";
+import { ChevronRight, People, XCircle } from "reicon-react-native";
 
 import { AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
+import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { UserAvatar } from "@/shared/ui/UserAvatar";
 import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
@@ -288,132 +289,13 @@ export function EnrollmentTab({
       </View>
 
       {/* Danh sách ghi danh */}
-      <View style={styles.section}>
-        <MarketingSectionHeader title="Danh sách ghi danh" />
-        <AdminSearchField
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-          placeholder="Tìm tên học viên, số điện thoại..."
+      <NavigationMenu>
+        <NavigationMenuItem
+          icon={<People />}
+          title="Danh sách ghi danh"
+          onPress={() => router.push("/marketing/leads" as Href)}
         />
-
-        {statusFilter !== "all" || sourceFilter !== "all" ? (
-          <View style={styles.activeFilterRow}>
-            {statusFilter !== "all" ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setStatusFilter("all");
-                  onClearExternalFilters();
-                }}
-                style={styles.activeChip}
-              >
-                <ThemedText type="caption" style={styles.activeChipText}>
-                  {LEAD_STATUS_META[statusFilter].label}
-                </ThemedText>
-                <AppIcon
-                  icon={<XCircle />}
-                  size={14}
-                  color={Colors.light.primary}
-                />
-              </Pressable>
-            ) : null}
-            {sourceFilter !== "all" ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setSourceFilter("all");
-                  onClearExternalFilters();
-                }}
-                style={styles.activeChip}
-              >
-                <ThemedText type="caption" style={styles.activeChipText}>
-                  {LEAD_SOURCE_LABELS[sourceFilter]}
-                </ThemedText>
-                <AppIcon
-                  icon={<XCircle />}
-                  size={14}
-                  color={Colors.light.primary}
-                />
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-
-        <View style={styles.listCard}>
-          {filteredLeads.length === 0 ? (
-            <View style={styles.emptyState}>
-              <ThemedText type="bodySmall" style={styles.mutedText}>
-                Không có học viên nào khớp bộ lọc hiện tại.
-              </ThemedText>
-            </View>
-          ) : filteredLeads.length === 0 ? (
-            <View style={{ paddingVertical: 20, alignItems: "center" }}>
-              <ThemedText type="bodySmall" style={styles.muted}>
-                Chưa có khách hàng nào cần xử lý
-              </ThemedText>
-            </View>
-          ) : (
-            filteredLeads.map((lead, idx) => {
-              const statusMeta = LEAD_STATUS_META[lead.status];
-              const statusColor =
-                statusMeta?.tone === "success"
-                  ? Colors.light.success
-                  : statusMeta?.tone === "error"
-                    ? Colors.light.error
-                    : statusMeta?.tone === "warning"
-                      ? Colors.light.warning
-                      : Colors.light.textSecondary;
-
-              return (
-                <Pressable
-                  key={lead.id}
-                  accessibilityRole="button"
-                  onPress={() =>
-                    router.push(`/marketing/leads/${lead.id}` as Href)
-                  }
-                  style={({ pressed }) => [
-                    styles.leadRow,
-                    idx < filteredLeads.length - 1 ? styles.rowBorder : null,
-                    activeEffect(pressed, "pressedHighlight"),
-                  ]}
-                >
-                  <UserAvatar
-                    name={lead.studentName}
-                    mode="initials"
-                    size={40}
-                  />
-                  <View style={styles.leadCopy}>
-                    <ThemedText type="featureLabel">
-                      {lead.studentName}
-                    </ThemedText>
-                    <ThemedText type="caption" style={styles.mutedText}>
-                      {LEAD_SOURCE_LABELS[lead.source]} · {lead.assigneeName}
-                    </ThemedText>
-                    <ThemedText
-                      type="caption"
-                      style={[styles.leadStatus, { color: statusColor }]}
-                    >
-                      {lead.status === "trial_in_progress"
-                        ? `Đã tập thử ${lead.trialProgress}`
-                        : (statusMeta?.label ?? lead.status)}
-                    </ThemedText>
-                  </View>
-                  <View style={styles.leadRight}>
-                    <ThemedText type="caption" style={styles.mutedText}>
-                      {lead.updatedLabel}
-                    </ThemedText>
-                    <AppIcon
-                      icon={<ChevronRight />}
-                      size={16}
-                      color={Colors.light.textSecondary}
-                    />
-                  </View>
-                </Pressable>
-              );
-            })
-          )}
-        </View>
-      </View>
+      </NavigationMenu>
 
       <MarketingFilterSheet
         visible={filterSheetOpen}

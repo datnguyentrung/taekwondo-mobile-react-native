@@ -10,14 +10,8 @@ import {
   View,
 } from "react-native";
 
-import type { TrialRegistrationStatus } from "@/contract/java-enums";
 import { Permission, useCan } from "@/features/authorization";
-import type { TrialRegistrationListItem } from "@/features/crm/api/crm.api";
-import {
-  useTrialRegistrationsQuery,
-  useUpdateTrialRegistrationMutation,
-} from "@/features/crm/queries/crm.queries";
-import { getApiErrorMessage } from "@/infrastructure/http/httpError";
+import { useTrialRegistrationsQuery } from "@/features/crm/queries/crm.queries";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -32,7 +26,6 @@ import { AttendanceToolbar } from "../components/AttendanceToolbar";
 import { ClassSessionOverviewCard } from "../components/ClassSessionOverviewCard";
 import { EvaluationNoteSheet } from "../components/EvaluationNoteSheet";
 import { StudentAttendanceCard } from "../components/StudentAttendanceCard";
-import { TrialRegistrationsSheet } from "../components/TrialRegistrationsSheet";
 import type { EvaluationStatus } from "../constants/session-attendance.constants";
 import type {
   AttendanceFilter,
@@ -57,10 +50,6 @@ export function SessionAttendanceScreen({
   const canCreate = useCan(Permission.SESSION_ATTENDANCE_CREATE);
   const canUpdate = useCan(Permission.SESSION_ATTENDANCE_UPDATE);
   const canReadTrials = useCan(Permission.TRIAL_REGISTRATION_READ);
-  const canCreateTrials = useCan(Permission.TRIAL_REGISTRATION_CREATE);
-  const canUpdateTrials = useCan(Permission.TRIAL_REGISTRATION_UPDATE);
-  const [trialSheetOpen, setTrialSheetOpen] = useState(false);
-  const [updatingTrialId, setUpdatingTrialId] = useState<string | null>(null);
   const [attendanceFilter, setAttendanceFilter] =
     useState<AttendanceFilter>("ALL");
   const [beltFilter, setBeltFilter] = useState<BeltFilter>("ALL");
@@ -95,7 +84,6 @@ export function SessionAttendanceScreen({
     onUpdateError: handleUpdateError,
   });
 
-  const updateTrialMutation = useUpdateTrialRegistrationMutation();
   const trialsQuery = useTrialRegistrationsQuery(
     {
       courseId: data?.classSession.course.courseId,
@@ -115,47 +103,6 @@ export function SessionAttendanceScreen({
         (item) => item.classSessionId === classSessionId,
       ),
     [classSessionId, trialsQuery.data?.content],
-  );
-
-  const handleUpdateTrialStatus = useCallback(
-    async (
-      item: TrialRegistrationListItem,
-      nextStatus: TrialRegistrationStatus,
-    ) => {
-      if (item.status === nextStatus) return;
-      setUpdatingTrialId(item.trialRegistrationId);
-      try {
-        await updateTrialMutation.mutateAsync({
-          id: item.trialRegistrationId,
-          payload: {
-            classSessionId: item.classSessionId,
-            coachPersonId: item.coachPersonId,
-            status: nextStatus,
-            checkedInAt:
-              nextStatus === "ATTENDED"
-                ? (item.checkedInAt ?? new Date().toISOString())
-                : null,
-            coachFeedback: null,
-            outcomeNote: null,
-          },
-        });
-        toast.show({
-          message: "Đã cập nhật trạng thái tập thử.",
-          variant: "success",
-        });
-      } catch (error) {
-        toast.show({
-          message: getApiErrorMessage(
-            error,
-            "Không thể cập nhật trạng thái tập thử.",
-          ),
-          variant: "error",
-        });
-      } finally {
-        setUpdatingTrialId(null);
-      }
-    },
-    [toast, updateTrialMutation],
   );
 
   const availableBelts = useMemo(() => getAvailableBelts(students), [students]);
@@ -297,7 +244,14 @@ export function SessionAttendanceScreen({
                   stats={stats}
                   trialCount={sessionTrials.length}
                   onManageTrials={
-                    canReadTrials ? () => setTrialSheetOpen(true) : undefined
+                    canReadTrials && classSessionId
+                      ? () =>
+                          router.push({
+                            pathname:
+                              "/class-sessions/[classSessionId]/trial-students",
+                            params: { classSessionId },
+                          } as Href)
+                      : undefined
                   }
                 />
                 <AttendanceToolbar
@@ -376,26 +330,6 @@ export function SessionAttendanceScreen({
             }
             onClose={() => setEvaluationTargetId(null)}
             onSave={saveEvaluationNote}
-          />
-
-          <TrialRegistrationsSheet
-            visible={trialSheetOpen}
-            trials={sessionTrials}
-            canUpdate={canUpdateTrials}
-            canCreate={canCreateTrials}
-            updatingId={updatingTrialId}
-            onClose={() => setTrialSheetOpen(false)}
-            onUpdateStatus={handleUpdateTrialStatus}
-            onOpenLead={(leadId) =>
-              router.push(`/marketing/leads/${leadId}` as Href)
-            }
-            onAddTrial={() => {
-              if (!classSessionId) return;
-              router.push({
-                pathname: "/class-sessions/[classSessionId]/supplement-attendance",
-                params: { classSessionId, participantKind: "lead" },
-              } as Href);
-            }}
           />
         </>
       )}
