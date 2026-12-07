@@ -18,6 +18,7 @@ const routes: readonly [string, string][] = [
   ["/marketing/enrollment", "marketing-enrollment"],
   ["/marketing/leads", "marketing-enrollment"],
   ["/marketing/content", "marketing-content"],
+  ["/marketing/social-accounts", "marketing-content"],
   ["/marketing/team", "marketing-team"],
   ["/marketing/staff", "marketing-team"],
   ["/marketing/groups", "marketing-team"],

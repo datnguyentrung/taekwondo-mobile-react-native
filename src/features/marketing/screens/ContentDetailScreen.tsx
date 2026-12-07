@@ -1,3 +1,8 @@
+import { useState } from "react";
+import { useCan } from "@/features/authorization/hooks/useAccess";
+import { Permission } from "@/features/authorization/domain/permissions";
+import { AdminButton } from "@/shared/ui/admin/AdministrationPrimitives";
+import { useSyncMarketingContent } from "../queries/socialAccountQueries";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { ArrowRightUp, User, VideoPlay } from "reicon-react-native";
 
@@ -16,8 +21,11 @@ import { KpiMetricCard, formatNumberVi } from "../components/MarketingPrimitives
 import { useMarketingStore } from "../store/marketing.store";
 
 export function ContentDetailScreen({ contentId }: { contentId: string }) {
+  const sync=useSyncMarketingContent();
+  const allowed=useCan(Permission.MARKETING_CONTENT_SYNC_UPDATE);
+  const [syncMessage,setSyncMessage]=useState("");
   const contents = useMarketingStore((s) => s.contents);
-  const item = contents.find((c) => c.id === contentId) ?? contents[0];
+  const item = contents.find((c) => c.id === contentId);
 
   if (!item) {
     return (
@@ -67,6 +75,10 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
         <KpiMetricCard label="Chia sẻ" value={formatNumberVi(item.shares)} />
       </View>
 
+      {allowed&&<AdminButton label={sync.isPending?"Đang yêu cầu…":"Đồng bộ chỉ số"} disabled={sync.isPending} onPress={()=>{
+        setSyncMessage("");void sync.mutateAsync(item.id).then(result=>setSyncMessage(result.status==="ACCEPTED"?"Đã đưa bài vào hàng đợi đồng bộ.":"Kênh hoặc token chưa sẵn sàng.")).catch(()=>setSyncMessage("Chưa thể đồng bộ. Kiểm tra token hoặc chờ hết thời gian giới hạn."));
+      }}/>}
+      {!!syncMessage&&<ThemedText accessibilityRole="alert">{syncMessage}</ThemedText>}
       {/* Tăng trưởng lượt xem */}
       <View style={styles.section}>
         <ThemedText type="title">Tăng trưởng lượt xem</ThemedText>

@@ -158,14 +158,16 @@ export function ContentGrowthLineChart({
   const plotW = chartWidth - padLeft - padRight;
   const plotH = chartHeight - padTop - padBottom;
 
-  const maxViews = Math.max(20000, ...data.map((d) => d.views));
+  data=data.filter(d=>d.views!==null);
+  if(!data.length)return <ThemedText type="bodySmall">Chưa có dữ liệu lượt xem.</ThemedText>;
+  const maxViews = Math.max(20000, ...data.map((d) => d.views??0));
   const yTicks = [0, 5000, 10000, 15000, 20000];
 
   const getX = (index: number) =>
     data.length <= 1 ? padLeft + plotW / 2 : padLeft + (index / (data.length - 1)) * plotW;
   const getY = (val: number) => padTop + plotH - (Math.min(val, maxViews) / maxViews) * plotH;
 
-  const points = data.map((d, i) => `${getX(i)},${getY(d.views)}`).join(" ");
+  const points = data.map((d, i) => `${getX(i)},${getY(d.views??0)}`).join(" ");
 
   return (
     <View style={styles.chartCard}>
@@ -225,7 +227,7 @@ export function ContentGrowthLineChart({
           <Circle
             key={`cdot-${i}`}
             cx={getX(i)}
-            cy={getY(d.views)}
+            cy={getY(d.views??0)}
             r={3.5}
             fill={Colors.light.info}
           />

@@ -364,6 +364,7 @@ export type MarketingContentType = (typeof MarketingContentTypeContract.codes)[n
 // Source: Marketing/MarketingPlatform.java
 export const MarketingPlatformContract = createEnumContract([
   { code: "FACEBOOK", label: "Facebook" },
+  { code: "INSTAGRAM", label: "Instagram" },
   { code: "TIKTOK", label: "TikTok" },
   { code: "YOUTUBE", label: "YouTube" },
 ] as const);

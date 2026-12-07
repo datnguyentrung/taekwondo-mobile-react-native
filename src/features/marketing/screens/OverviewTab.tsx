@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { sumKnown } from "../domain/marketingMetrics";
+import { useRouter, type Href } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
-  Calendar,
   CalendarTick,
   ChevronRight,
   Clock,
@@ -12,18 +13,23 @@ import {
   UserAdd,
   Users2,
 } from "reicon-react-native";
-import { useRouter, type Href } from "expo-router";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
+import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import {
+  FilterSheetActions,
+  MultiSelectFilterContent,
+} from "@/shared/ui/MultiSelectFilterContent";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { UserAvatar } from "@/shared/ui/UserAvatar";
+import { Colors, activeEffect, effects, hexToRgba, radii } from "@/theme";
+import { EnrollmentTrendLineChart } from "../components/MarketingCharts";
 import {
-  Colors,
-  activeEffect,
-  effects,
-  hexToRgba,
-  radii,
-} from "@/theme";
+  KpiMetricCard,
+  MarketingProgressBar,
+  MarketingSectionHeader,
+  formatCompactVi,
+} from "../components/MarketingPrimitives";
 import { TIME_PERIOD_OPTIONS } from "../constants/marketing.constants";
 import type {
   EnrollmentTrendPoint,
@@ -33,18 +39,10 @@ import type {
   MarketingTimePeriod,
   SourcePerformanceItem,
 } from "../domain/marketing.types";
+import { useMarketingStore } from "../store/marketing.store";
 
 const ENROLLMENT_TREND_SERIES: EnrollmentTrendPoint[] = [];
 const SOURCE_PERFORMANCE: SourcePerformanceItem[] = [];
-import { useMarketingStore } from "../store/marketing.store";
-import { EnrollmentTrendLineChart } from "../components/MarketingCharts";
-import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
-import {
-  KpiMetricCard,
-  MarketingProgressBar,
-  MarketingSectionHeader,
-  formatCompactVi,
-} from "../components/MarketingPrimitives";
 
 export function OverviewTab({
   filterSheetOpen,
@@ -72,6 +70,8 @@ export function OverviewTab({
 
   const [period, setPeriod] = useState<MarketingTimePeriod>("this_month");
   const [scopeLabel, setScopeLabel] = useState("Toàn trung tâm");
+  const [draftPeriod, setDraftPeriod] = useState<MarketingTimePeriod>(period);
+  const [draftScopeLabel, setDraftScopeLabel] = useState(scopeLabel);
 
   const periodLabel =
     TIME_PERIOD_OPTIONS.find((p) => p.value === period)?.label ?? "Tháng này";
@@ -80,11 +80,8 @@ export function OverviewTab({
   const goalPercent = Math.round(goalProgress * 100);
   const remainingGoal = Math.max(0, monthlyPaidTarget - monthlyPaidCount);
 
-  const totalViews = contents.reduce((acc, c) => acc + c.views, 0);
-  const totalInteractions = contents.reduce(
-    (acc, c) => acc + c.likes + c.comments + c.shares,
-    0,
-  );
+  const totalViews = sumKnown(contents.map(c=>c.views));
+  const totalInteractions = sumKnown(contents.flatMap(c=>[c.likes,c.comments,c.shares]));
   const viralCount = contents.filter((c) => c.isHighPerforming).length;
 
   const topStaff = [...staff]
@@ -114,7 +111,11 @@ export function OverviewTab({
             {monthlyPaidCount}
           </ThemedText>
           <View style={styles.heroTrendRow}>
-            <AppIcon icon={<TrendUp />} size={14} color={Colors.light.surface} />
+            <AppIcon
+              icon={<TrendUp />}
+              size={14}
+              color={Colors.light.surface}
+            />
             <ThemedText type="bodySmall" style={styles.heroTrendText}>
               0%
             </ThemedText>
@@ -182,9 +183,7 @@ export function OverviewTab({
           value="0"
           delta="--"
           icon={<Message />}
-          onPress={() =>
-            onNavigateEnrollmentWithFilter({ source: "tbot" })
-          }
+          onPress={() => onNavigateEnrollmentWithFilter({ source: "tbot" })}
         />
       </View>
 
@@ -338,7 +337,9 @@ export function OverviewTab({
             <Pressable
               key={member.id}
               accessibilityRole="button"
-              onPress={() => router.push(`/marketing/staff/${member.id}` as Href)}
+              onPress={() =>
+                router.push(`/marketing/staff/${member.id}` as Href)
+              }
               style={({ pressed }) => [
                 styles.staffRow,
                 index < topStaff.length - 1 ? styles.rowBorder : null,
@@ -414,39 +415,53 @@ export function OverviewTab({
       </View>
 
       {/* Bộ lọc tổng quan */}
-      <MarketingFilterSheet
+      <BottomSheetWindow
         visible={filterSheetOpen}
         title="Lọc tổng quan"
-        groups={[
-          {
-            key: "period",
-            title: "Khoảng thời gian",
-            options: TIME_PERIOD_OPTIONS.map((o) => ({
-              value: o.value,
-              label: o.label,
-            })),
-            selectedValues: [period],
-            onToggle: (val) => setPeriod(val as MarketingTimePeriod),
-            onSelectAll: () => setPeriod("this_month"),
-            onClear: () => setPeriod("this_month"),
-          },
-          {
-            key: "scope",
-            title: "Phạm vi dữ liệu",
-            options: scopeOptions.map((s) => ({ value: s, label: s })),
-            selectedValues: [scopeLabel],
-            onToggle: (val) => setScopeLabel(String(val)),
-            onSelectAll: () => setScopeLabel("Toàn trung tâm"),
-            onClear: () => setScopeLabel("Toàn trung tâm"),
-          },
-        ]}
-        onReset={() => {
-          setPeriod("this_month");
-          setScopeLabel("Toàn trung tâm");
-        }}
-        onApply={onCloseFilterSheet}
+        accessibilityLabel="Lọc tổng quan"
+        backdropAccessibilityLabel="Đóng lọc tổng quan"
         onClose={onCloseFilterSheet}
-      />
+        footer={
+          <FilterSheetActions
+            canApply
+            onReset={() => {
+              setDraftPeriod("this_month");
+              setDraftScopeLabel("Toàn trung tâm");
+            }}
+            onApply={() => {
+              setPeriod(draftPeriod);
+              setScopeLabel(draftScopeLabel);
+              onCloseFilterSheet();
+            }}
+          />
+        }
+      >
+        <MultiSelectFilterContent
+          groups={[
+            {
+              key: "period",
+              title: "Khoảng thời gian",
+              options: TIME_PERIOD_OPTIONS.map((o) => ({
+                value: o.value,
+                label: o.label,
+              })),
+              selectedValues: [draftPeriod],
+              onToggle: (val) => setDraftPeriod(val as MarketingTimePeriod),
+              onSelectAll: () => setDraftPeriod("this_month"),
+              onClear: () => setDraftPeriod("this_month"),
+            },
+            {
+              key: "scope",
+              title: "Phạm vi dữ liệu",
+              options: scopeOptions.map((s) => ({ value: s, label: s })),
+              selectedValues: [draftScopeLabel],
+              onToggle: (val) => setDraftScopeLabel(String(val)),
+              onSelectAll: () => setDraftScopeLabel("Toàn trung tâm"),
+              onClear: () => setDraftScopeLabel("Toàn trung tâm"),
+            },
+          ]}
+        />
+      </BottomSheetWindow>
     </View>
   );
 }

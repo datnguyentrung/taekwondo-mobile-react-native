@@ -9,15 +9,18 @@ import type {
 } from "../domain/marketing.types";
 
 const PLATFORM_LABEL_MAP: Record<ContentPlatform, string> = {
-  facebook: "Facebook Reel",
+  facebook: "Facebook",
+  instagram: "Instagram",
   tiktok: "TikTok",
   youtube: "YouTube Shorts",
 };
 
 export function mapTeamDtoToGroup(dto: Record<string, any>): MarketingGroup {
   return {
-    id: String(dto.id ?? ""),
+    id: String(dto.marketingTeamId ?? dto.id ?? ""),
     name: dto.name ?? "Nhóm Marketing",
+    description: typeof dto.description === "string" ? dto.description : null,
+    status: String(dto.status).toUpperCase() === "INACTIVE" ? "INACTIVE" : "ACTIVE",
     memberCount: Number(dto.memberCount ?? dto.members?.length ?? 0),
     leaderId: String(dto.leaderId ?? ""),
     leaderName: dto.leaderName ?? "Chưa phân công",
@@ -31,29 +34,29 @@ export function mapTeamDtoToGroup(dto: Record<string, any>): MarketingGroup {
 export function mapContentDtoToItem(dto: Record<string, any>): MarketingContentItem {
   const rawPlatform = String(dto.platform ?? "facebook").toLowerCase() as ContentPlatform;
   const platform: ContentPlatform =
-    rawPlatform === "tiktok" || rawPlatform === "youtube" ? rawPlatform : "facebook";
+    rawPlatform === "tiktok" || rawPlatform === "youtube" || rawPlatform === "instagram" ? rawPlatform : "facebook";
 
   const rawType = String(dto.contentType ?? "video").toLowerCase() as ContentType;
   const rawSync = String(dto.syncStatus ?? "pending").toLowerCase() as ContentSyncStatus;
 
   return {
-    id: String(dto.id ?? ""),
+    id: String(dto.marketingContentId ?? dto.id ?? ""),
     title: dto.title ?? "Nội dung Marketing",
-    url: dto.url ?? dto.contentUrl ?? "",
+    url: dto.canonicalUrl ?? dto.url ?? dto.contentUrl ?? "",
     platform,
     platformLabel: PLATFORM_LABEL_MAP[platform],
     contentType: rawType,
     publishedDateLabel: dto.publishedAt ? String(dto.publishedAt).slice(0, 10) : "Hôm nay",
-    ownerId: String(dto.ownerId ?? dto.creatorId ?? ""),
+    ownerId: String(dto.primaryUserId ?? dto.ownerId ?? dto.creatorId ?? ""),
     ownerName: dto.ownerName ?? dto.creatorName ?? "Nhân sự",
     participantIds: Array.isArray(dto.participantIds) ? dto.participantIds.map(String) : [],
     participantNames: Array.isArray(dto.participantNames) ? dto.participantNames : [],
-    views: Number(dto.views ?? dto.viewCount ?? 0),
-    likes: Number(dto.likes ?? dto.likeCount ?? 0),
-    comments: Number(dto.comments ?? dto.commentCount ?? 0),
-    shares: Number(dto.shares ?? dto.shareCount ?? 0),
+    views: dto.viewCount == null && dto.views == null ? null : Number(dto.viewCount ?? dto.views),
+    likes: dto.likeCount == null && dto.likes == null ? null : Number(dto.likeCount ?? dto.likes),
+    comments: dto.commentCount == null && dto.comments == null ? null : Number(dto.commentCount ?? dto.comments),
+    shares: dto.shareCount == null && dto.shares == null ? null : Number(dto.shareCount ?? dto.shares),
     isHighPerforming: Boolean(dto.isHighPerforming),
-    syncStatus: rawSync === "synced" || rawSync === "failed" ? rawSync : "pending",
+    syncStatus: String(dto.syncStatus).toUpperCase() === "SUCCESS" ? "synced" : rawSync === "synced" || rawSync === "failed" || rawSync === "unsupported" ? rawSync : "pending",
     lastSyncedLabel: dto.lastSyncedAt ? String(dto.lastSyncedAt) : "chưa đồng bộ",
     tbotVisits: dto.tbotVisits !== undefined ? Number(dto.tbotVisits) : undefined,
     tbotLeads: dto.tbotLeads !== undefined ? Number(dto.tbotLeads) : undefined,

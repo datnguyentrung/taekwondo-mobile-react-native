@@ -26,7 +26,8 @@ export function MarketingFilterSheet({
     <BottomSheetWindow
       visible={visible}
       title={title}
-      scrollable={false}
+      accessibilityLabel={title}
+      backdropAccessibilityLabel={`Đóng ${title.toLowerCase()}`}
       onClose={onClose}
       footer={
         <FilterSheetActions

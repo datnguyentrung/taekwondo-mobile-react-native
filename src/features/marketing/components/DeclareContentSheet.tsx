@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import {
   Check,
@@ -16,10 +16,15 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, activeEffect, hexToRgba, radii, typography } from "@/theme";
 import { CONTENT_TYPE_OPTIONS } from "../constants/marketing.constants";
 import type { ContentPlatform, ContentType } from "../domain/marketing.types";
+import { useAuthStore } from "@/features/authentication/store/auth.store";
+import { useMarketingTeamOptions, useSocialAccounts, useResolveMarketingPost, useCreateMarketingContent } from "../queries/socialAccountQueries";
+import { AdminButton } from "@/shared/ui/admin/AdministrationPrimitives";
+import type { ResolvedPost } from "../api/socialAccounts.api";
 import { useMarketingStore } from "../store/marketing.store";
 
 function detectPlatformFromUrl(url: string): ContentPlatform | null {
   const lower = url.toLowerCase();
+  if (lower.includes("instagram.com")) return "instagram";
   if (lower.includes("tiktok.com")) return "tiktok";
   if (lower.includes("youtube.com") || lower.includes("youtu.be")) return "youtube";
   if (lower.includes("facebook.com") || lower.includes("fb.watch")) return "facebook";
@@ -36,11 +41,22 @@ export function DeclareContentSheet({
   onSuccess?: (title: string) => void;
 }) {
   const staff = useMarketingStore((s) => s.staff);
-  const declareContent = useMarketingStore((s) => s.declareContent);
+  const refreshContents=useMarketingStore(s=>s.fetchContents);
+  const currentUser=useAuthStore(s=>s.user?.userId??"");
+  const teams=useMarketingTeamOptions(visible);
+  const [teamId,setTeamId]=useState("");
+  const accounts=useSocialAccounts(teamId||undefined,visible&&!!teamId,true);
+  const [accountId,setAccountId]=useState("");
+  const [postId,setPostId]=useState("");
+  const [resolved,setResolved]=useState<ResolvedPost|null>(null);
+  const [error,setError]=useState("");
+  const resolution=useResolveMarketingPost();
+  const creation=useCreateMarketingContent();
+  const generation=useRef(0);
 
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
-  const [ownerId, setOwnerId] = useState(staff[0]?.id ?? "staff-1");
+  const [ownerId, setOwnerId] = useState(currentUser);
   const [participantIds, setParticipantIds] = useState<string[]>([]);
   const [contentType, setContentType] = useState<ContentType>("reel_shorts");
   const [note, setNote] = useState("");
@@ -48,12 +64,16 @@ export function DeclareContentSheet({
   const [showParticipantsPicker, setShowParticipantsPicker] = useState(false);
 
   const detectedPlatform = useMemo(() => detectPlatformFromUrl(url), [url]);
-  const selectedOwner = staff.find((s) => s.id === ownerId) ?? staff[0];
+  const selectedOwner = staff.find((s) => s.id === ownerId);
   const selectedParticipants = staff.filter((s) => participantIds.includes(s.id));
 
-  const canSave = url.trim().length > 0;
+  useEffect(()=>{if(!visible)generation.current++;},[visible]);
+  function invalidate(){generation.current++;setResolved(null);setError("");}
+  const canSave=!!resolved&&!!accountId&&!!teamId&&!!ownerId&&!creation.isPending&&!resolution.isPending;
 
   const handleResetAndClose = () => {
+    generation.current++;
+    setResolved(null);setAccountId("");setTeamId("");setPostId("");setError("");
     setUrl("");
     setTitle("");
     setNote("");
@@ -63,27 +83,25 @@ export function DeclareContentSheet({
     onClose();
   };
 
-  const handleSave = () => {
-    if (!canSave) return;
-    const platform = detectedPlatform ?? "facebook";
-    const resolvedTitle =
-      title.trim() ||
-      (platform === "tiktok"
-        ? "Video TikTok mới"
-        : platform === "youtube"
-          ? "YouTube Shorts mới"
-          : "Bài đăng Facebook mới");
-
-    const created = declareContent({
-      url,
-      title: resolvedTitle,
-      platform,
-      contentType,
-      ownerId,
-      participantIds,
-    });
-    handleResetAndClose();
-    onSuccess?.(created.title);
+  const handleResolve=async()=>{
+    const request=++generation.current;
+    setError("");setResolved(null);
+    try{
+      const result=await resolution.mutateAsync({id:accountId,url:url.trim(),postId:postId.trim()||undefined});
+      if(request!==generation.current)return;
+      setResolved(result);setTitle(result.title??"");
+    }catch{if(request===generation.current)setError("Không lấy được bài. Kiểm tra URL, ID bài, token và quyền của kênh.");}
+  };
+  const handleSave=async()=>{
+    if(!canSave||!resolved)return;
+    setError("");
+    try{
+      await creation.mutateAsync({canonicalUrl:resolved.canonicalUrl,externalPostId:resolved.externalPostId,
+        title:title.trim()||undefined,publishedAt:resolved.publishedAt,
+        contentType:contentType.toUpperCase(),marketingTeamId:teamId,marketingSocialAccountId:accountId,
+        primaryUserId:ownerId,contributorUserIds:participantIds.filter(id=>id!==ownerId),note:note.trim()||undefined});
+      void refreshContents();handleResetAndClose();onSuccess?.(title||"Bài đăng");
+    }catch{setError("Không thể lưu bài. Kiểm tra nhóm, người phụ trách hoặc bài đã được khai báo.");}
   };
 
   const toggleParticipant = (id: string) => {
@@ -97,7 +115,7 @@ export function DeclareContentSheet({
     <BottomSheetWindow
       visible={visible}
       title="Khai báo nội dung"
-      onClose={handleResetAndClose}
+      onClose={creation.isPending ? ()=>{} : handleResetAndClose}
       footer={
         <FloatingActionBar
           placement="sheet"
@@ -114,6 +132,18 @@ export function DeclareContentSheet({
       }
     >
       <View style={styles.form}>
+        <ThemedText type="featureLabel">Nhóm nhận KPI *</ThemedText>
+        {teams.isInitialLoading&&<ThemedText>Đang tải nhóm…</ThemedText>}
+        {teams.isError&&<AdminButton label="Tải lại nhóm" onPress={()=>void teams.refetch()}/>}
+        {teams.items.map(team=><Pressable key={team.marketingTeamId} accessibilityRole="radio" accessibilityState={{selected:teamId===team.marketingTeamId}} style={styles.selectorRow} onPress={()=>{invalidate();setTeamId(team.marketingTeamId);setAccountId("");}}><ThemedText>{teamId===team.marketingTeamId?"✓ ":""}{team.name}</ThemedText></Pressable>)}
+        {teams.hasNextPage&&<AdminButton label="Tải thêm nhóm" onPress={()=>void teams.loadNextPage()}/>}
+        <ThemedText type="featureLabel">Kênh đăng bài *</ThemedText>
+        {accounts.isInitialLoading&&!!teamId&&<ThemedText>Đang tải kênh…</ThemedText>}
+        {accounts.isError&&<AdminButton label="Tải lại kênh" onPress={()=>void accounts.refetch()}/>}
+        {!!teamId&&!accounts.isInitialLoading&&!accounts.items.length&&!accounts.isError&&<ThemedText>Nhóm chưa được cấp kênh đang hoạt động.</ThemedText>}
+        {accounts.items.map(account=><Pressable key={account.marketingSocialAccountId} accessibilityRole="radio" accessibilityState={{selected:accountId===account.marketingSocialAccountId,disabled:!account.hasToken}} disabled={!account.hasToken} style={styles.selectorRow} onPress={()=>{invalidate();setAccountId(account.marketingSocialAccountId);}}><ThemedText>{accountId===account.marketingSocialAccountId?"✓ ":""}{account.displayName} · {account.platform}{!account.hasToken?" · Chưa có token":""}</ThemedText></Pressable>)}
+        {accounts.hasNextPage&&<AdminButton label="Tải thêm kênh" onPress={()=>void accounts.loadNextPage()}/>}
+
         <View style={styles.fieldGroup}>
           <ThemedText type="featureLabel" style={styles.label}>
             Đường dẫn bài đăng *
@@ -121,7 +151,7 @@ export function DeclareContentSheet({
           <View style={styles.inputRow}>
             <TextInput
               value={url}
-              onChangeText={setUrl}
+              onChangeText={value=>{invalidate();setUrl(value);}}
               placeholder="Dán đường dẫn Facebook, TikTok..."
               placeholderTextColor={Colors.light.textSecondary}
               autoCapitalize="none"
@@ -133,6 +163,12 @@ export function DeclareContentSheet({
           </View>
         </View>
 
+
+        <ThemedText type="featureLabel">ID bài (nếu URL không tự nhận diện được)</ThemedText>
+        <TextInput accessibilityLabel="ID bài trên nền tảng" value={postId} onChangeText={value=>{invalidate();setPostId(value);}} autoCapitalize="none" style={styles.inputBox}/>
+        <AdminButton label={resolution.isPending?"Đang lấy thông tin…":"Lấy thông tin bài"} disabled={!accountId||!url.trim()||resolution.isPending||creation.isPending} onPress={()=>void handleResolve()}/>
+        {!!resolved&&<ThemedText>Đã xác minh bài · {resolved.publishedAt?.slice(0,10)}</ThemedText>}
+        {!!error&&<ThemedText accessibilityRole="alert">{error}</ThemedText>}
         <View style={styles.detectBox}>
           <AppIcon
             icon={<Scan />}
@@ -179,7 +215,7 @@ export function DeclareContentSheet({
             <View style={styles.selectorLeft}>
               <AppIcon icon={<User />} size={18} color={Colors.light.textSecondary} />
               <ThemedText type="bodySmall" style={styles.selectorValue}>
-                {selectedOwner?.id === "staff-1" ? `Tôi (${selectedOwner.name})` : selectedOwner?.name}
+                {selectedOwner?.name ?? (ownerId===currentUser?"Tôi":"Chọn người phụ trách")}
               </ThemedText>
             </View>
             <AppIcon icon={<ChevronDown />} size={18} color={Colors.light.textSecondary} />

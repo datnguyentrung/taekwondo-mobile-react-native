@@ -41,7 +41,12 @@ export const marketingApi = {
   // ==========================================
   // Teams & Members (MarketingTeamController & MarketingTeamMemberController)
   // ==========================================
-  async getTeams(params?: { page?: number; size?: number; status?: string }) {
+  async getTeams(params?: {
+    page?: number;
+    size?: number;
+    status?: string;
+    keyword?: string;
+  }) {
     const res = await javaApi.get<PageResponse<any> | any[]>("/marketing/teams", { params });
     return res.data;
   },

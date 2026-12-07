@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 import { Setting, Tuning } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
@@ -15,16 +15,22 @@ export function MarketingTeamScreen() {
 
   const isLoading = useMarketingStore((s) => s.isLoading);
   const fetchStaff = useMarketingStore((s) => s.fetchStaff);
+  const fetchGroups = useMarketingStore((s) => s.fetchGroups);
+
+  const handleRefresh = useCallback(
+    () => Promise.all([fetchStaff(), fetchGroups()]).then(() => undefined),
+    [fetchGroups, fetchStaff],
+  );
 
   useEffect(() => {
-    void fetchStaff();
-  }, [fetchStaff]);
+    void handleRefresh();
+  }, [handleRefresh]);
 
   return (
     <StackScreenLayout
-      title="Nhân sự"
+      title="Đội ngũ"
       refreshing={isLoading}
-      onRefresh={fetchStaff}
+      onRefresh={handleRefresh}
       rightActions={[
         <HeaderActionButton key="filter" icon={<Tuning />} label="Bộ lọc" onPress={() => setFilterSheetOpen(true)} />,
         <HeaderActionButton key="settings" icon={<Setting />} label="Cài đặt Marketing" onPress={() => router.push("/marketing/settings" as Href)} />,
@@ -41,5 +47,5 @@ export function MarketingTeamScreen() {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: { paddingTop: 16, paddingHorizontal: 20, paddingBottom: 32 },
+  scrollContent: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 32 },
 });

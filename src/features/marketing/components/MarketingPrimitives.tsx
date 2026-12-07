@@ -39,7 +39,8 @@ import type { MarketingTabKey } from "../domain/marketing.types";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
-export function formatCompactVi(value: number): string {
+export function formatCompactVi(value: number | null): string {
+  if (value === null) return "—";
   if (value >= 1000) {
     const k = value / 1000;
     const formatted = Number.isInteger(k) ? k.toString() : k.toFixed(1).replace(".", ",");
@@ -48,7 +49,8 @@ export function formatCompactVi(value: number): string {
   return value.toLocaleString("vi-VN");
 }
 
-export function formatNumberVi(value: number): string {
+export function formatNumberVi(value: number | null): string {
+  if (value === null) return "—";
   return value.toLocaleString("vi-VN");
 }
 

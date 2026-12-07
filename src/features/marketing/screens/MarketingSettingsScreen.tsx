@@ -152,13 +152,8 @@ export function MarketingSettingsScreen() {
           <SettingRow
             icon={<Link />}
             title="Kết nối mạng xã hội"
-            subtitle="Facebook, TikTok, YouTube"
-            onPress={() =>
-              openInfoSheet(
-                "Kết nối mạng xã hội",
-                "Hỗ trợ đồng bộ lượt xem, lượt thích, bình luận và chia sẻ theo quyền API của Facebook Page, TikTok Business và YouTube Studio.",
-              )
-            }
+            subtitle="Facebook, TikTok, Instagram, YouTube"
+            onPress={() => router.push("/marketing/social-accounts" as Href)}
           />
           <SettingRow
             icon={<ShieldUser />}

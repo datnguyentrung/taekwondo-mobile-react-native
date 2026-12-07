@@ -3,8 +3,10 @@ import { Permission } from "@/features/authorization";
 import {
   BillCheck,
   BookOpen,
+  Briefcase,
   Building,
   CalendarTick,
+  ClipboardAdd,
   Hierarchy,
   Profile,
   Ranking,
@@ -66,7 +68,7 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
     ],
   },
   {
-    title: "Vận hành & Marketing",
+    title: "Vận hành",
     actions: [
       {
         id: "branch-list",
@@ -79,6 +81,11 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         icon: <SignalStream />,
         requiredPermissions: [Permission.DEVICE_READ],
       },
+    ],
+  },
+  {
+    title: "Marketing",
+    actions: [
       {
         id: "marketing-overview",
         label: "Tổng quan",
@@ -92,7 +99,7 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
       {
         id: "marketing-leads",
         label: "Ghi danh",
-        icon: <Users2 />,
+        icon: <ClipboardAdd />,
         requiredPermissions: [Permission.LEAD_READ],
       },
       {
@@ -103,7 +110,7 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
       {
         id: "marketing-team",
         label: "Đội ngũ",
-        icon: <Users2 />,
+        icon: <Briefcase />,
       },
       {
         id: "marketing-settings",

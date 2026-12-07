@@ -1,8 +1,12 @@
+import { sumKnown } from "../domain/marketingMetrics";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Video, VideoPlay } from "reicon-react-native";
+import { ChevronRight, Plus, Video, VideoPlay } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
 
+import { useAuthStore } from "@/features/authentication/store/auth.store";
+import { Permission } from "@/features/authorization/domain/permissions";
+import { useCan } from "@/features/authorization/hooks/useAccess";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -20,8 +24,13 @@ import type {
   ContentPlatform,
   MarketingTimePeriod,
 } from "../domain/marketing.types";
+import { useSocialAccounts } from "../queries/socialAccountQueries";
 import { useMarketingStore } from "../store/marketing.store";
 import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
+import {
+  SOCIAL_PLATFORM_ORDER,
+  SocialPlatformBadge,
+} from "../components/SocialPlatformBadge";
 import {
   KpiMetricCard,
   MarketingProgressBar,
@@ -40,6 +49,25 @@ export function ContentTab({
   const contents = useMarketingStore((s) => s.contents);
   const weeklyContentDone = useMarketingStore((s) => s.weeklyContentDone);
   const weeklyContentTarget = useMarketingStore((s) => s.weeklyContentTarget);
+  const readableChannels = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
+  const roleAdmin = useAuthStore(
+    (s) => s.user?.roles.some((r) => r === "SUPER_ADMIN" || r === "SYSTEM_ADMIN") ?? false,
+  );
+  const createChannelPerm = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE);
+  const canCreateChannel = roleAdmin && createChannelPerm;
+  const socialAccountsQuery = useSocialAccounts(undefined, readableChannels);
+
+  const channelSummary = useMemo(() => {
+    const items = socialAccountsQuery.items;
+    const distinct = SOCIAL_PLATFORM_ORDER.filter((p) =>
+      items.some((a) => a.platform === p),
+    );
+    return {
+      totalCount: socialAccountsQuery.totalElements ?? items.length,
+      platformCount: distinct.length,
+      badges: distinct.length > 0 ? distinct : SOCIAL_PLATFORM_ORDER,
+    };
+  }, [socialAccountsQuery.items, socialAccountsQuery.totalElements]);
 
   const [period, setPeriod] = useState<MarketingTimePeriod>("this_week");
   const [platformFilter, setPlatformFilter] = useState<ContentPlatform | "all">("all");
@@ -51,6 +79,7 @@ export function ContentTab({
 
   const platformSummary = useMemo(() => {
     const configs = [
+      { platform: "instagram" as const, label: "Instagram", color: Colors.light.primary },
       { platform: "facebook" as const, label: "Facebook", color: Colors.light.info },
       { platform: "tiktok" as const, label: "TikTok", color: "#475569" },
       { platform: "youtube" as const, label: "YouTube", color: Colors.light.error },
@@ -60,14 +89,85 @@ export function ContentTab({
       return {
         ...cfg,
         posts: items.length,
-        views: items.reduce((acc, c) => acc + c.views, 0),
+        views: sumKnown(items.map(c=>c.views)),
       };
     });
   }, [contents]);
-  const maxPlatformViews = Math.max(...platformSummary.map((p) => p.views), 1);
+  const maxPlatformViews = Math.max(...platformSummary.map((p) => p.views??0), 1);
 
   return (
     <View style={styles.container}>
+      {/* Kênh quản lý */}
+      {readableChannels ? (
+        <View style={styles.channelsCard}>
+          <View style={styles.channelsHeader}>
+            <ThemedText type="featureLabel">Kênh quản lý</ThemedText>
+            {canCreateChannel ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Thêm kênh"
+                hitSlop={8}
+                onPress={() => router.push("/marketing/social-accounts/create" as Href)}
+                style={({ pressed }) => [
+                  styles.addChannelBtn,
+                  activeEffect(pressed, "pressed"),
+                ]}
+              >
+                <AppIcon icon={<Plus />} size={15} color={Colors.light.primary} />
+                <ThemedText type="featureLabel" style={styles.addChannelText}>
+                  Thêm kênh
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quản lý kênh"
+            onPress={() => router.push("/marketing/social-accounts" as Href)}
+            style={({ pressed }) => [
+              styles.channelsBody,
+              activeEffect(pressed, "pressed"),
+            ]}
+          >
+            <View style={styles.platformBadgeStrip}>
+              {channelSummary.badges.map((platform, idx) => (
+                <View
+                  key={platform}
+                  style={idx > 0 ? styles.platformBadgeOverlap : undefined}
+                >
+                  <SocialPlatformBadge
+                    platform={platform}
+                    shape="circle"
+                    size={32}
+                  />
+                </View>
+              ))}
+            </View>
+
+            <View style={styles.channelsCopy}>
+              <ThemedText type="featureLabel">
+                {channelSummary.totalCount} kênh
+              </ThemedText>
+              <ThemedText type="caption" style={styles.mutedText}>
+                {channelSummary.platformCount} nền tảng
+              </ThemedText>
+            </View>
+
+            <View style={styles.channelsManageRight}>
+              <ThemedText type="bodySmall" style={styles.mutedText}>
+                Quản lý
+              </ThemedText>
+              <AppIcon
+                icon={<ChevronRight />}
+                size={16}
+                color={Colors.light.textSecondary}
+              />
+            </View>
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* Tiến độ KPI nội dung */}
       <View style={styles.card}>
         <ThemedText type="bodySmall" style={styles.mutedText}>
@@ -97,22 +197,22 @@ export function ContentTab({
       <View style={styles.kpiGrid}>
         <KpiMetricCard
           label="Lượt xem"
-          value={String(contents.reduce((acc, c) => acc + c.views, 0))}
+          value={formatCompactVi(sumKnown(contents.map(c=>c.views)))}
           delta="--"
         />
         <KpiMetricCard
           label="Lượt thích"
-          value={String(contents.reduce((acc, c) => acc + c.likes, 0))}
+          value={formatCompactVi(sumKnown(contents.map(c=>c.likes)))}
           delta="--"
         />
         <KpiMetricCard
           label="Bình luận"
-          value={String(contents.reduce((acc, c) => acc + c.comments, 0))}
+          value={formatCompactVi(sumKnown(contents.map(c=>c.comments)))}
           delta="--"
         />
         <KpiMetricCard
           label="Chia sẻ"
-          value={String(contents.reduce((acc, c) => acc + c.shares, 0))}
+          value={formatCompactVi(sumKnown(contents.map(c=>c.shares)))}
           delta="--"
         />
       </View>
@@ -155,7 +255,7 @@ export function ContentTab({
                 </View>
               </View>
               <MarketingProgressBar
-                progress={row.views / maxPlatformViews}
+                progress={(row.views??0) / maxPlatformViews}
                 color={row.color}
                 height={6}
               />
@@ -270,5 +370,49 @@ const styles = StyleSheet.create({
   },
   platformRight: {
     alignItems: "flex-end",
+  },
+  channelsCard: {
+    backgroundColor: Colors.light.surface,
+    borderRadius: radii.lg,
+    borderCurve: "continuous",
+    borderWidth: 1,
+    borderColor: hexToRgba(Colors.light.primary, 0.25),
+    padding: 14,
+    gap: 12,
+  },
+  channelsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  addChannelBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minHeight: 28,
+  },
+  addChannelText: {
+    color: Colors.light.primary,
+  },
+  channelsBody: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  platformBadgeStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  platformBadgeOverlap: {
+    marginLeft: -4,
+  },
+  channelsCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  channelsManageRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
 });

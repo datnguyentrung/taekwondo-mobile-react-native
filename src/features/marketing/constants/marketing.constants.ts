@@ -47,7 +47,10 @@ export const LEAD_STATUS_META: Record<
   need_trial_schedule: { label: "Chưa hẹn được lịch tập thử", tone: "warning" },
   no_show: { label: "Không đến theo lịch hẹn", tone: "error" },
   trial_in_progress: { label: "Đang tập thử", tone: "info" },
-  trial_done_unregistered: { label: "Tập thử xong, chưa đăng ký", tone: "warning" },
+  trial_done_unregistered: {
+    label: "Tập thử xong, chưa đăng ký",
+    tone: "warning",
+  },
   registered_unpaid: { label: "Đã đăng ký, chưa đóng phí", tone: "warning" },
   paid: { label: "Đã đóng phí", tone: "success" },
 };
@@ -58,6 +61,7 @@ export const PLATFORM_OPTIONS: readonly {
 }[] = [
   { value: "all", label: "Mọi nền tảng" },
   { value: "facebook", label: "Facebook" },
+  { value: "instagram", label: "Instagram" },
   { value: "tiktok", label: "TikTok" },
   { value: "youtube", label: "YouTube" },
 ] as const;
@@ -74,7 +78,7 @@ export const CONTENT_TYPE_OPTIONS: readonly {
 ] as const;
 
 export const STAFF_SORT_OPTIONS = [
-  { value: "paid", label: "Đã đóng phí" },
+  { value: "paid", label: "Đã đăng ký" },
   { value: "enrolled", label: "Ghi danh" },
   { value: "conversion", label: "Tỷ lệ chuyển đổi" },
   { value: "kpi", label: "KPI nội dung tuần" },

@@ -1,16 +1,29 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
   ChevronRight,
   Crown,
   Tuning,
+  Users2,
 } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import {
+  SegmentedControl,
+  type SegmentedControlOption,
+} from "@/shared/ui/SegmentedControl";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { UserAvatar } from "@/shared/ui/UserAvatar";
+import {
+  AdminAddIconButton,
+  AdminChip,
+  AdminEmptyState,
+  AdminInfoBanner,
+  AdminLoadingState,
+  AdminSearchField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import {
   Colors,
   activeEffect,
@@ -24,12 +37,16 @@ import {
 } from "../constants/marketing.constants";
 import type { MarketingTimePeriod } from "../domain/marketing.types";
 import { useMarketingStore } from "../store/marketing.store";
+import { CreateMarketingStaffSheet } from "../components/CreateMarketingStaffSheet";
+import { CreateMarketingTeamSheet } from "../components/CreateMarketingTeamSheet";
 import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
 import {
   KpiMetricCard,
   MarketingProgressBar,
   MarketingSectionHeader,
 } from "../components/MarketingPrimitives";
+
+type TeamSegmentKey = "staff" | "groups";
 
 export function TeamTab({
   filterSheetOpen,
@@ -41,24 +58,50 @@ export function TeamTab({
   const router = useRouter();
   const staff = useMarketingStore((s) => s.staff);
   const groups = useMarketingStore((s) => s.groups);
+  const groupsTotalCount = useMarketingStore((s) => s.groupsTotalCount);
+  const isLoading = useMarketingStore((s) => s.isLoading);
+  const isGroupsLoading = useMarketingStore((s) => s.isGroupsLoading);
+  const groupsError = useMarketingStore((s) => s.groupsError);
+  const fetchGroups = useMarketingStore((s) => s.fetchGroups);
 
+  const [activeSegment, setActiveSegment] = useState<TeamSegmentKey>("staff");
   const [period, setPeriod] = useState<MarketingTimePeriod>("this_month");
   const [groupFilter, setGroupFilter] = useState<string>("all");
+  const [draftPeriod, setDraftPeriod] = useState<MarketingTimePeriod>(period);
+  const [draftGroupFilter, setDraftGroupFilter] = useState<string>(groupFilter);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [groupSearchQuery, setGroupSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<StaffSortKey>("paid");
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
+  const [createSheetOpen, setCreateSheetOpen] = useState(false);
+  const [createTeamSheetOpen, setCreateTeamSheetOpen] = useState(false);
 
-  const periodLabel =
-    TIME_PERIOD_OPTIONS.find((p) => p.value === period)?.label ?? "Tháng này";
-  const groupLabel =
-    groupFilter === "all"
-      ? "Tất cả nhóm"
-      : (groups.find((g) => g.id === groupFilter)?.name ?? "Tất cả nhóm");
+  useEffect(() => {
+    if (activeSegment !== "groups") return;
+    const timer = setTimeout(() => {
+      void fetchGroups({ keyword: groupSearchQuery.trim() || undefined });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [activeSegment, fetchGroups, groupSearchQuery]);
+
+  const segmentOptions = useMemo<readonly SegmentedControlOption<TeamSegmentKey>[]>(
+    () => [
+      { value: "staff", label: "Nhân sự" },
+      { value: "groups", label: "Nhóm đội", badge: groupsTotalCount },
+    ],
+    [groupsTotalCount],
+  );
 
   const filteredStaff = useMemo(() => {
-    const base =
-      groupFilter === "all"
-        ? staff
-        : staff.filter((s) => s.groupId === groupFilter);
+    const query = searchQuery.trim().toLowerCase();
+    const base = staff.filter((s) => {
+      if (groupFilter !== "all" && s.groupId !== groupFilter) return false;
+      if (!query) return true;
+      return (
+        s.name.toLowerCase().includes(query) ||
+        s.groupName.toLowerCase().includes(query)
+      );
+    });
 
     return [...base].sort((a, b) => {
       if (sortBy === "enrolled") return b.enrolledCount - a.enrolledCount;
@@ -66,7 +109,7 @@ export function TeamTab({
       if (sortBy === "kpi") return b.weeklyKpiPercent - a.weeklyKpiPercent;
       return b.paidCount - a.paidCount;
     });
-  }, [groupFilter, sortBy, staff]);
+  }, [groupFilter, searchQuery, sortBy, staff]);
 
   const podiumTop3 = useMemo(() => {
     const byPaid = [...staff].sort((a, b) => b.paidCount - a.paidCount);
@@ -87,8 +130,8 @@ export function TeamTab({
         <KpiMetricCard label="Nhân sự Marketing" value={`${staff.length}`} />
         <KpiMetricCard
           label="Nhóm Marketing"
-          value={`${groups.length}`}
-          onPress={() => router.push("/marketing/groups" as Href)}
+          value={`${groupsTotalCount}`}
+          onPress={() => setActiveSegment("groups")}
         />
         <KpiMetricCard
           label="Đạt KPI nội dung tuần"
@@ -96,6 +139,31 @@ export function TeamTab({
         />
         <KpiMetricCard label="Chậm tiến độ KPI tuần" value={`${behindKpiCount}`} />
       </View>
+
+      {/* Tab chuyển đổi Nhân sự / Nhóm đội */}
+      <SegmentedControl
+        value={activeSegment}
+        onChange={setActiveSegment}
+        options={segmentOptions}
+      />
+
+      {activeSegment === "staff" ? (
+        <>
+          {/* Thanh tìm kiếm & nút thêm nhân sự */}
+          <View style={styles.searchRow}>
+            <View style={styles.searchFieldWrap}>
+              <AdminSearchField
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="Tìm kiếm nhân sự..."
+                clearButtonMode="while-editing"
+              />
+            </View>
+            <AdminAddIconButton
+              onPress={() => setCreateSheetOpen(true)}
+              accessibilityLabel="Tạo mới nhân sự"
+            />
+          </View>
 
       {/* Xếp hạng tuyển sinh Podium */}
       {podiumTop3.first && podiumTop3.second && podiumTop3.third ? (
@@ -203,90 +271,197 @@ export function TeamTab({
         </View>
 
         <View style={styles.staffList}>
-          {filteredStaff.map((member) => {
-            const kpiColor =
-              member.weeklyKpiPercent >= 100
-                ? Colors.light.success
-                : Colors.light.warning;
+          {isLoading && staff.length === 0 ? (
+            <AdminLoadingState />
+          ) : filteredStaff.length === 0 ? (
+            <AdminEmptyState
+              message={
+                searchQuery.trim()
+                  ? "Không tìm thấy nhân sự phù hợp."
+                  : "Chưa có nhân sự trong đội ngũ."
+              }
+            />
+          ) : (
+            filteredStaff.map((member) => {
+              const kpiColor =
+                member.weeklyKpiPercent >= 100
+                  ? Colors.light.success
+                  : Colors.light.warning;
 
-            return (
-              <Pressable
-                key={member.id}
-                accessibilityRole="button"
-                onPress={() => router.push(`/marketing/staff/${member.id}` as Href)}
-                style={({ pressed }) => [
-                  styles.staffCard,
-                  activeEffect(pressed, "pressedScale"),
-                ]}
-              >
-                <View style={styles.staffCardHeader}>
-                  <UserAvatar name={member.name} mode="initials" size={40} />
-                  <View style={styles.staffIdentity}>
-                    <ThemedText type="featureLabel">{member.name}</ThemedText>
-                    <ThemedText type="caption" style={styles.mutedText}>
-                      {member.groupName}
-                    </ThemedText>
+              return (
+                <Pressable
+                  key={member.id}
+                  accessibilityRole="button"
+                  onPress={() => router.push(`/marketing/staff/${member.id}` as Href)}
+                  style={({ pressed }) => [
+                    styles.staffCard,
+                    activeEffect(pressed, "pressedScale"),
+                  ]}
+                >
+                  <View style={styles.staffCardHeader}>
+                    <UserAvatar name={member.name} mode="initials" size={40} />
+                    <View style={styles.staffIdentity}>
+                      <ThemedText type="featureLabel">{member.name}</ThemedText>
+                      <ThemedText type="caption" style={styles.mutedText}>
+                        {member.groupName}
+                      </ThemedText>
+                    </View>
+                    <AppIcon
+                      icon={<ChevronRight />}
+                      size={18}
+                      color={Colors.light.textSecondary}
+                    />
                   </View>
-                  <AppIcon
-                    icon={<ChevronRight />}
-                    size={18}
-                    color={Colors.light.textSecondary}
-                  />
-                </View>
 
-                <View style={styles.staffMetricsRow}>
-                  <View style={styles.staffMetricCol}>
-                    <ThemedText type="caption" style={styles.mutedText}>
-                      Đã đóng phí
-                    </ThemedText>
-                    <ThemedText type="title" style={styles.metricValue}>
-                      {member.paidCount}
-                    </ThemedText>
+                  <View style={styles.staffMetricsRow}>
+                    <View style={styles.staffMetricCol}>
+                      <ThemedText type="caption" style={styles.mutedText}>
+                        Đã đóng phí
+                      </ThemedText>
+                      <ThemedText type="title" style={styles.metricValue}>
+                        {member.paidCount}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.staffMetricCol}>
+                      <ThemedText type="caption" style={styles.mutedText}>
+                        Ghi danh
+                      </ThemedText>
+                      <ThemedText type="title" style={styles.metricValue}>
+                        {member.enrolledCount}
+                      </ThemedText>
+                    </View>
+                    <View style={styles.staffMetricCol}>
+                      <ThemedText type="caption" style={styles.mutedText}>
+                        Chuyển đổi
+                      </ThemedText>
+                      <ThemedText type="title" style={styles.metricValue}>
+                        {Math.round(member.conversionRate)}%
+                      </ThemedText>
+                    </View>
                   </View>
-                  <View style={styles.staffMetricCol}>
-                    <ThemedText type="caption" style={styles.mutedText}>
-                      Ghi danh
-                    </ThemedText>
-                    <ThemedText type="title" style={styles.metricValue}>
-                      {member.enrolledCount}
-                    </ThemedText>
-                  </View>
-                  <View style={styles.staffMetricCol}>
-                    <ThemedText type="caption" style={styles.mutedText}>
-                      Chuyển đổi
-                    </ThemedText>
-                    <ThemedText type="title" style={styles.metricValue}>
-                      {Math.round(member.conversionRate)}%
-                    </ThemedText>
-                  </View>
-                </View>
 
-                <ThemedText type="caption" style={styles.mutedText}>
-                  {member.primaryContentCount} nội dung chính ·{" "}
-                  {member.participatedContentCount} nội dung tham gia trong tháng
-                </ThemedText>
-
-                <View style={styles.kpiRow}>
                   <ThemedText type="caption" style={styles.mutedText}>
-                    KPI nội dung tuần
+                    {member.primaryContentCount} nội dung chính ·{" "}
+                    {member.participatedContentCount} nội dung tham gia trong tháng
                   </ThemedText>
-                  <ThemedText
-                    type="caption"
-                    style={[styles.kpiPercent, { color: kpiColor }]}
-                  >
-                    {member.weeklyKpiPercent}%
-                  </ThemedText>
-                </View>
-                <MarketingProgressBar
-                  progress={member.weeklyKpiPercent / 100}
-                  color={kpiColor}
-                  height={6}
-                />
-              </Pressable>
-            );
-          })}
+
+                  <View style={styles.kpiRow}>
+                    <ThemedText type="caption" style={styles.mutedText}>
+                      KPI nội dung tuần
+                    </ThemedText>
+                    <ThemedText
+                      type="caption"
+                      style={[styles.kpiPercent, { color: kpiColor }]}
+                    >
+                      {member.weeklyKpiPercent}%
+                    </ThemedText>
+                  </View>
+                  <MarketingProgressBar
+                    progress={member.weeklyKpiPercent / 100}
+                    color={kpiColor}
+                    height={6}
+                  />
+                </Pressable>
+              );
+            })
+          )}
         </View>
       </View>
+        </>
+      ) : (
+        <>
+          {/* Thanh tìm kiếm & nút thêm nhóm đội */}
+          <View style={styles.searchRow}>
+            <View style={styles.searchFieldWrap}>
+              <AdminSearchField
+                value={groupSearchQuery}
+                onChangeText={setGroupSearchQuery}
+                placeholder="Tìm kiếm nhóm đội..."
+                clearButtonMode="while-editing"
+              />
+            </View>
+            <AdminAddIconButton
+              onPress={() => setCreateTeamSheetOpen(true)}
+              accessibilityLabel="Tạo mới nhóm đội"
+            />
+          </View>
+
+          {/* Danh sách nhóm đội Marketing */}
+          <View style={styles.section}>
+            <View style={styles.listHeader}>
+              <ThemedText type="title">Danh sách nhóm đội</ThemedText>
+              <ThemedText type="caption" style={styles.mutedText}>
+                {groups.length} nhóm
+              </ThemedText>
+            </View>
+
+            <View style={styles.staffList}>
+              {isGroupsLoading && groups.length === 0 ? (
+                <AdminLoadingState />
+              ) : groupsError && groups.length === 0 ? (
+                <AdminInfoBanner tone="warning">{groupsError}</AdminInfoBanner>
+              ) : groups.length === 0 ? (
+                <AdminEmptyState
+                  message={
+                    groupSearchQuery.trim()
+                      ? "Không tìm thấy nhóm đội phù hợp."
+                      : "Chưa có nhóm đội Marketing nào."
+                  }
+                />
+              ) : (
+                groups.map((group) => {
+                  const isActive = group.status !== "INACTIVE";
+                  return (
+                    <View key={group.id} style={styles.teamCard}>
+                      <View style={styles.teamCardHeader}>
+                        <View style={styles.teamIconBox}>
+                          <AppIcon
+                            icon={<Users2 />}
+                            size={20}
+                            color={Colors.light.textSecondary}
+                          />
+                        </View>
+                        <View style={styles.staffIdentity}>
+                          <ThemedText type="featureLabel">{group.name}</ThemedText>
+                          <ThemedText type="caption" style={styles.mutedText}>
+                            {group.memberCount} thành viên · Trưởng nhóm:{" "}
+                            {group.leaderName}
+                          </ThemedText>
+                        </View>
+                        <AdminChip
+                          label={isActive ? "Hoạt động" : "Tạm ngưng"}
+                          tone={isActive ? "success" : "neutral"}
+                        />
+                      </View>
+                      {group.description ? (
+                        <ThemedText
+                          type="bodySmall"
+                          numberOfLines={2}
+                          style={styles.teamDescription}
+                        >
+                          {group.description}
+                        </ThemedText>
+                      ) : null}
+                    </View>
+                  );
+                })
+              )}
+            </View>
+          </View>
+        </>
+      )}
+
+      <CreateMarketingStaffSheet
+        visible={createSheetOpen}
+        groups={groups}
+        defaultGroupId={groupFilter !== "all" ? groupFilter : undefined}
+        onClose={() => setCreateSheetOpen(false)}
+      />
+
+      <CreateMarketingTeamSheet
+        visible={createTeamSheetOpen}
+        onClose={() => setCreateTeamSheetOpen(false)}
+      />
 
       <MarketingFilterSheet
         visible={filterSheetOpen}
@@ -299,10 +474,10 @@ export function TeamTab({
               value: o.value,
               label: o.label,
             })),
-            selectedValues: [period],
-            onToggle: (val) => setPeriod(val as MarketingTimePeriod),
-            onSelectAll: () => setPeriod("this_month"),
-            onClear: () => setPeriod("this_month"),
+            selectedValues: [draftPeriod],
+            onToggle: (val) => setDraftPeriod(val as MarketingTimePeriod),
+            onSelectAll: () => setDraftPeriod("this_month"),
+            onClear: () => setDraftPeriod("this_month"),
           },
           {
             key: "group",
@@ -311,18 +486,26 @@ export function TeamTab({
               { value: "all", label: "Tất cả nhóm" },
               ...groups.map((g) => ({ value: g.id, label: g.name })),
             ],
-            selectedValues: [groupFilter],
-            onToggle: (val) => setGroupFilter(String(val)),
-            onSelectAll: () => setGroupFilter("all"),
-            onClear: () => setGroupFilter("all"),
+            selectedValues: [draftGroupFilter],
+            onToggle: (val) => setDraftGroupFilter(String(val)),
+            onSelectAll: () => setDraftGroupFilter("all"),
+            onClear: () => setDraftGroupFilter("all"),
           },
         ]}
         onReset={() => {
-          setPeriod("this_month");
-          setGroupFilter("all");
+          setDraftPeriod("this_month");
+          setDraftGroupFilter("all");
         }}
-        onApply={onCloseFilterSheet}
-        onClose={onCloseFilterSheet}
+        onApply={() => {
+          setPeriod(draftPeriod);
+          setGroupFilter(draftGroupFilter);
+          onCloseFilterSheet();
+        }}
+        onClose={() => {
+          setDraftPeriod(period);
+          setDraftGroupFilter(groupFilter);
+          onCloseFilterSheet();
+        }}
       />
 
       <BottomSheetWindow
@@ -357,6 +540,14 @@ export function TeamTab({
 const styles = StyleSheet.create({
   container: {
     gap: 18,
+  },
+  searchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  searchFieldWrap: {
+    flex: 1,
   },
   filterRow: {
     flexDirection: "row",
@@ -455,6 +646,32 @@ const styles = StyleSheet.create({
     borderColor: hexToRgba(Colors.light.divider, 0.65),
     padding: 14,
     gap: 10,
+  },
+  teamCard: {
+    backgroundColor: Colors.light.surface,
+    borderRadius: radii.lg,
+    borderCurve: "continuous",
+    borderWidth: 1,
+    borderColor: hexToRgba(Colors.light.divider, 0.65),
+    padding: 14,
+    gap: 8,
+  },
+  teamCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  teamIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    borderCurve: "continuous",
+    backgroundColor: Colors.light.backgroundElement,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  teamDescription: {
+    color: Colors.light.textSecondary,
   },
   staffCardHeader: {
     flexDirection: "row",

@@ -1,3 +1,5 @@
+import type { MarketingTeamStatus } from "@/contract/java-enums";
+
 export type MarketingTabKey = "overview" | "enrollment" | "content" | "team";
 
 export type MarketingTimePeriod =
@@ -19,11 +21,11 @@ export type LeadStatus =
   | "registered_unpaid"
   | "paid";
 
-export type ContentPlatform = "facebook" | "tiktok" | "youtube";
+export type ContentPlatform = "facebook" | "tiktok" | "youtube" | "instagram";
 
 export type ContentType = "video" | "reel_shorts" | "post" | "image" | "other";
 
-export type ContentSyncStatus = "synced" | "pending" | "failed";
+export type ContentSyncStatus = "synced" | "pending" | "failed" | "unsupported";
 
 export interface MarketingAlertItem {
   id: string;
@@ -85,7 +87,7 @@ export interface MarketingLead {
 
 export interface ContentGrowthPoint {
   date: string;
-  views: number;
+  views: number | null;
 }
 
 export interface MarketingContentItem {
@@ -100,10 +102,10 @@ export interface MarketingContentItem {
   ownerName: string;
   participantIds: string[];
   participantNames: string[];
-  views: number;
-  likes: number;
-  comments: number;
-  shares: number;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
   isHighPerforming: boolean;
   syncStatus: ContentSyncStatus;
   lastSyncedLabel: string;
@@ -145,6 +147,8 @@ export interface MarketingStaffMember {
 export interface MarketingGroup {
   id: string;
   name: string;
+  description?: string | null;
+  status?: MarketingTeamStatus;
   memberCount: number;
   leaderId: string;
   leaderName: string;

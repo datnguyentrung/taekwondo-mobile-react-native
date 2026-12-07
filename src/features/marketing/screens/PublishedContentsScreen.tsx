@@ -70,7 +70,7 @@ export function PublishedContentsScreen() {
     });
 
     if (sortFilter === "high") {
-      return [...base].sort((a, b) => b.views - a.views);
+      return [...base].sort((a, b) => (b.views??-1) - (a.views??-1));
     }
     return base;
   }, [contents, platformFilter, sortFilter]);
@@ -134,7 +134,7 @@ export function PublishedContentsScreen() {
                     <MetricInline icon={<Message />} value={formatCompactVi(item.comments)} />
                     <MetricInline icon={<Share />} value={formatCompactVi(item.shares)} />
                   </View>
-                  {item.syncStatus === "pending" ? (
+                  {item.syncStatus !== "synced" ? (
                     <StatusBadge
                       label="Chờ đồng bộ số liệu"
                       tone="neutral"

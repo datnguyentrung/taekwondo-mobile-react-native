@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { MarketingTeamMemberRole } from "@/contract/java-enums";
 import {
   marketingApi,
   type MarketingDashboardParams,
@@ -11,23 +12,12 @@ import {
 } from "../api/marketing.mapper";
 import type {
   AlertRuleConfig,
-  ContentPlatform,
-  ContentType,
   MarketingAlertItem,
   MarketingContentItem,
   MarketingGroup,
   MarketingLead,
   MarketingStaffMember,
 } from "../domain/marketing.types";
-
-interface DeclareContentInput {
-  url: string;
-  title: string;
-  platform: ContentPlatform;
-  contentType: ContentType;
-  ownerId: string;
-  participantIds: string[];
-}
 
 interface MarketingStoreState {
   isLoading: boolean;
@@ -41,14 +31,27 @@ interface MarketingStoreState {
   contents: MarketingContentItem[];
   staff: MarketingStaffMember[];
   groups: MarketingGroup[];
+  groupsTotalCount: number;
+  isGroupsLoading: boolean;
+  groupsError: string | null;
   alertRules: AlertRuleConfig[];
 
   fetchOverview: (params?: MarketingDashboardParams) => Promise<void>;
-  fetchGroups: () => Promise<void>;
+  fetchGroups: (params?: {
+    keyword?: string;
+    status?: string;
+    page?: number;
+    size?: number;
+  }) => Promise<void>;
   fetchContents: () => Promise<void>;
   fetchStaff: (params?: MarketingDashboardParams) => Promise<void>;
   fetchLeads: () => Promise<void>;
-  declareContent: (input: DeclareContentInput) => MarketingContentItem;
+  addStaffMember: (input: {
+    teamId: string;
+    userId: string;
+    role: MarketingTeamMemberRole;
+  }) => Promise<void>;
+  createTeam: (input: { name: string; description?: string }) => Promise<void>;
   reassignLead: (leadId: string, staffId: string) => void;
   scheduleLeadCare: (leadId: string, nextCareAt: string) => void;
   updateStaffTarget: (staffId: string, monthlyTarget: number) => void;
@@ -56,12 +59,6 @@ interface MarketingStoreState {
   toggleAlertRule: (ruleId: string) => void;
   updateGoals: (monthlyPaidTarget: number, weeklyContentTarget: number) => void;
 }
-
-const PLATFORM_LABEL_MAP: Record<ContentPlatform, string> = {
-  facebook: "Facebook Reel",
-  tiktok: "TikTok",
-  youtube: "YouTube Shorts",
-};
 
 export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
   isLoading: false,
@@ -75,6 +72,9 @@ export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
   contents: [],
   staff: [],
   groups: [],
+  groupsTotalCount: 0,
+  isGroupsLoading: false,
+  groupsError: null,
   alertRules: [],
 
   fetchOverview: async (params) => {
@@ -97,14 +97,30 @@ export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
     }
   },
 
-  fetchGroups: async () => {
-    set({ isLoading: true, error: null });
+  fetchGroups: async (params) => {
+    set({ isGroupsLoading: true, groupsError: null });
     try {
-      const data = await marketingApi.getTeams();
-      const list = Array.isArray(data) ? data : data?.content ?? [];
-      set({ isLoading: false, groups: list.map(mapTeamDtoToGroup) });
+      const data = await marketingApi.getTeams({ page: 0, size: 50, ...params });
+      const list = Array.isArray(data) ? data : (data?.content ?? []);
+      const totalElements =
+        !Array.isArray(data) && typeof data?.totalElements === "number"
+          ? data.totalElements
+          : list.length;
+      set({
+        isGroupsLoading: false,
+        groups: list.map(mapTeamDtoToGroup),
+        groupsTotalCount: params?.keyword?.trim()
+          ? get().groupsTotalCount
+          : totalElements,
+      });
     } catch (err) {
-      set({ isLoading: false, error: err instanceof Error ? err.message : "Không thể tải nhóm Marketing" });
+      set({
+        isGroupsLoading: false,
+        groupsError:
+          err instanceof Error
+            ? err.message
+            : "Không thể tải danh sách nhóm đội",
+      });
     }
   },
 
@@ -142,39 +158,17 @@ export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
     }
   },
 
-  declareContent: (input) => {
-    const staffList = get().staff;
-    const owner = staffList.find((s) => s.id === input.ownerId) ?? staffList[0];
-    const participants = staffList.filter((s) => input.participantIds.includes(s.id));
+  addStaffMember: async ({ teamId, userId, role }) => {
+    await marketingApi.addTeamMember(teamId, { userId, role });
+    await Promise.all([get().fetchStaff(), get().fetchGroups()]);
+  },
 
-    const newItem: MarketingContentItem = {
-      id: `content-${Date.now()}`,
-      title: input.title.trim() || "Nội dung Marketing mới",
-      url: input.url.trim(),
-      platform: input.platform,
-      platformLabel: PLATFORM_LABEL_MAP[input.platform],
-      contentType: input.contentType,
-      publishedDateLabel: "Hôm nay",
-      ownerId: owner.id,
-      ownerName: owner.name,
-      participantIds: participants.map((p) => p.id),
-      participantNames: participants.map((p) => p.name),
-      views: 0,
-      likes: 0,
-      comments: 0,
-      shares: 0,
-      isHighPerforming: false,
-      syncStatus: "pending",
-      lastSyncedLabel: "đang chờ đồng bộ",
-      growthSeries: [{ date: "Hôm nay", views: 0 }],
-    };
-
-    set((state) => ({
-      contents: [newItem, ...state.contents],
-      weeklyContentDone: state.weeklyContentDone + 1,
-    }));
-
-    return newItem;
+  createTeam: async ({ name, description }) => {
+    await marketingApi.createTeam({
+      name: name.trim(),
+      description: description?.trim() || undefined,
+    });
+    await get().fetchGroups();
   },
 
   reassignLead: (leadId, staffId) => {
