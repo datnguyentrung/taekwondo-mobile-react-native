@@ -3,8 +3,8 @@ import { selectCurrentPersonId, useAuthStore } from '@/features/authentication/s
 import { usePermissions } from '@/features/authorization';
 import { formatLeaveDeadlineMessage } from '@/features/leave-request/domain/leaveDeadline';
 import { getSessionDetailAccess } from '../../domain/sessionDetailAccess';
-import { useRouter } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -68,6 +68,7 @@ export default function SessionScheduleScreen() {
   }, [selectedYear, selectedMonth]);
 
   const calendarQuery = useClassSessionCalendarQuery(queryRange);
+  useFocusEffect(useCallback(() => { void calendarQuery.refetch(); }, [calendarQuery.refetch]));
   const { data: calendarSessions, isLoading, error } = calendarQuery;
 
   const { refreshing, onRefresh } = useScreenRefresh(calendarQuery);
@@ -266,6 +267,7 @@ export default function SessionScheduleScreen() {
           })
         }
         onRequestLeave={(session) => {
+          if (session.participationStatus === "EXCUSED" || session.participationStatus === "CANCELLED" || session.participationSource === "MAKEUP") return;
           const query = new URLSearchParams({
             classSessionId: session.classSessionId,
             courseName: session.courseName ?? "",

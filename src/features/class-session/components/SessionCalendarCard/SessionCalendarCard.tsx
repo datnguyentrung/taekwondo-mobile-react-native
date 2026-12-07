@@ -50,7 +50,7 @@ const CARD_PALETTES: CardPalette[] = [
 ];
 
 function getCardPalette(session: ClassSessionCalendarResponse): CardPalette {
-  if (session.status === "CANCELLED") {
+  if ((session.status === "CANCELLED" || session.participationStatus === "EXCUSED" || session.participationStatus === "CANCELLED")) {
     return {
       accentBar: calendarColors.muted.accent,
       title: calendarColors.muted.title,
@@ -75,7 +75,7 @@ export function SessionCalendarCard({
 }: SessionCalendarCardProps) {
   const palette = getCardPalette(session);
   const timeRange = `${formatTime(session.startTime)} - ${formatTime(session.endTime)}`;
-  const isCancelled = session.status === "CANCELLED";
+  const isCancelled = (session.status === "CANCELLED" || session.participationStatus === "EXCUSED" || session.participationStatus === "CANCELLED");
 
   const locationOrCoach = session.primaryCoach?.fullName
     ? `HLV ${session.primaryCoach.fullName}`
@@ -105,6 +105,9 @@ export function SessionCalendarCard({
         </ThemedText>
 
         <ThemedText style={styles.timeText}>{timeRange}</ThemedText>
+        {session.participationStatus === "EXCUSED" ? <ThemedText type="bodySmall">Nghỉ có phép{session.relatedSessionId ? " · Đã xếp lịch học bù" : ""}</ThemedText>
+          : session.participationStatus === "CANCELLED" ? <ThemedText type="bodySmall">Đã hủy đăng ký buổi học</ThemedText>
+          : session.participationSource === "MAKEUP" ? <ThemedText type="bodySmall">Lịch học bù</ThemedText> : null}
 
         <View style={styles.locationRow}>
           <AppIcon icon={<Flag />} size={13} color={palette.flagIcon} />

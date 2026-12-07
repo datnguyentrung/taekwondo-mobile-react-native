@@ -104,12 +104,18 @@ type ChatbotRadialMenuProps = {
   openProgress: SharedValue<number>;
   selectedIndex: SharedValue<number>;
   isOpen: boolean;
+  dragOffset: SharedValue<{ x: number; y: number }>;
+  direction: SharedValue<number>;
+  side: SharedValue<number>;
 };
 
 export function ChatbotRadialMenu({
   openProgress,
   selectedIndex,
   isOpen,
+  dragOffset,
+  direction,
+  side,
 }: ChatbotRadialMenuProps) {
   const reducedMotion = useReducedMotion();
   const pulse = useSharedValue(0);
@@ -170,9 +176,15 @@ export function ChatbotRadialMenu({
     };
   });
 
-  const { height: screenHeight } = useWindowDimensions();
-  // Match ChatbotFab's exact anchor: bottom: "14%", right: "5%", width: 84, height: 84
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  // Match ChatbotFab's exact anchor: bottom: "14%", right: 16, width: 84, height: 84
   const fabCenterBottom = screenHeight * 0.14 + 42;
+  const anchorStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: dragOffset.get().x },
+      { translateY: dragOffset.get().y },
+    ],
+  }));
 
   return (
     <View
@@ -187,9 +199,9 @@ export function ChatbotRadialMenu({
       />
 
       {/* Anchor container aligned with ChatbotFab center */}
-      <View
+      <Animated.View
         pointerEvents="none"
-        style={[styles.anchor, { bottom: fabCenterBottom }]}
+        style={[styles.anchor, { bottom: fabCenterBottom }, anchorStyle]}
       >
         {/* Soft radial red aura behind the mascot */}
         <Animated.View style={[styles.auraContainer, auraStyle]}>
@@ -210,9 +222,13 @@ export function ChatbotRadialMenu({
             openProgress={openProgress}
             selectedIndex={selectedIndex}
             reducedMotion={Boolean(reducedMotion)}
+            direction={direction}
+            side={side}
+            dragOffset={dragOffset}
+            screenWidth={screenWidth}
           />
         ))}
-      </View>
+      </Animated.View>
     </View>
   );
 }
@@ -223,12 +239,20 @@ function RadialActionItem({
   openProgress,
   selectedIndex,
   reducedMotion,
+  direction,
+  side,
+  dragOffset,
+  screenWidth,
 }: {
   action: ChatbotRadialAction;
   index: number;
   openProgress: SharedValue<number>;
   selectedIndex: SharedValue<number>;
   reducedMotion: boolean;
+  direction: SharedValue<number>;
+  side: SharedValue<number>;
+  dragOffset: SharedValue<{ x: number; y: number }>;
+  screenWidth: number;
 }) {
   // Destructure primitives so worklets never capture `action.icon` (FiberNode).
   const { offsetY } = action;
@@ -247,9 +271,10 @@ function RadialActionItem({
       Math.max(0, (p - staggerStart) / (1 - staggerStart)),
     );
 
+    const targetY = offsetY * -direction.get();
     const ty = reducedMotion
-      ? offsetY
-      : interpolate(localProgress, [0, 1], [0, offsetY]);
+      ? targetY
+      : interpolate(localProgress, [0, 1], [0, targetY]);
 
     const baseScale = reducedMotion
       ? 1
@@ -257,9 +282,15 @@ function RadialActionItem({
     const selectionScale = isSelected ? 1.06 : hasSelection ? 0.96 : 1;
     const opacity =
       localProgress * (hasSelection && !isSelected ? 0.78 : 1);
+    const centerX = screenWidth - 16 - 42 + dragOffset.get().x;
+    const availableWidth = side.get() === 1 ? screenWidth - centerX : centerX;
 
     return {
       opacity,
+      width: Math.min(ITEM_ROW_WIDTH, availableWidth + CIRCLE_SIZE / 2 - 8),
+      left: side.get() === 1 ? -CIRCLE_SIZE / 2 : undefined,
+      right: side.get() === 1 ? undefined : -CIRCLE_SIZE / 2,
+      flexDirection: side.get() === 1 ? "row-reverse" : "row",
       transform: [
         { translateY: ty },
         { scale: baseScale * selectionScale },
@@ -329,8 +360,8 @@ const styles = StyleSheet.create({
   },
   anchor: {
     position: "absolute",
-    // Match ChatbotFab right: "5%", width: 84 -> center is 5% + 42px from right
-    right: "5%",
+    // Match ChatbotFab right: 16, width: 84 -> center is 5% + 42px from right
+    right: 16,
     marginRight: 42,
     width: 0,
     height: 0,
@@ -379,7 +410,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   pillCard: {
-    flexShrink: 0,
+    flexShrink: 1,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: radii.pill,

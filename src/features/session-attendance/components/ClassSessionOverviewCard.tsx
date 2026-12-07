@@ -1,5 +1,5 @@
-import { StyleSheet, View } from "react-native";
-import { Calendar, Clock, Home, Star, Users2 } from "reicon-react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Calendar, ChevronRight, Clock, Home, Star, UserAdd, Users2 } from "reicon-react-native";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -11,9 +11,13 @@ import { CourseLevelLabel } from "@/features/course/constants/course.constants";
 export function ClassSessionOverviewCard({
   classSession,
   stats,
+  trialCount = 0,
+  onManageTrials,
 }: {
   classSession: ClassSessionEvaluationResponse["classSession"];
   stats: AttendanceProgressStats;
+  trialCount?: number;
+  onManageTrials?: () => void;
 }) {
   const branchName =
     classSession.course.classSchedule?.branch?.name ?? classSession.course.name;
@@ -177,6 +181,47 @@ export function ClassSessionOverviewCard({
           />
         </View>
       </View>
+
+      {onManageTrials ? (
+        <>
+          <View style={styles.divider} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quản lý học viên tập thử"
+            onPress={onManageTrials}
+            style={({ pressed }) => [
+              styles.trialRow,
+              pressed && styles.trialRowPressed,
+            ]}
+          >
+            <View style={styles.trialIconBox}>
+              <AppIcon
+                icon={<UserAdd />}
+                size={20}
+                color={Colors.light.primary}
+              />
+            </View>
+            <View style={styles.trialCopy}>
+              <ThemedText type="subtitle" style={styles.trialTitle}>
+                Học viên tập thử
+              </ThemedText>
+              <ThemedText type="bodySmall" style={styles.trialSubtitle}>
+                {trialCount} lượt điểm danh
+              </ThemedText>
+            </View>
+            <View style={styles.manageAction}>
+              <ThemedText type="bodySmall" style={styles.manageText}>
+                Quản lý
+              </ThemedText>
+              <AppIcon
+                icon={<ChevronRight />}
+                size={16}
+                color={Colors.light.primary}
+              />
+            </View>
+          </Pressable>
+        </>
+      ) : null}
     </View>
   );
 }
@@ -351,5 +396,43 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
     color: Colors.light.text,
+  },
+  trialRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    minHeight: 44,
+  },
+  trialRowPressed: {
+    opacity: 0.72,
+  },
+  trialIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: radii.md,
+    backgroundColor: Colors.light.errorSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trialCopy: {
+    flex: 1,
+    gap: 2,
+  },
+  trialTitle: {
+    color: Colors.light.text,
+    fontWeight: "700",
+  },
+  trialSubtitle: {
+    color: Colors.light.textSecondary,
+    fontVariant: ["tabular-nums"],
+  },
+  manageAction: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  manageText: {
+    color: Colors.light.primary,
+    fontWeight: "600",
   },
 });

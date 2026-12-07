@@ -4,7 +4,7 @@ import { Colors, colorPrimitives, hexToRgba, radii } from "@/theme";
 
 import { ThemedText } from "./ThemedText";
 
-export type StatusBadgeTone = "primary" | "neutral" | "success";
+export type StatusBadgeTone = "primary" | "neutral" | "success" | "warning";
 
 export type StatusBadgeProps = {
   label: string;
@@ -22,15 +22,19 @@ export function StatusBadge({
   const rootToneStyle =
     tone === "success"
       ? styles.successRoot
-      : tone === "neutral"
-        ? styles.neutralRoot
-        : styles.primaryRoot;
+      : tone === "warning"
+        ? styles.warningRoot
+        : tone === "neutral"
+          ? styles.neutralRoot
+          : styles.primaryRoot;
   const textToneStyle =
     tone === "success"
       ? styles.successText
-      : tone === "neutral"
-        ? styles.neutralText
-        : styles.primaryText;
+      : tone === "warning"
+        ? styles.warningText
+        : tone === "neutral"
+          ? styles.neutralText
+          : styles.primaryText;
 
   return (
     <View style={[styles.root, rootToneStyle, style]}>
@@ -40,9 +44,11 @@ export function StatusBadge({
             styles.dot,
             tone === "success"
               ? styles.successDot
-              : tone === "neutral"
-                ? styles.neutralDot
-                : styles.primaryDot,
+              : tone === "warning"
+                ? styles.warningDot
+                : tone === "neutral"
+                  ? styles.neutralDot
+                  : styles.primaryDot,
           ]}
         />
       ) : null}
@@ -86,6 +92,10 @@ const styles = StyleSheet.create({
     borderColor: colorPrimitives.green[200],
     backgroundColor: Colors.light.successSoft,
   },
+  warningRoot: {
+    borderColor: hexToRgba(Colors.light.warning, 0.25),
+    backgroundColor: Colors.light.warningSoft,
+  },
   primaryDot: {
     backgroundColor: Colors.light.primary,
   },
@@ -94,6 +104,9 @@ const styles = StyleSheet.create({
   },
   successDot: {
     backgroundColor: Colors.light.success,
+  },
+  warningDot: {
+    backgroundColor: Colors.light.warning,
   },
   text: {
     textAlign: "center",
@@ -106,5 +119,8 @@ const styles = StyleSheet.create({
   },
   successText: {
     color: colorPrimitives.green[700],
+  },
+  warningText: {
+    color: colorPrimitives.amber[700],
   },
 });

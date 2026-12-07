@@ -9,6 +9,7 @@ describe("featureForPath", () => {
     ["/students/123", "coach", "coach-list"],
     ["/students/123", undefined, "student-list"],
     ["/admin/permissions/12/edit", undefined, "role-permission-admin"],
+    ["/admin/leave-requests", undefined, "leave-request-review"],
     ["/marketing/content/12", undefined, "marketing-content"],
     ["/marketing/leads/12", undefined, "marketing-enrollment"],
     ["/marketing/staff/12", undefined, "marketing-team"],

@@ -23,8 +23,8 @@ export const classSessionApi = {
     const response = await javaApi.get<PageResponse<SessionSimpleResponse>>('/class-sessions', { params });
     return response.data;
   },
-  async getCalendar(params: ClassSessionCalendarParams): Promise<ClassSessionCalendarResponse[]> {
-    const response = await javaApi.get<ClassSessionCalendarResponse[]>('/class-sessions/calendar', {
+  async getCalendar(params: ClassSessionCalendarParams, personal = false): Promise<ClassSessionCalendarResponse[]> {
+    const response = await javaApi.get<ClassSessionCalendarResponse[]>(personal ? '/me/timetable' : '/class-sessions/calendar', {
       params,
     });
     return response.data;

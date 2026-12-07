@@ -105,18 +105,39 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 - List API `PageResponse<T>` dùng infinite scroll qua `useInfinitePageQuery`; screen không gọi API client trực tiếp.
 - Root tab screen dùng `BottomTabScreenLayout` (`src/routes/navigation/layouts/BottomTabScreenLayout.tsx`). Pushed/detail/list screen dùng `StackScreenLayout` (`src/routes/navigation/layouts/StackScreenLayout.tsx`).
 
+### Mobile Data Fetching & Caching Rules
+Áp dụng thống nhất cho toàn bộ Mobile App:
+
+- **Priority Fetching:** Ưu tiên tải dữ liệu đang hiển thị, không gọi đồng loạt các API không cần thiết.
+- **Lazy Loading:** Chỉ tải dữ liệu của tab hoặc màn hình khi người dùng truy cập.
+- **Selective Prefetching:** Sau khi dữ liệu chính sẵn sàng, tải ngầm trang đầu tiên của những tab có khả năng được truy cập tiếp theo. Không prefetch toàn bộ mặc định.
+- **Cache-first:** Hiển thị ngay dữ liệu cache nếu có, không tạo loading che mất dữ liệu hiện tại.
+- **Background Refresh:** Tự động đồng bộ ngầm khi cache hết hạn. Giữ nguyên dữ liệu cũ nếu request thất bại.
+- **Cache Update:** Sau khi mutation thành công, cập nhật trực tiếp các cache liên quan bằng `setQueryData`, kết hợp targeted invalidation để đồng bộ với backend.
+- **Pagination:** Phân trang, lọc và sắp xếp tại backend đối với danh sách có khả năng tăng trưởng lớn.
+- **Cache Isolation:** Query key phải phân biệt tenant, phạm vi người dùng, trạng thái và bộ lọc.
+- **Pull-to-Refresh:** Chỉ tải lại dữ liệu thuộc phạm vi đang hiển thị.
+- **Request Optimization:** Không gọi trùng API, không prefetch cache còn mới, hạn chế prefetch khi mạng yếu.
+- **UI State:** Quản lý loading, error, empty state và scroll position độc lập theo từng tab. Không hiển thị nhầm dữ liệu giữa các tab.
+- **Offline:** Giữ dữ liệu cache để đọc; các thao tác nghiệp vụ quan trọng phải được backend xác nhận.
+
+Ưu tiên tái sử dụng TanStack Query và các shared hooks hiện có. Không bổ sung tầng cache hoặc API mới nếu chưa thực sự cần thiết.
+
 ### Quy ước Pull-to-Refresh (Bắt buộc & Cô lập theo màn)
 - **Bắt buộc có Pull-to-Refresh**: Mọi màn hình/sheet có tải dữ liệu từ API sử dụng `StackScreenLayout`, `BottomTabScreenLayout`, hoặc `BottomSheetWindow` đều **bắt buộc** hỗ trợ Pull-to-Refresh (`onRefresh` + `refreshing`).
 - **Tuyệt đối cô lập theo màn hiện tại**: `onRefresh` chỉ được gọi lại API/query của **chính màn hình hoặc sheet đang mở** (ví dụ `query.refetch()` / `refreshFirstPage()`). **Tuyệt đối không** dùng cơ chế refetch toàn bộ active queries (`useActiveQueriesRefresh` hoặc `queryClient.refetchQueries({ type: "active" })`) làm gọi lại các API của những màn hình đã mở trước đó.
 - **Trường hợp `FlatList` / `SectionList` bên trong `StackScreenLayout` (`scrollEnabled={false}`)**: Gắn `RefreshControl` trực tiếp vào list và truyền `onRefresh` / `refreshing` của query thuộc màn đó.
 - **Trường hợp `BottomSheetWindow`**: Truyền `onRefresh` và `refreshing` (kèm `refreshEnabled` nếu cần) khi sheet có dữ liệu tải từ API.
 
-### Quy ước `StackScreenLayout` & `FloatingActionBar` (tham chiếu màn "Khóa học chi tiết" — `AdminCourseDetailScreen.tsx` & `CourseActionButtons.tsx`)
+### Quy ước `StackScreenLayout`, `BottomTabScreenLayout` & `FloatingActionBar` (tham chiếu màn "Khóa học chi tiết" — `AdminCourseDetailScreen.tsx` & `CourseActionButtons.tsx`)
 - **Padding 4 phía & khoảng cách của vùng `content` / `list` (áp dụng chung cho mọi màn dùng `StackScreenLayout`)**: `paddingTop: 12`, `paddingHorizontal: 16`, `paddingBottom: 140` (khi có `floatingContent` để không bị thanh action che nội dung cuối; nếu không có `floatingContent` dùng `paddingBottom: 32`), và **`gap: 16`** giữa các component/section lớn.
 - **`FloatingActionBar` (`src/shared/ui/FloatingActionBar.tsx`)**:
-  - Truyền qua prop `floatingContent` của `StackScreenLayout` (mặc định `placement="screen"`, `paddingHorizontal: 20`, `paddingTop: 12`, `paddingBottom: Math.max(insets.bottom, 16)`, nền `hexToRgba(Colors.light.background, 0.94)`).
+  - Truyền qua prop `floatingContent` của `StackScreenLayout` hoặc `BottomTabScreenLayout` (mặc định `placement="screen"`, `paddingHorizontal: 20`, `paddingTop: 12`, `paddingBottom: Math.max(insets.bottom, 16)`, nền `hexToRgba(Colors.light.background, 0.94)`).
   - Bố cục nút chuẩn (như `CourseActionButtons`): nút phụ `variant: "outline"` (`flex: 1`), nút chính `variant: "primary"` (`flex: 1.3`), nút xóa `variant: "ghost"` (`flex: 0`, `width: 44`, `minWidth: 44`, `paddingHorizontal: 0`, `backgroundColor: "transparent"`, `borderWidth: 0`, icon `Trash6` `size={30}` màu `Colors.light.error`).
   - Destructive action cần confirmation (`ConfirmationDialog`), loading (`CancellableLoadingOverlay`), toast (`useToast`) và cache invalidation.
+- **Giữ `FloatingActionBar` hiển thị phía trên bàn phím (áp dụng cho `StackScreenLayout` & `BottomTabScreenLayout`, tham chiếu `TopUpScreen.tsx` & `StudentLeaveRequestScreen.tsx`)**:
+  - Khi màn hình có ô nhập liệu cần giữ thanh nút hành động luôn hiển thị ngay phía trên bàn phím, bọc `FloatingActionBar` trong `<KeyboardStickyView offset={{ closed: 0, opened: 0 }} style={styles.stickyDock}>` (`position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20`).
+  - Truyền `containerStyle={styles.dockedActionBar}` (`position: "relative"`) để `KeyboardStickyView` quản lý vị trí trượt theo bàn phím, đồng thời đặt `includeBottomSafeArea={!isFocused}` và `minBottomInset={isFocused ? 8 : 16}` để nút bám sát mép trên bàn phím.
 
 ### Quy ước `BottomSheetWindow` (tham chiếu màn "Chỉnh sửa khóa học" — `CourseEditSheet.tsx` & `BottomSheetWindow.tsx`)
 - **Padding & khoảng cách**:
@@ -132,6 +153,7 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 - **Action trong `BottomSheetWindow` (`footer` & `FloatingActionBar`)**:
   - Form 1 nút chính dùng `AdminButton` (`variant="primary"`) truyền vào prop `footer`.
   - Khi sheet có nhiều action ngang (như nút Hủy/Đặt lại/Áp dụng hoặc nhiều thao tác), dùng `FloatingActionBar` với `placement="sheet"` (tự động bỏ safe-area inset, `paddingHorizontal: 0`, `paddingTop: 0`, `backgroundColor: "transparent"`, `gap: 8`).
+  - **Giữ `footer` / `FloatingActionBar` hiển thị phía trên bàn phím trong `BottomSheetWindow`**: `BottomSheetWindow` bọc `footer` bằng `<KeyboardStickyView offset={{ closed: 0, opened: 0 }}>` gắn ở đáy sheet (`bottom: 0`, `paddingBottom: keyboardVisible ? 8 : 28`) và tự cộng bù chiều cao `footer` vào `bottomOffset` của `KeyboardAwareScrollView` để ô nhập cuộn lên ngay phía trên thanh nút thay vì bị bàn phím hoặc thanh nút che khuất. Khi `keyboardVisible`, `sheet` phải giữ `marginBottom: 0` (không cộng `insets.bottom` vào đáy sheet vì `KeyboardStickyView` đã tính theo chiều cao bàn phím từ đáy màn hình). Không tự bọc thêm `KeyboardStickyView` bên trong `children` của sheet.
   - **Sheet lồng nhau (mở modal/sheet đè lên sheet đang mở, tham chiếu `PersonCreateSheet.tsx`)**: Truyền sheet con vào prop `overlay` của `BottomSheetWindow` cha và gắn `presentation="inline"` để không tạo `Modal` lồng `Modal` (tránh lỗi kẹt/che trên iOS/Android).
   - **Danh sách bên trong `BottomSheetWindow` (tham chiếu "Chọn chức vụ" — `PersonCreateSheet.tsx` & `CreateLeadSheet.tsx`)**: Với danh sách chọn/picker trong sheet, giữ mặc định `scrollable={true}` của `BottomSheetWindow` và render các item bằng `.map(...)` trong một `View` bọc ngoài (chỉ đặt `gap` và `paddingBottom`, **không đặt `flex: 1`** để `ScrollView` cuộn bình thường); tránh lồng `FlatList` vào trong `BottomSheetWindow` đang bật `scrollable={true}` vì sẽ gây lỗi `VirtualizedLists should never be nested inside plain ScrollViews`. Nếu bắt buộc phải dùng `FlatList` cho danh sách quá lớn, phải truyền `scrollable={false}` và `heightRatio` cho `BottomSheetWindow`.
 

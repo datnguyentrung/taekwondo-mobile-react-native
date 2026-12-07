@@ -13,6 +13,7 @@ import { ThemedText } from "./ThemedText";
 export type SegmentedControlOption<T extends string> = {
   value: T;
   label: string;
+  badge?: number;
 };
 
 export type SegmentedControlProps<T extends string> = {
@@ -33,6 +34,7 @@ export function SegmentedControl<T extends string>({
   style,
 }: SegmentedControlProps<T>) {
   const primary = variant === "primary";
+  const compact = options.length >= 4;
 
   return (
     <View
@@ -41,15 +43,24 @@ export function SegmentedControl<T extends string>({
     >
       {options.map((option) => {
         const selected = option.value === value;
+        const showBadge = option.badge != null && option.badge > 0;
+        const badgeText = showBadge
+          ? option.badge! > 99
+            ? "99+"
+            : String(option.badge)
+          : null;
         return (
           <Pressable
             key={option.value}
             accessibilityRole={accessibilityRole}
-            accessibilityLabel={option.label}
+            accessibilityLabel={
+              showBadge ? `${option.label}, ${option.badge}` : option.label
+            }
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
             style={({ pressed }) => [
               styles.item,
+              compact ? styles.compactItem : null,
               primary ? styles.primaryItem : null,
               selected
                 ? primary
@@ -61,7 +72,9 @@ export function SegmentedControl<T extends string>({
           >
             <ThemedText
               type="featureLabel"
+              numberOfLines={1}
               style={[
+                compact ? styles.compactLabel : null,
                 primary ? styles.primaryText : styles.surfaceText,
                 selected
                   ? primary
@@ -72,6 +85,13 @@ export function SegmentedControl<T extends string>({
             >
               {option.label}
             </ThemedText>
+            {badgeText ? (
+              <View style={styles.badge}>
+                <ThemedText type="caption" style={styles.badgeText}>
+                  {badgeText}
+                </ThemedText>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}
@@ -101,10 +121,34 @@ const styles = StyleSheet.create({
   item: {
     flex: 1,
     minHeight: 36,
+    flexDirection: "row",
+    gap: 5,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radii.pill,
     paddingHorizontal: 12,
+  },
+  compactItem: {
+    paddingHorizontal: 6,
+  },
+  compactLabel: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  badge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: radii.pill,
+    backgroundColor: Colors.light.primary,
+    paddingHorizontal: 5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeText: {
+    color: Colors.light.surface,
+    fontSize: 10,
+    lineHeight: 14,
+    fontVariant: ["tabular-nums"],
   },
   primaryItem: {
     minHeight: 44,

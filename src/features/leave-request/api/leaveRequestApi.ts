@@ -4,6 +4,7 @@ import type { PageResponse } from '@/infrastructure/http/pagination.types';
 import type {
   LeaveRequestCreateRequest,
   LeaveRequestListParams,
+  LeaveRequestPendingCountResponse,
   LeaveRequestResponse,
   LeaveRequestReviewCommand,
   LeaveRequestSimpleResponse,
@@ -12,8 +13,18 @@ import type {
 } from './leave-request.dto';
 
 export const leaveRequestApi = {
-  async list(params?: LeaveRequestListParams): Promise<PageResponse<LeaveRequestSimpleResponse>> {
-    const response = await javaApi.get<PageResponse<LeaveRequestSimpleResponse>>('/leave-requests', { params });
+  async list(
+    params?: LeaveRequestListParams,
+    signal?: AbortSignal,
+  ): Promise<PageResponse<LeaveRequestSimpleResponse>> {
+    const response = await javaApi.get<PageResponse<LeaveRequestSimpleResponse>>('/leave-requests', {
+      params,
+      signal,
+    });
+    return response.data;
+  },
+  async pendingCount(): Promise<LeaveRequestPendingCountResponse> {
+    const response = await javaApi.get<LeaveRequestPendingCountResponse>('/leave-requests/pending-count');
     return response.data;
   },
   async get(leaveRequestId: string): Promise<LeaveRequestResponse> {

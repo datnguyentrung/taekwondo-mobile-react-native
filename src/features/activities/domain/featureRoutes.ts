@@ -10,6 +10,7 @@ const routes: readonly [string, string][] = [
   ["/admin/permissions", "role-permission-admin"],
   ["/admin/positions", "position-admin"],
   ["/admin/users", "user-admin"],
+  ["/admin/leave-requests", "leave-request-review"],
   ["/branches", "branch-list"],
   ["/admin/devices", "device-management"],
   ["/tkd", "sparring"],

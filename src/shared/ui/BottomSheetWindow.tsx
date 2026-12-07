@@ -27,7 +27,10 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
+import {
+  KeyboardAwareScrollView,
+  KeyboardStickyView,
+} from "react-native-keyboard-controller";
 import { Plus } from "reicon-react-native";
 
 import { Colors, effects, radii } from "@/theme";
@@ -124,12 +127,12 @@ export function BottomSheetWindow({
   }, []);
   const sheetSizingStyle = useMemo(() => {
     if (keyboardVisible && scrollable) {
-      const safeViewportHeight = Math.max(height - insets.top - insets.bottom, 0);
+      const safeViewportHeight = Math.max(height - insets.top, 0);
       return {
         height: safeViewportHeight,
         maxHeight: safeViewportHeight,
         minHeight: safeViewportHeight,
-        marginBottom: insets.bottom,
+        marginBottom: 0,
       };
     }
 
@@ -304,7 +307,7 @@ export function BottomSheetWindow({
       ) : scrollable ? (
         <KeyboardAwareScrollView
           style={styles.body}
-          bottomOffset={SCROLL_CONTENT_BOTTOM_PADDING}
+          bottomOffset={footer ? 72 : SCROLL_CONTENT_BOTTOM_PADDING}
           mode="insets"
           onContentSizeChange={(_, nextHeight) => updateContentHeight(nextHeight)}
           contentContainerStyle={[
@@ -339,7 +342,17 @@ export function BottomSheetWindow({
           </View>
         </View>
       )}
-      {footer ? <View style={styles.footer}>{footer}</View> : null}
+      {footer ? (
+        <KeyboardStickyView
+          offset={{ closed: 0, opened: 0 }}
+          style={[
+            styles.footer,
+            { paddingBottom: keyboardVisible ? 8 : 28 },
+          ]}
+        >
+          {footer}
+        </KeyboardStickyView>
+      ) : null}
     </Animated.View>
   );
 
@@ -464,7 +477,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 20,
     right: 20,
-    bottom: 28,
+    bottom: 0,
+    zIndex: 20,
   },
   pressed: {
     opacity: 0.75,

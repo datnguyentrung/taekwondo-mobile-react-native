@@ -6,6 +6,16 @@ import React from "react";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { CourseCatalogScreen } from "./CourseScreen";
+jest.mock("react-native-reanimated", () => ({
+  __esModule: true,
+  default: { createAnimatedComponent: (component: unknown) => component },
+}));
+jest.mock("react-native-gesture-handler", () => ({
+  GestureDetector: ({ children }: { children: React.ReactNode }) => children,
+}));
+jest.mock("@/shared/hooks/useFloatingActionButtonDrag", () => ({
+  useFloatingActionButtonDrag: () => ({ ref: null, gesture: {}, animatedStyle: {} }),
+}));
 
 const mockPush = jest.fn();
 const mockSetQueryData = jest.fn();

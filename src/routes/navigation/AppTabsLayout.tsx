@@ -48,6 +48,7 @@ export default function AppTabsLayout() {
       </TabList>
       {!isCheckInScreen ? (
         <ChatbotFab
+          draggable={true}
           onPress={() => router.push("/support")}
           onSelectAction={(href) => router.push(href as Href)}
         />

@@ -32,7 +32,9 @@ import {
 import {
   useDeleteLeadMutation,
   useLeadDetailQuery,
+  useUpdateLeadMutation,
 } from "../queries/crm.queries";
+import { LeadEnrollmentProgressCard } from "../components/LeadEnrollmentProgressCard";
 
 export interface LeadDetailScreenProps {
   leadId: string;
@@ -57,11 +59,14 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
 
   const canUpdate = useCan(Permission.LEAD_UPDATE);
   const canDelete = useCan(Permission.LEAD_DELETE);
+  const canCreateTrial = useCan(Permission.TRIAL_REGISTRATION_CREATE);
 
   const detailQuery = useLeadDetailQuery(leadId);
   const deleteMutation = useDeleteLeadMutation();
+  const updateMutation = useUpdateLeadMutation();
 
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [confirmOfficialOpen, setConfirmOfficialOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const deleteAbortRef = useRef<AbortController | null>(null);
 
@@ -105,6 +110,43 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
       setIsDeleting(false);
     }
   }, [deleteMutation, leadId, router, toast]);
+
+  const handleConfirmOfficialRegister = useCallback(async () => {
+    if (!lead || !leadId) return;
+    setConfirmOfficialOpen(false);
+    try {
+      await updateMutation.mutateAsync({
+        leadId,
+        payload: {
+          fullName: lead.fullName,
+          birthDate: lead.birthDate ?? "",
+          phoneNumber: lead.phoneNumber,
+          email: lead.email,
+          status: "CONVERTED",
+          assignedUserId: lead.assignedUserId,
+          nextFollowUpAt: lead.nextFollowUpAt,
+          lastContactedAt: lead.lastContactedAt,
+          note: lead.note,
+          convertedPersonId: lead.convertedPersonId,
+          convertedAt: lead.convertedAt ?? new Date().toISOString(),
+          acquisitionSource: lead.acquisitionSource,
+          marketingContentId: lead.marketingContentId,
+        },
+      });
+      toast.show({
+        message: "Đã cập nhật trạng thái đăng ký chính thức.",
+        variant: "success",
+      });
+    } catch (error) {
+      toast.show({
+        message: getApiErrorMessage(
+          error,
+          "Không thể cập nhật trạng thái đăng ký chính thức.",
+        ),
+        variant: "error",
+      });
+    }
+  }, [lead, leadId, toast, updateMutation]);
 
   const floatingActions: FloatingActionItem[] = [];
   if (lead) {
@@ -246,6 +288,23 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
               ) : null}
             </AdminCard>
 
+            <LeadEnrollmentProgressCard
+              status={lead.status}
+              canTrialRegister={canCreateTrial}
+              onTrialRegister={() =>
+                router.push({
+                  pathname: "/class-sessions/supplement-attendance",
+                  params: {
+                    leadId,
+                    leadName: lead.fullName,
+                  },
+                } as Href)
+              }
+              canOfficialRegister={canUpdate}
+              officialRegisterLoading={updateMutation.isPending}
+              onOfficialRegister={() => setConfirmOfficialOpen(true)}
+            />
+
             <AdminCard>
               <AdminSectionHeader title="Thông tin ghi danh" />
               <View style={styles.infoList}>
@@ -292,6 +351,15 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
         confirmVariant="danger"
         onCancel={() => setConfirmDeleteOpen(false)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <ConfirmationDialog
+        visible={confirmOfficialOpen}
+        title="Đăng ký chính thức"
+        description={`Xác nhận chuyển hồ sơ "${lead?.fullName ?? ""}" sang trạng thái đã ghi danh chính thức?`}
+        confirmLabel="Xác nhận"
+        onCancel={() => setConfirmOfficialOpen(false)}
+        onConfirm={handleConfirmOfficialRegister}
       />
 
       <CancellableLoadingOverlay

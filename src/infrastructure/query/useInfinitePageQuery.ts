@@ -23,6 +23,7 @@ export type InfinitePageQueryOptions<TItem> = {
   enabled?: boolean;
   pageSize?: number;
   staleTime?: number;
+  gcTime?: number;
 };
 
 /**
@@ -36,6 +37,7 @@ export function useInfinitePageQuery<TItem>({
   enabled = true,
   pageSize = MOBILE_LIST_PAGE_SIZE,
   staleTime,
+  gcTime,
 }: InfinitePageQueryOptions<TItem>) {
   const queryClient = useQueryClient();
   const nextPagePromise = useRef<Promise<unknown> | null>(null);
@@ -51,6 +53,7 @@ export function useInfinitePageQuery<TItem>({
       lastPage.last ? undefined : lastPage.pageNumber + 1,
     enabled,
     staleTime,
+    gcTime,
   });
 
   useEffect(

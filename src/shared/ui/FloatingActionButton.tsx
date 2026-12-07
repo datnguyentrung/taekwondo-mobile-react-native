@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Image,
   Pressable,
@@ -7,7 +8,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { GestureDetector } from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 
+import { useFloatingActionButtonDrag } from "@/shared/hooks/useFloatingActionButtonDrag";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, activeEffect, effects, radii } from "@/theme";
@@ -21,6 +25,8 @@ export type FloatingActionButtonProps = {
   label?: string;
   accessibilityLabel: string;
   onPress: () => void;
+  /** Allow touch-and-drag repositioning. Defaults to fixed placement. */
+  draggable?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -33,22 +39,34 @@ export function FloatingActionButton({
   label,
   accessibilityLabel,
   onPress,
+  draggable = false,
   testID,
   style,
 }: FloatingActionButtonProps) {
   const isIconOnly = !label;
+  const {
+    ref: dragRef,
+    onLayout: onDragLayout,
+    gesture: dragGesture,
+    animatedStyle: dragStyle,
+  } = useFloatingActionButtonDrag(draggable);
+  const [pressed, setPressed] = useState(false);
 
-  return (
-    <Pressable
+  const content = (
+    <AnimatedPressable
+      ref={dragRef} onLayout={onDragLayout}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      style={[
         styles.button,
         isIconOnly ? styles.iconOnly : null,
-        activeEffect(pressed, "pressedScale"),
+        activeEffect(pressed, draggable ? "pressed" : "pressedScale"),
         style,
+        draggable ? dragStyle : null,
       ]}
     >
       {imageSource ? (
@@ -65,14 +83,19 @@ export function FloatingActionButton({
           {label}
         </ThemedText>
       ) : null}
-    </Pressable>
+    </AnimatedPressable>
   );
+  return draggable ? (
+    <GestureDetector gesture={dragGesture}>{content}</GestureDetector>
+  ) : content;
 }
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 const styles = StyleSheet.create({
   button: {
     position: "absolute",
-    right: 20,
+    right: 16,
     bottom: 24,
     minHeight: 48,
     flexDirection: "row",

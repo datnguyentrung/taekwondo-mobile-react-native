@@ -32,7 +32,9 @@ function WalletOverview({ studentCode, context }: WalletOverviewProps) {
   const isAccount = context === "account";
   const personQuery = useWalletPerson(studentCode, context);
   const walletQuery = useWalletByPerson(personQuery.data?.personId);
-  const { refreshing, onRefresh } = useScreenRefresh([personQuery.personIdentifier ? personQuery : null, personQuery.data ? walletQuery : null]);
+  const { refreshing, onRefresh } = useScreenRefresh(isAccount
+    ? (personQuery.personIdentifier ? personQuery : null)
+    : [personQuery.personIdentifier ? personQuery : null, personQuery.data ? walletQuery : null]);
   const student = useMemo<StudentSummaryView | null>(() => {
     const person = personQuery.data;
     if (!person) return null;

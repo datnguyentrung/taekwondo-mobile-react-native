@@ -1,10 +1,19 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { ChevronRight, Plus, User } from "reicon-react-native";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
+import type { TrialRegistrationStatus } from "@/contract/java-enums";
+import { Permission, useCan } from "@/features/authorization";
+import { formatToDateString } from "@/features/class-session/domain/calendarDate";
+import { useClassSessionCalendarQuery } from "@/features/class-session/hooks/useClassSessionCalendarQuery";
 import { useClassSessionDetail } from "@/features/class-session/queries/classSessionQueries";
-import { usePeople, type PersonSimpleResponse } from "@/features/person";
+import {
+  useCreateTrialRegistrationMutation,
+  useLeadDetailQuery,
+  useLeadsQuery,
+} from "@/features/crm/queries/crm.queries";
+import { usePeople } from "@/features/person";
 import {
   AttendanceStatusLabel,
   AttendanceStatusValues,
@@ -12,89 +21,241 @@ import {
   type AttendanceStatus,
   type EvaluationStatus,
 } from "@/features/session-attendance/constants/session-attendance.constants";
+import {
+  buildSupplementSubmission,
+  TrialStatusLabel,
+  TrialStatusValues,
+  type SupplementParticipantTarget,
+} from "@/features/session-attendance/domain/supplementAttendanceAdapter";
 import { useCreateSessionAttendance } from "@/features/session-attendance/hooks/useCreateSessionAttendance";
+import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { AdminPickerSheet } from "@/shared/ui/admin/AdministrationPrimitives";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast/ToastProvider";
 import { Colors, effects, radii } from "@/theme";
 
-type Picker = "person" | "attendance" | "evaluation" | null;
+type Picker = "session" | "person" | "attendance" | "evaluation" | null;
+type ParticipantKind = "student" | "lead";
 
 const evaluationStatuses: EvaluationStatus[] = ["PENDING", "GOOD", "AVERAGE", "WEAK"];
 
+function formatSessionDateLabel(dateStr?: string): string {
+  if (!dateStr) return "";
+  const [year, month, day] = dateStr.split("-");
+  return year && month && day ? `${day}/${month}/${year}` : dateStr;
+}
+
 export function SupplementSessionAttendanceScreen({
   classSessionId,
+  initialLeadId,
+  initialLeadName,
+  initialParticipantKind,
 }: {
   classSessionId?: string;
+  initialLeadId?: string;
+  initialLeadName?: string;
+  initialParticipantKind?: ParticipantKind;
 }) {
   const router = useRouter();
   const toast = useToast();
+  const canCreateTrial = useCan(Permission.TRIAL_REGISTRATION_CREATE);
+
+  const [participantKind, setParticipantKind] = useState<ParticipantKind>(
+    initialLeadId || initialParticipantKind === "lead" ? "lead" : "student",
+  );
   const [picker, setPicker] = useState<Picker>(null);
-  const [selectedPerson, setSelectedPerson] =
-    useState<PersonSimpleResponse | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | undefined>(
+    classSessionId,
+  );
+  const [selectedTarget, setSelectedTarget] =
+    useState<SupplementParticipantTarget | null>(() =>
+      initialLeadId
+        ? {
+            kind: "lead",
+            leadId: initialLeadId,
+            fullName: initialLeadName?.trim() || "Học viên ghi danh",
+          }
+        : null,
+    );
   const [attendanceStatus, setAttendanceStatus] =
     useState<AttendanceStatus>("PRESENT");
   const [evaluationStatus, setEvaluationStatus] =
     useState<EvaluationStatus>("PENDING");
+  const [trialStatus, setTrialStatus] =
+    useState<TrialRegistrationStatus>("BOOKED");
   const [note, setNote] = useState("");
   const [personSearch, setPersonSearch] = useState("");
+  const [sessionSearch, setSessionSearch] = useState("");
   const debouncedPersonSearch = useDebounce(personSearch, 350);
+
+  const upcomingRange = useMemo(() => {
+    const start = new Date();
+    const end = new Date(start);
+    end.setDate(end.getDate() + 30);
+    return {
+      fromDate: formatToDateString(start),
+      toDate: formatToDateString(end),
+    };
+  }, []);
+
+  const calendarSessionsQuery = useClassSessionCalendarQuery(
+    upcomingRange,
+    !classSessionId,
+  );
+  const sessionQuery = useClassSessionDetail(selectedSessionId);
+  const leadDetailQuery = useLeadDetailQuery(initialLeadId ?? "");
+
+  useEffect(() => {
+    if (!initialLeadId || !leadDetailQuery.data) return;
+    setSelectedTarget({
+      kind: "lead",
+      leadId: leadDetailQuery.data.leadId,
+      fullName: leadDetailQuery.data.fullName,
+      detail: leadDetailQuery.data.phoneNumber,
+    });
+  }, [initialLeadId, leadDetailQuery.data]);
+
   const peopleQuery = usePeople({
     isStudent: true,
     search: debouncedPersonSearch.trim() || undefined,
     size: 200,
     sort: "fullName,asc",
   });
-  const sessionQuery = useClassSessionDetail(classSessionId);
+  const leadsQuery = useLeadsQuery({
+    search: debouncedPersonSearch.trim() || undefined,
+    page: 0,
+    size: 100,
+  });
+
   const createAttendance = useCreateSessionAttendance();
+  const createTrialRegistration = useCreateTrialRegistrationMutation();
+
   const people = useMemo(() => peopleQuery.data?.content ?? [], [peopleQuery.data]);
-  const personOptions = useMemo(
+  const leads = useMemo(() => leadsQuery.data?.content ?? [], [leadsQuery.data]);
+  const upcomingSessions = useMemo(
     () =>
-      people.map((person) => ({
-        value: person.personId,
-        label: person.fullName,
-        description: person.personCode ?? "Chưa có mã học viên",
-      })),
-    [people],
+      (calendarSessionsQuery.data ?? []).filter(
+        (item) => item.status !== "CANCELLED",
+      ),
+    [calendarSessionsQuery.data],
   );
+  const filteredSessions = useMemo(() => {
+    const query = sessionSearch.trim().toLowerCase();
+    if (!query) return upcomingSessions;
+    return upcomingSessions.filter(
+      (item) =>
+        item.courseName.toLowerCase().includes(query) ||
+        formatSessionDateLabel(item.sessionDate).includes(query),
+    );
+  }, [sessionSearch, upcomingSessions]);
+
+  const sessionOptions = useMemo(
+    () =>
+      filteredSessions.map((item) => ({
+        value: item.classSessionId,
+        label: item.courseName,
+        description: `${formatSessionDateLabel(item.sessionDate)} · ${item.startTime.slice(0, 5)} - ${item.endTime.slice(0, 5)}`,
+      })),
+    [filteredSessions],
+  );
+
+  const participantOptions = useMemo(() => {
+    if (participantKind === "lead") {
+      return leads.map((lead) => ({
+        value: lead.leadId,
+        label: lead.fullName,
+        description: lead.phoneNumber || "Chưa có số điện thoại",
+      }));
+    }
+    return people.map((person) => ({
+      value: person.personId,
+      label: person.fullName,
+      description: person.personCode ?? "Chưa có mã học viên",
+    }));
+  }, [leads, participantKind, people]);
+
   const session = sessionQuery.data;
+  const selectedCalendarSession = useMemo(
+    () =>
+      upcomingSessions.find(
+        (item) => item.classSessionId === selectedSessionId,
+      ) ?? null,
+    [selectedSessionId, upcomingSessions],
+  );
+  const isLeadMode =
+    selectedTarget?.kind === "lead" || participantKind === "lead";
+  const isSubmitting =
+    createAttendance.isPending || createTrialRegistration.isPending;
 
   const submit = async () => {
-    if (!classSessionId || !selectedPerson) return;
+    if (!selectedSessionId || !selectedTarget) return;
+
+    const submission = buildSupplementSubmission({
+      classSessionId: selectedSessionId,
+      target: selectedTarget,
+      attendanceStatus,
+      evaluationStatus,
+      trialStatus,
+      coachPersonId: selectedCalendarSession?.primaryCoach?.personId ?? null,
+      note,
+    });
 
     try {
-      await createAttendance.mutateAsync({
-        classSessionId,
-        personId: selectedPerson.personId,
-        attendanceStatus,
-        evaluationStatus,
-        checkInTime: new Date().toISOString(),
-        note: note.trim() || null,
-      });
-      toast.show({ message: "Đã bổ sung điểm danh.", variant: "success" });
+      if (submission.endpoint === "trial-registration") {
+        await createTrialRegistration.mutateAsync(submission.payload);
+        toast.show({
+          message: "Đã đăng ký lịch tập thử cho học viên ghi danh.",
+          variant: "success",
+        });
+      } else {
+        await createAttendance.mutateAsync(submission.payload);
+        toast.show({ message: "Đã bổ sung điểm danh.", variant: "success" });
+      }
       router.back();
     } catch (error) {
       toast.show({
-        message:
-          error instanceof Error
-            ? error.message
-            : "Không thể bổ sung điểm danh. Vui lòng thử lại.",
+        message: getApiErrorMessage(
+          error,
+          "Không thể bổ sung điểm danh. Vui lòng thử lại.",
+        ),
         variant: "error",
       });
     }
   };
 
   const pickerTitle =
-    picker === "person"
-      ? "Chọn học viên"
-      : picker === "attendance"
-        ? "Trạng thái điểm danh"
-        : "Trạng thái đánh giá";
+    picker === "session"
+      ? "Chọn buổi học"
+      : picker === "person"
+        ? participantKind === "lead"
+          ? "Chọn học viên ghi danh"
+          : "Chọn học viên"
+        : picker === "attendance"
+          ? isLeadMode
+            ? "Trạng thái tập thử"
+            : "Trạng thái điểm danh"
+          : "Trạng thái đánh giá";
+
+  const sessionLabel = session
+    ? session.course.name
+    : selectedCalendarSession
+      ? selectedCalendarSession.courseName
+      : classSessionId
+        ? "Buổi học đang chọn"
+        : "Chọn buổi học";
+  const sessionDetail = session
+    ? `${formatSessionDateLabel(session.sessionDate)} · ${session.startTime.slice(0, 5)} - ${session.endTime.slice(0, 5)}`
+    : selectedCalendarSession
+      ? `${formatSessionDateLabel(selectedCalendarSession.sessionDate)} · ${selectedCalendarSession.startTime.slice(0, 5)} - ${selectedCalendarSession.endTime.slice(0, 5)}`
+      : classSessionId
+        ? "Đang tải thông tin buổi học..."
+        : undefined;
 
   return (
     <StackScreenLayout
@@ -104,10 +265,10 @@ export function SupplementSessionAttendanceScreen({
         <FloatingActionBar
           actions={[
             {
-              label: "Bổ sung điểm danh",
+              label: isLeadMode ? "Lưu lịch tập thử" : "Bổ sung điểm danh",
               variant: "primary",
-              disabled: !classSessionId || !selectedPerson,
-              loading: createAttendance.isPending,
+              disabled: !selectedSessionId || !selectedTarget,
+              loading: isSubmitting,
               onPress: submit,
               accessibilityLabel: "Lưu bổ sung điểm danh",
               icon: <AppIcon icon={<Plus />} size={20} color={Colors.light.surface} />,
@@ -117,145 +278,277 @@ export function SupplementSessionAttendanceScreen({
       }
     >
       <View style={styles.content}>
-        {!classSessionId ? (
-          <View style={styles.stateBox}>
-            <ThemedText type="body" style={styles.stateTitle}>
-              Thiếu mã buổi tập
+        <View style={styles.introCard}>
+          <View style={styles.introIcon}>
+            <AppIcon icon={<User />} size={24} color={Colors.light.primary} />
+          </View>
+          <View style={styles.introCopy}>
+            <ThemedText type="title" style={styles.title}>
+              {isLeadMode ? "Đăng ký tập thử" : "Bổ sung điểm danh"}
+            </ThemedText>
+            <ThemedText type="bodySmall" style={styles.description}>
+              {isLeadMode
+                ? "Ghi nhận học viên ghi danh tham gia tập thử ở buổi học đã chọn."
+                : "Ghi nhận thêm một học viên cho đúng buổi học hiện tại."}
             </ThemedText>
           </View>
-        ) : (
-          <>
-          <View style={styles.introCard}>
-            <View style={styles.introIcon}>
-              <AppIcon icon={<User />} size={24} color={Colors.light.primary} />
-            </View>
-            <View style={styles.introCopy}>
-              <ThemedText type="title" style={styles.title}>
-                Bổ sung điểm danh
-              </ThemedText>
-              <ThemedText type="bodySmall" style={styles.description}>
-                Ghi nhận thêm một học viên cho đúng buổi học hiện tại.
-              </ThemedText>
-            </View>
-          </View>
+        </View>
 
+        {classSessionId ? (
           <View style={styles.fieldGroup}>
             <ThemedText type="subtitle" style={styles.fieldLabel}>
               Buổi học
             </ThemedText>
             <View style={styles.readonlyField}>
               <ThemedText type="body" style={styles.selectValue} numberOfLines={1}>
-                {session?.course?.name ?? "Buổi học đang chọn"}
+                {sessionLabel}
+              </ThemedText>
+              {sessionDetail ? (
+                <ThemedText type="bodySmall" style={styles.personCode}>
+                  {sessionDetail}
+                </ThemedText>
+              ) : null}
+            </View>
+          </View>
+        ) : (
+          <FieldSelect
+            label="Buổi học"
+            value={sessionLabel}
+            detail={sessionDetail}
+            placeholder={!selectedSessionId}
+            onPress={() => setPicker("session")}
+          />
+        )}
+
+        {!initialLeadId && canCreateTrial ? (
+          <View style={styles.fieldGroup}>
+            <ThemedText type="subtitle" style={styles.fieldLabel}>
+              Loại học viên
+            </ThemedText>
+            <SegmentedControl
+              options={[
+                { value: "student", label: "Võ sinh" },
+                { value: "lead", label: "Ghi danh (Tập thử)" },
+              ]}
+              value={participantKind}
+              onChange={(next) => {
+                const nextKind = next as ParticipantKind;
+                setParticipantKind(nextKind);
+                setSelectedTarget(null);
+                setPersonSearch("");
+              }}
+            />
+          </View>
+        ) : null}
+
+        {initialLeadId ? (
+          <View style={styles.fieldGroup}>
+            <ThemedText type="subtitle" style={styles.fieldLabel}>
+              Học viên
+            </ThemedText>
+            <View style={styles.readonlyField}>
+              <ThemedText type="body" style={styles.selectValue} numberOfLines={1}>
+                {selectedTarget?.fullName ?? initialLeadName ?? "Học viên ghi danh"}
               </ThemedText>
               <ThemedText type="bodySmall" style={styles.personCode}>
-                {session
-                  ? `${session.sessionDate} · ${session.startTime ?? ""}`
-                  : "Đang tải thông tin buổi học..."}
+                {selectedTarget?.detail
+                  ? `${selectedTarget.detail} · Học viên ghi danh`
+                  : "Học viên ghi danh"}
               </ThemedText>
             </View>
           </View>
-
+        ) : (
           <FieldSelect
             label="Học viên"
-            value={selectedPerson?.fullName ?? "Chọn học viên"}
-            detail={selectedPerson?.personCode}
-            placeholder={!selectedPerson}
+            value={
+              selectedTarget?.fullName ??
+              (participantKind === "lead"
+                ? "Chọn học viên ghi danh"
+                : "Chọn học viên")
+            }
+            detail={selectedTarget?.detail}
+            placeholder={!selectedTarget}
             onPress={() => setPicker("person")}
           />
-          <FieldSelect
-            label="Điểm danh"
-            value={AttendanceStatusLabel[attendanceStatus]}
-            onPress={() => setPicker("attendance")}
-          />
+        )}
+
+        <FieldSelect
+          label={isLeadMode ? "Trạng thái tập thử" : "Điểm danh"}
+          value={
+            isLeadMode
+              ? TrialStatusLabel[trialStatus]
+              : AttendanceStatusLabel[attendanceStatus]
+          }
+          onPress={() => setPicker("attendance")}
+        />
+
+        {!isLeadMode ? (
           <FieldSelect
             label="Đánh giá"
             value={EvaluationStatusLabel[evaluationStatus]}
             onPress={() => setPicker("evaluation")}
           />
+        ) : null}
 
-          <View style={styles.fieldGroup}>
-            <ThemedText type="subtitle" style={styles.fieldLabel}>
-              Ghi chú
-            </ThemedText>
-            <TextInput
-              accessibilityLabel="Ghi chú điểm danh"
-              value={note}
-              onChangeText={setNote}
-              placeholder="Nhập ghi chú (nếu có)"
-              placeholderTextColor={Colors.light.textSecondary}
-              multiline
-              maxLength={500}
-              style={styles.noteInput}
-            />
-          </View>
-
-          <AdminPickerSheet
-            visible={picker === "person"}
-            title="Chọn học viên"
-            options={personOptions}
-            selectedValue={selectedPerson?.personId}
-            searchable
-            searchPlaceholder="Tìm tên hoặc mã học viên..."
-            searchValue={personSearch}
-            onSearchChange={setPersonSearch}
-            loading={peopleQuery.isFetching}
-            onSelect={(personId) => {
-              const person = people.find((item) => item.personId === personId);
-              if (person) setSelectedPerson(person);
-            }}
-            onClose={() => {
-              setPersonSearch("");
-              setPicker(null);
-            }}
+        <View style={styles.fieldGroup}>
+          <ThemedText type="subtitle" style={styles.fieldLabel}>
+            Ghi chú
+          </ThemedText>
+          <TextInput
+            accessibilityLabel="Ghi chú điểm danh"
+            value={note}
+            onChangeText={setNote}
+            placeholder="Nhập ghi chú (nếu có)"
+            placeholderTextColor={Colors.light.textSecondary}
+            multiline
+            maxLength={500}
+            style={styles.noteInput}
           />
+        </View>
 
-          <BottomSheetWindow
-            visible={picker === "attendance" || picker === "evaluation"}
-            title={pickerTitle} keyboardAware={false}
-            accessibilityLabel={pickerTitle}
-            onClose={() => setPicker(null)}
-          >
-            <View style={styles.optionList}>
-                {(picker === "attendance" ? AttendanceStatusValues : evaluationStatuses).map(
-                  (status) => {
-                    const selected =
-                      picker === "attendance"
-                        ? attendanceStatus === status
-                        : evaluationStatus === status;
-                    const label =
-                      picker === "attendance"
-                        ? AttendanceStatusLabel[status as AttendanceStatus]
-                        : EvaluationStatusLabel[status as EvaluationStatus];
-                    return (
-                      <Pressable
-                        key={status}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        onPress={() => {
-                          if (picker === "attendance") {
-                            setAttendanceStatus(status as AttendanceStatus);
-                          } else {
-                            setEvaluationStatus(status as EvaluationStatus);
-                          }
-                          setPicker(null);
-                        }}
-                        style={({ pressed }) => [
-                          styles.statusOption,
-                          selected ? styles.personOptionSelected : null,
-                          pressed ? styles.pressed : null,
-                        ]}
-                      >
-                        <ThemedText type="body" style={styles.selectValue}>
-                          {label}
-                        </ThemedText>
-                      </Pressable>
-                    );
-                  },
-                )}
-            </View>
-          </BottomSheetWindow>
-          </>
-        )}
+        <AdminPickerSheet
+          visible={picker === "session"}
+          title="Chọn buổi học"
+          options={sessionOptions}
+          selectedValue={selectedSessionId}
+          searchable
+          searchPlaceholder="Tìm tên lớp hoặc ngày học..."
+          searchValue={sessionSearch}
+          onSearchChange={setSessionSearch}
+          loading={calendarSessionsQuery.isFetching}
+          onSelect={(id) => setSelectedSessionId(id)}
+          onClose={() => {
+            setSessionSearch("");
+            setPicker(null);
+          }}
+        />
+
+        <AdminPickerSheet
+          visible={picker === "person"}
+          title={
+            participantKind === "lead"
+              ? "Chọn học viên ghi danh"
+              : "Chọn học viên"
+          }
+          options={participantOptions}
+          selectedValue={
+            selectedTarget?.kind === "lead"
+              ? selectedTarget.leadId
+              : selectedTarget?.personId
+          }
+          searchable
+          searchPlaceholder={
+            participantKind === "lead"
+              ? "Tìm tên hoặc số điện thoại..."
+              : "Tìm tên hoặc mã học viên..."
+          }
+          searchValue={personSearch}
+          onSearchChange={setPersonSearch}
+          loading={
+            participantKind === "lead"
+              ? leadsQuery.isFetching
+              : peopleQuery.isFetching
+          }
+          onSelect={(valueId) => {
+            if (participantKind === "lead") {
+              const lead = leads.find((item) => item.leadId === valueId);
+              if (lead) {
+                setSelectedTarget({
+                  kind: "lead",
+                  leadId: lead.leadId,
+                  fullName: lead.fullName,
+                  detail: lead.phoneNumber,
+                });
+              }
+              return;
+            }
+            const person = people.find((item) => item.personId === valueId);
+            if (person) {
+              setSelectedTarget({
+                kind: "student",
+                personId: person.personId,
+                fullName: person.fullName,
+                detail: person.personCode ?? "Chưa có mã học viên",
+              });
+            }
+          }}
+          onClose={() => {
+            setPersonSearch("");
+            setPicker(null);
+          }}
+        />
+
+        <BottomSheetWindow
+          visible={picker === "attendance" || picker === "evaluation"}
+          title={pickerTitle}
+          keyboardAware={false}
+          accessibilityLabel={pickerTitle}
+          onClose={() => setPicker(null)}
+        >
+          <View style={styles.optionList}>
+            {picker === "attendance" && isLeadMode
+              ? TrialStatusValues.map((status) => {
+                  const selected = trialStatus === status;
+                  return (
+                    <Pressable
+                      key={status}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => {
+                        setTrialStatus(status);
+                        setPicker(null);
+                      }}
+                      style={({ pressed }) => [
+                        styles.statusOption,
+                        selected ? styles.personOptionSelected : null,
+                        pressed ? styles.pressed : null,
+                      ]}
+                    >
+                      <ThemedText type="body" style={styles.selectValue}>
+                        {TrialStatusLabel[status]}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })
+              : (picker === "attendance"
+                  ? AttendanceStatusValues
+                  : evaluationStatuses
+                ).map((status) => {
+                  const selected =
+                    picker === "attendance"
+                      ? attendanceStatus === status
+                      : evaluationStatus === status;
+                  const label =
+                    picker === "attendance"
+                      ? AttendanceStatusLabel[status as AttendanceStatus]
+                      : EvaluationStatusLabel[status as EvaluationStatus];
+                  return (
+                    <Pressable
+                      key={status}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => {
+                        if (picker === "attendance") {
+                          setAttendanceStatus(status as AttendanceStatus);
+                        } else {
+                          setEvaluationStatus(status as EvaluationStatus);
+                        }
+                        setPicker(null);
+                      }}
+                      style={({ pressed }) => [
+                        styles.statusOption,
+                        selected ? styles.personOptionSelected : null,
+                        pressed ? styles.pressed : null,
+                      ]}
+                    >
+                      <ThemedText type="body" style={styles.selectValue}>
+                        {label}
+                      </ThemedText>
+                    </Pressable>
+                  );
+                })}
+          </View>
+        </BottomSheetWindow>
       </View>
     </StackScreenLayout>
   );
@@ -307,8 +600,6 @@ function FieldSelect({
 
 const styles = StyleSheet.create({
   content: { paddingTop: 20, paddingHorizontal: 16, paddingBottom: 128 },
-  stateBox: { flex: 1, alignItems: "center", justifyContent: "center" },
-  stateTitle: { color: Colors.light.text, fontWeight: "700" },
   introCard: {
     flexDirection: "row",
     gap: 14,

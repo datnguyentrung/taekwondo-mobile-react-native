@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -13,7 +13,12 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  FAB_DRAG_DISTANCE,
+  useFloatingActionButtonDrag,
+} from "@/shared/hooks/useFloatingActionButtonDrag";
 import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, effects, radii } from "@/theme";
@@ -26,14 +31,28 @@ import {
 
 const CHATBOT_AVATAR = require("../../../../assets/images/chibi/goat-4.gif");
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+const LONG_PRESS_DURATION = 450;
 
 export function ChatbotFab({
   onPress,
   onSelectAction,
+  draggable = false,
 }: {
   onPress?: () => void;
   onSelectAction?: (href: string) => void;
+  draggable?: boolean;
 }) {
+  const {
+    ref: dragRef,
+    onLayout: onDragLayout,
+    gesture: dragGesture,
+    offset: dragOffset,
+    animatedStyle: dragStyle,
+  } = useFloatingActionButtonDrag(draggable);
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const menuDirection = useSharedValue(-1);
+  const menuSide = useSharedValue(-1);
   const reducedMotion = useReducedMotion();
   const floatY = useSharedValue(0);
   const pressScale = useSharedValue(1);
@@ -98,7 +117,8 @@ export function ChatbotFab({
 
   const gesture = useMemo(() => {
     const tapGesture = Gesture.Tap()
-      .maxDuration(195)
+      .maxDuration(LONG_PRESS_DURATION)
+      .maxDistance(FAB_DRAG_DISTANCE)
       .onBegin(() => {
         pressScale.set(
           withTiming(0.95, {
@@ -124,8 +144,13 @@ export function ChatbotFab({
       });
 
     const holdPanGesture = Gesture.Pan()
-      .activateAfterLongPress(200)
+      .activateAfterLongPress(LONG_PRESS_DURATION)
+      .maxPointers(1)
       .onStart(() => {
+        const centerY = height * 0.86 - 42 + dragOffset.get().y;
+        menuDirection.set(centerY - 244 < insets.top ? 1 : -1);
+        const centerX = width - 16 - 42 + dragOffset.get().x;
+        menuSide.set(centerX < width / 2 ? 1 : -1);
         selectedIndex.set(-1);
         pressScale.set(
           withSpring(1.06, {
@@ -145,8 +170,8 @@ export function ChatbotFab({
       })
       .onUpdate((event) => {
         const nextIndex = resolveRadialSelection(
-          event.translationX,
-          event.translationY,
+          event.translationX * -menuSide.get(),
+          event.translationY * -menuDirection.get(),
         );
         if (nextIndex !== selectedIndex.get()) {
           selectedIndex.set(nextIndex);
@@ -197,8 +222,15 @@ export function ChatbotFab({
         scheduleOnRN(handleCloseMenu);
       });
 
-    return Gesture.Race(tapGesture, holdPanGesture);
+    return Gesture.Race(dragGesture, holdPanGesture, tapGesture);
   }, [
+    dragGesture,
+    dragOffset,
+    height,
+    width,
+    insets.top,
+    menuDirection,
+    menuSide,
     handleCloseMenu,
     handleCommitAction,
     handleOpenMenu,
@@ -215,16 +247,29 @@ export function ChatbotFab({
         openProgress={openProgress}
         selectedIndex={selectedIndex}
         isOpen={menuOpen}
+        dragOffset={dragOffset}
+        direction={menuDirection}
+        side={menuSide}
       />
       <GestureDetector gesture={gesture}>
         <Animated.View
+          ref={dragRef} onLayout={onDragLayout}
           accessibilityRole="button"
           accessibilityLabel="Trợ lý ảo"
-          accessibilityHint="Nhấn để mở hỗ trợ, hoặc nhấn giữ và kéo để chọn nhanh"
+          accessibilityHint={
+            draggable
+              ? "Nhấn để mở hỗ trợ, kéo để di chuyển, hoặc nhấn giữ để chọn nhanh"
+              : "Nhấn để mở hỗ trợ, hoặc nhấn giữ và kéo để chọn nhanh"
+          }
+          accessibilityActions={[{ name: "activate" }]}
+          onAccessibilityAction={() => handlePress()}
           testID="tabs-chatbot-fab"
-          style={[styles.wrapper, containerAnimatedStyle]}
+          style={[styles.wrapper, dragStyle]}
         >
-          <View pointerEvents="none" style={styles.fabContent}>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.fabContent, containerAnimatedStyle]}
+          >
             <FloatingActionButton
               imageSource={CHATBOT_AVATAR}
               imageSize={80}
@@ -237,7 +282,7 @@ export function ChatbotFab({
                 AI
               </ThemedText>
             </View>
-          </View>
+          </Animated.View>
         </Animated.View>
       </GestureDetector>
     </>
@@ -248,7 +293,7 @@ const styles = StyleSheet.create({
   wrapper: {
     position: "absolute",
     bottom: "14%",
-    right: "5%",
+    right: 16,
     width: 84,
     height: 84,
     alignItems: "center",

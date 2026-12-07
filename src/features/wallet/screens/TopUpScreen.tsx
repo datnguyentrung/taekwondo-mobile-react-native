@@ -7,7 +7,7 @@ import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { Permission, useCan } from "@/features/authorization";
 import { selectCurrentPersonId, selectCurrentUserId, useAuthStore } from "@/features/authentication/store/auth.store";
 import { BeltLabel, PersonStatusLabel } from "@/features/person/constants/person.constants";
-import { usePerson } from "@/features/person/queries/personQueries";
+import { useWalletPerson } from "../hooks/useWalletPerson";
 import type { StudentRouteProps, StudentSummaryView } from "@/features/student-commerce/types";
 import { getApiErrorCode, getApiErrorMessage, getHttpErrorStatus } from "@/infrastructure/http/httpError";
 import type { MobileUploadFile } from "@/infrastructure/http/http.types";
@@ -46,14 +46,13 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
   const targetPersonId = studentCode ?? activePersonId ?? undefined;
   const isDirect = mode === "STAFF_DIRECT";
   const canCreate = useCan(isDirect ? Permission.WALLET_TOP_UP_DIRECT_CREATE : Permission.WALLET_TOP_UP_REQUEST_CREATE);
-  const permittedPersonId = canCreate ? targetPersonId : undefined;
-  const personQuery = usePerson(permittedPersonId);
-  const walletQuery = useWalletByPerson(permittedPersonId);
+  const personQuery = useWalletPerson(studentCode, studentCode ? "admin-student" : "account", canCreate);
+  const walletQuery = useWalletByPerson(canCreate ? personQuery.data?.personId : undefined);
   const myRequests = useMyTopUpRequests(!isDirect && canCreate);
   const submitTopUp = useSubmitTopUpRequest();
   const { refreshing, onRefresh } = useScreenRefresh([
-    personQuery,
-    walletQuery,
+    personQuery.personIdentifier ? personQuery : null,
+    ...(studentCode && personQuery.data ? [walletQuery] : []),
     ...(!isDirect ? [myRequests] : []),
   ]);
 
@@ -204,8 +203,8 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
             accessibilityRole="button"
             accessibilityLabel="Tải lại thông tin ví"
             onPress={() => {
-              void personQuery.refetch();
-              void walletQuery.refetch();
+              if (personQuery.personIdentifier) void personQuery.refetch();
+              if (studentCode && personQuery.data) void walletQuery.refetch();
             }}
           >
             <ThemedText type="action" style={styles.primaryText}>

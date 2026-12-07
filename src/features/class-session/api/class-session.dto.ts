@@ -54,6 +54,10 @@ export interface SessionSimpleResponse {
 }
 
 export interface ClassSessionCalendarResponse {
+  participationStatus?: 'EXPECTED' | 'EXCUSED' | 'CANCELLED';
+  participationSource?: string;
+  leaveRequestId?: string | null;
+  relatedSessionId?: string | null;
   classSessionId: string;
   courseId: string;
   courseName: string;

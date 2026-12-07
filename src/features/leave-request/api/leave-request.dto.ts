@@ -51,6 +51,10 @@ export interface LeaveRequestResponse {
   makeupClassSession: SessionResponse | null;
   studentEnrollmentId: string | null;
   trainingPlanLabel: string | null;
+  leaveLocationName?: string | null;
+  leaveSessionType?: string | null;
+  makeupLocationName?: string | null;
+  makeupSessionType?: string | null;
   purpose: LeaveRequestPurpose;
   reason: string;
   acceptForfeit: boolean;
@@ -72,10 +76,16 @@ export interface LeaveRequestSimpleResponse {
   acceptForfeit: boolean;
   status: LeaveRequestStatus;
   reviewedAt: string | null;
+  createdAt?: string | null;
 }
 
 export interface LeaveRequestListParams {
+  status?: LeaveRequestStatus;
   page?: number;
   size?: number;
   sort?: string | string[];
+}
+
+export interface LeaveRequestPendingCountResponse {
+  pendingCount: number;
 }

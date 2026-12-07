@@ -153,6 +153,11 @@ export default function ActivitiesScreen() {
         return;
       }
 
+      if (action.id === "leave-request-review") {
+        router.push("/admin/leave-requests" as Href);
+        return;
+      }
+
       if (action.id === "student-list") {
         router.push("/students" as Href);
         return;

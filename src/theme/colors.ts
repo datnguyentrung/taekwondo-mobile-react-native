@@ -57,6 +57,7 @@ export const colorPrimitives = {
   amber: {
     100: "#FFFBEB",
     500: "#F59E0B",
+    700: "#B45309",
   },
   blueStatus: {
     100: "#EFF6FF",

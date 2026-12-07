@@ -1,6 +1,7 @@
 import type { ActivitiesActionGroup } from "@/features/activities/domain/activities.types";
 import { Permission } from "@/features/authorization";
 import {
+  BillCheck,
   BookOpen,
   Building,
   CalendarTick,
@@ -55,6 +56,12 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         id: "course-list",
         label: "Khóa học",
         icon: <BookOpen />,
+      },
+      {
+        id: "leave-request-review",
+        label: "Duyệt đơn xin nghỉ",
+        icon: <BillCheck />,
+        requiredPermissions: [Permission.LEAVE_REQUEST_REVIEW],
       },
     ],
   },
