@@ -1,9 +1,11 @@
 import { javaApi } from "@/infrastructure/http/httpClient";
+import type { MarketingContentType } from "@/contract/java-enums";
 import type { PageResponse } from "@/infrastructure/http/pagination.types";
 export type SocialPlatform = "FACEBOOK" | "TIKTOK" | "INSTAGRAM" | "YOUTUBE";
 export interface SocialAccount {
  marketingSocialAccountId: string; platform: SocialPlatform; externalAccountId: string;
- displayName: string; marketingTeamIds: string[]; hasToken: boolean; active: boolean; version: number;
+ displayName: string; marketingTeamIds: string[]; hasToken: boolean; active: boolean;
+ updatedAt?: string | null; version: number;
 }
 export interface SocialAccountInput {
  platform: SocialPlatform; externalAccountId: string; displayName: string; marketingTeamIds: string[]; accessToken?: string;
@@ -23,13 +25,16 @@ export interface InspectTokenResult {
 export interface MarketingTeamOption { marketingTeamId: string; name: string; }
 export interface ResolvedPost { externalPostId: string; canonicalUrl: string; title: string | null; publishedAt: string; thumbnailUrl: string | null; }
 export interface ContentCreateInput {
- canonicalUrl: string; externalPostId?: string; contentType: string; title?: string; publishedAt?: string;
- marketingTeamId: string | null; marketingSocialAccountId: string; primaryUserId: string;
- contributorUserIds: string[]; note?: string;
+ canonicalUrl: string; externalPostId?: string; contentType: MarketingContentType; title?: string; publishedAt?: string;
+ marketingTeamId: string | null; marketingSocialAccountId: string; primaryUserId: string; primaryPersonId: string;
+ contributors: { userId: string; personId: string }[]; note?: string;
 }
 export const socialAccountsApi = {
  async list(params: { page: number; size: number; teamId?: string; active?: boolean; keyword?: string; platform?: SocialPlatform }, signal?: AbortSignal) {
   return (await javaApi.get<PageResponse<SocialAccount>>("/marketing/social-accounts", { params, signal })).data;
+ },
+ async get(id: string, signal?: AbortSignal) {
+  return (await javaApi.get<SocialAccount>(`/marketing/social-accounts/${id}`, { signal })).data;
  },
  async teams(params: {page: number; size: number}, signal?: AbortSignal) {
   return (await javaApi.get<PageResponse<MarketingTeamOption>>("/marketing/teams", {params, signal})).data;

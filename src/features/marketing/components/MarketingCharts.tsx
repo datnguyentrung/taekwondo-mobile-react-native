@@ -3,6 +3,7 @@ import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from "react-native
 
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, hexToRgba, radii } from "@/theme";
+import { contentGrowthScale, formatViewTick, isValidViewCount } from "../domain/contentGrowthScale";
 import type {
   ContentGrowthPoint,
   EnrollmentTrendPoint,
@@ -16,131 +17,53 @@ const CHART_COLORS = {
   grid: hexToRgba(Colors.light.divider, 0.55),
 };
 
-export function EnrollmentTrendLineChart({
-  data,
-}: {
-  data: EnrollmentTrendPoint[];
-}) {
+/** Font size 10: reserve up to 7px per character plus the label/grid gap. */
+function countAxisPadding(ticks: number[]) {
+  return Math.max(36, ...ticks.map(tick => formatViewTick(tick).length * 7 + 10));
+}
+
+export function EnrollmentTrendLineChart({ data }: { data: EnrollmentTrendPoint[] }) {
   const { width } = useWindowDimensions();
   const chartWidth = Math.max(260, Math.min(width - 72, 560));
   const chartHeight = 180;
-  const padLeft = 28;
-  const padRight = 14;
-  const padTop = 14;
-  const padBottom = 26;
+  const series = [
+    { key: 'enrolled', label: 'Ghi danh', color: CHART_COLORS.enrolled },
+    { key: 'trial', label: 'Tập thử', color: CHART_COLORS.trial },
+    { key: 'paid', label: 'Đã đóng phí', color: CHART_COLORS.paid },
+  ] as const;
+  const values = data.flatMap(row => series.map(item => row[item.key])).filter(isValidViewCount);
+  const { max, ticks } = contentGrowthScale(values);
+  const padLeft = countAxisPadding(ticks);
+  const padRight = 14, padTop = 14, padBottom = 26;
   const plotW = chartWidth - padLeft - padRight;
   const plotH = chartHeight - padTop - padBottom;
+  const getX = (i: number) => data.length <= 1 ? padLeft + plotW / 2 : padLeft + i / (data.length - 1) * plotW;
+  const getY = (value: number) => padTop + plotH - value / max * plotH;
+  if (!values.length) return <ThemedText type="bodySmall">Chưa có dữ liệu tuyển sinh.</ThemedText>;
 
-  const maxValue = 28;
-  const yTicks = [0, 7, 14, 21, 28];
-
-  const getX = (index: number) =>
-    data.length <= 1 ? padLeft + plotW / 2 : padLeft + (index / (data.length - 1)) * plotW;
-  const getY = (val: number) => padTop + plotH - (Math.min(val, maxValue) / maxValue) * plotH;
-
-  const buildPoints = (selector: (item: EnrollmentTrendPoint) => number) =>
-    data.map((d, i) => `${getX(i)},${getY(selector(d))}`).join(" ");
-
-  return (
-    <View style={styles.chartCard}>
-      <Svg width={chartWidth} height={chartHeight}>
-        {yTicks.map((tick) => {
-          const y = getY(tick);
-          return (
-            <Line
-              key={`grid-${tick}`}
-              x1={padLeft}
-              y1={y}
-              x2={chartWidth - padRight}
-              y2={y}
-              stroke={CHART_COLORS.grid}
-              strokeDasharray="3,3"
-              strokeWidth={1}
-            />
-          );
-        })}
-
-        {yTicks.map((tick) => (
-          <SvgText
-            key={`label-${tick}`}
-            x={padLeft - 6}
-            y={getY(tick) + 4}
-            fontSize={10}
-            fill={Colors.light.textSecondary}
-            textAnchor="end"
-          >
-            {tick}
-          </SvgText>
-        ))}
-
-        {data.map((d, i) => (
-          <SvgText
-            key={`x-${d.label}`}
-            x={getX(i)}
-            y={chartHeight - 6}
-            fontSize={10}
-            fill={Colors.light.textSecondary}
-            textAnchor="middle"
-          >
-            {d.label}
-          </SvgText>
-        ))}
-
-        <Polyline
-          points={buildPoints((d) => d.enrolled)}
-          fill="none"
-          stroke={CHART_COLORS.enrolled}
-          strokeWidth={2}
-        />
-        <Polyline
-          points={buildPoints((d) => d.trial)}
-          fill="none"
-          stroke={CHART_COLORS.trial}
-          strokeWidth={2}
-        />
-        <Polyline
-          points={buildPoints((d) => d.paid)}
-          fill="none"
-          stroke={CHART_COLORS.paid}
-          strokeWidth={2}
-        />
-
-        {data.map((d, i) => (
-          <Circle
-            key={`c-enr-${i}`}
-            cx={getX(i)}
-            cy={getY(d.enrolled)}
-            r={3.5}
-            fill={CHART_COLORS.enrolled}
-          />
-        ))}
-        {data.map((d, i) => (
-          <Circle
-            key={`c-tri-${i}`}
-            cx={getX(i)}
-            cy={getY(d.trial)}
-            r={3.5}
-            fill={CHART_COLORS.trial}
-          />
-        ))}
-        {data.map((d, i) => (
-          <Circle
-            key={`c-paid-${i}`}
-            cx={getX(i)}
-            cy={getY(d.paid)}
-            r={3.5}
-            fill={CHART_COLORS.paid}
-          />
-        ))}
-      </Svg>
-
-      <View style={styles.legendRow}>
-        <LegendDot color={CHART_COLORS.enrolled} label="Ghi danh" />
-        <LegendDot color={CHART_COLORS.trial} label="Tập thử" />
-        <LegendDot color={CHART_COLORS.paid} label="Đã đóng phí" />
-      </View>
-    </View>
-  );
+  return <View style={styles.chartCard}>
+    <Svg width={chartWidth} height={chartHeight}>
+      {ticks.map(tick => <Line key={tick} x1={padLeft} x2={chartWidth - padRight} y1={getY(tick)} y2={getY(tick)} stroke={CHART_COLORS.grid} strokeDasharray="3,3" strokeWidth={1} />)}
+      {ticks.map(tick => <SvgText key={tick} x={padLeft - 6} y={getY(tick) + 4} fontSize={10} fill={Colors.light.textSecondary} textAnchor="end">{formatViewTick(tick)}</SvgText>)}
+      {data.map((row, i) => <SvgText key={i} x={getX(i)} y={chartHeight - 6} fontSize={10} fill={Colors.light.textSecondary} textAnchor="middle">{row.label}</SvgText>)}
+      {series.map(item => {
+        // Missing values break only their own series, without erasing other metrics.
+        const segments: { x: number; y: number; val: number }[][] = [];
+        data.forEach((row, i) => {
+          const val = row[item.key];
+          if (!isValidViewCount(val)) { if (segments.at(-1)?.length) segments.push([]); return; }
+          if (!segments.length) segments.push([]);
+          segments[segments.length - 1].push({ x: getX(i), y: getY(val), val });
+        });
+        return segments.flatMap((segment, i) => [
+          segment.length > 1 ? <Polyline key={item.key + '-line-' + i} points={segment.map(p => p.x + ',' + p.y).join(' ')} fill="none" stroke={item.color} strokeWidth={2} /> : null,
+          ...segment.map((point, j) => <Circle key={item.key + '-' + i + '-' + j} cx={point.x} cy={point.y} r={3.5} fill={item.color} />),
+          ...segment.map((point, j) => <SvgText key={item.key + '-val-' + i + '-' + j} x={point.x} y={Math.max(12, point.y - 8)} fontSize={10} fontWeight="600" fill={item.color} textAnchor="middle">{formatViewTick(point.val)}</SvgText>),
+        ]);
+      })}
+    </Svg>
+    <View style={styles.legendRow}>{series.map(item => <LegendDot key={item.key} color={item.color} label={item.label} />)}</View>
+  </View>;
 }
 
 export function ContentGrowthLineChart({
@@ -151,23 +74,22 @@ export function ContentGrowthLineChart({
   const { width } = useWindowDimensions();
   const chartWidth = Math.max(260, Math.min(width - 72, 560));
   const chartHeight = 180;
-  const padLeft = 36;
+  const validData = data.filter((d): d is ContentGrowthPoint & { views: number } => isValidViewCount(d.views));
+  const { max: maxViews, ticks: yTicks } = contentGrowthScale(validData.map(d => d.views));
+  const padLeft = countAxisPadding(yTicks);
   const padRight = 14;
   const padTop = 14;
   const padBottom = 26;
   const plotW = chartWidth - padLeft - padRight;
   const plotH = chartHeight - padTop - padBottom;
 
-  data=data.filter(d=>d.views!==null);
-  if(!data.length)return <ThemedText type="bodySmall">Chưa có dữ liệu lượt xem.</ThemedText>;
-  const maxViews = Math.max(20000, ...data.map((d) => d.views??0));
-  const yTicks = [0, 5000, 10000, 15000, 20000];
+  if(!validData.length)return <ThemedText type="bodySmall">Chưa có dữ liệu lượt xem.</ThemedText>;
 
   const getX = (index: number) =>
-    data.length <= 1 ? padLeft + plotW / 2 : padLeft + (index / (data.length - 1)) * plotW;
+    validData.length <= 1 ? padLeft + plotW / 2 : padLeft + (index / (validData.length - 1)) * plotW;
   const getY = (val: number) => padTop + plotH - (Math.min(val, maxViews) / maxViews) * plotH;
 
-  const points = data.map((d, i) => `${getX(i)},${getY(d.views??0)}`).join(" ");
+  const points = validData.map((d, i) => `${getX(i)},${getY(d.views)}`).join(" ");
 
   return (
     <View style={styles.chartCard}>
@@ -197,13 +119,13 @@ export function ContentGrowthLineChart({
             fill={Colors.light.textSecondary}
             textAnchor="end"
           >
-            {tick === 0 ? "0" : `${tick / 1000} N`}
+            {formatViewTick(tick)}
           </SvgText>
         ))}
 
-        {data.map((d, i) => (
+        {validData.map((d, i) => (
           <SvgText
-            key={`cx-${d.date}`}
+            key={`cx-${d.date}-${i}`}
             x={getX(i)}
             y={chartHeight - 6}
             fontSize={10}
@@ -214,7 +136,7 @@ export function ContentGrowthLineChart({
           </SvgText>
         ))}
 
-        {data.length > 1 ? (
+        {validData.length > 1 ? (
           <Polyline
             points={points}
             fill="none"
@@ -223,14 +145,27 @@ export function ContentGrowthLineChart({
           />
         ) : null}
 
-        {data.map((d, i) => (
+        {validData.map((d, i) => (
           <Circle
             key={`cdot-${i}`}
             cx={getX(i)}
-            cy={getY(d.views??0)}
+            cy={getY(d.views)}
             r={3.5}
             fill={Colors.light.info}
           />
+        ))}
+        {validData.map((d, i) => (
+          <SvgText
+            key={`cval-${i}`}
+            x={getX(i)}
+            y={Math.max(12, getY(d.views) - 8)}
+            fontSize={10}
+            fontWeight="600"
+            fill={Colors.light.text}
+            textAnchor="middle"
+          >
+            {formatViewTick(d.views)}
+          </SvgText>
         ))}
       </Svg>
     </View>
@@ -238,26 +173,29 @@ export function ContentGrowthLineChart({
 }
 
 export function StaffMonthlyBarChart({
-  data,
+  data: rawData,
 }: {
   data: StaffMonthlyTrendPoint[];
 }) {
   const { width } = useWindowDimensions();
   const chartWidth = Math.max(260, Math.min(width - 72, 560));
   const chartHeight = 180;
-  const padLeft = 28;
+  const data = rawData.filter(d => isValidViewCount(d.paidCount));
+  const { max: maxVal, ticks: yTicks } = contentGrowthScale(data.map(d => d.paidCount));
+  const padLeft = countAxisPadding(yTicks);
   const padRight = 10;
   const padTop = 14;
   const padBottom = 26;
   const plotW = chartWidth - padLeft - padRight;
   const plotH = chartHeight - padTop - padBottom;
 
-  const maxVal = 16;
-  const yTicks = [0, 4, 8, 12, 16];
+
   const slotW = plotW / Math.max(1, data.length);
   const barW = Math.min(34, slotW * 0.62);
 
   const getY = (val: number) => padTop + plotH - (Math.min(val, maxVal) / maxVal) * plotH;
+
+  if (!data.length) return <ThemedText type="bodySmall">Chưa có dữ liệu đóng phí theo tháng.</ThemedText>;
 
   return (
     <View style={styles.chartCard}>
@@ -287,14 +225,14 @@ export function StaffMonthlyBarChart({
             fill={Colors.light.textSecondary}
             textAnchor="end"
           >
-            {tick}
+            {formatViewTick(tick)}
           </SvgText>
         ))}
 
         {data.map((d, i) => {
           const barX = padLeft + i * slotW + (slotW - barW) / 2;
           const barY = getY(d.paidCount);
-          const barH = Math.max(4, padTop + plotH - barY);
+          const barH = padTop + plotH - barY;
           return (
             <Rect
               key={`bar-${d.month}`}
@@ -321,6 +259,126 @@ export function StaffMonthlyBarChart({
           </SvgText>
         ))}
       </Svg>
+    </View>
+  );
+}
+
+export function ChannelViewsTrendChart({
+  data: rawData,
+}: {
+  data: { label: string; views: number }[];
+}) {
+  const { width } = useWindowDimensions();
+  const data = rawData.filter(d => isValidViewCount(d.views));
+  if (data.length === 0) {
+    return (
+      <View style={styles.chartCard}>
+        <ThemedText type="bodySmall" style={{ color: Colors.light.textSecondary }}>
+          Chưa có dữ liệu lượt xem trong khoảng thời gian này.
+        </ThemedText>
+      </View>
+    );
+  }
+
+  const chartWidth = Math.max(260, Math.min(width - 64, 560));
+  const chartHeight = 190;
+  const { max: maxTick, ticks: yTicks } = contentGrowthScale(data.map(d => d.views));
+  const padLeft = countAxisPadding(yTicks);
+  const padRight = 14;
+  const padTop = 14;
+  const padBottom = 26;
+  const plotW = chartWidth - padLeft - padRight;
+  const plotH = chartHeight - padTop - padBottom;
+
+
+  const getX = (index: number) =>
+    data.length <= 1 ? padLeft + plotW / 2 : padLeft + (index / (data.length - 1)) * plotW;
+  const getY = (val: number) =>
+    padTop + plotH - (Math.min(Math.max(0, val), maxTick) / maxTick) * plotH;
+
+  const points = data.map((d, i) => `${getX(i)},${getY(d.views)}`).join(" ");
+
+  return (
+    <View style={styles.chartCard}>
+      <Svg width={chartWidth} height={chartHeight}>
+        {yTicks.map((tick) => {
+          const y = getY(tick);
+          return (
+            <Line
+              key={`chgrid-${tick}`}
+              x1={padLeft}
+              y1={y}
+              x2={chartWidth - padRight}
+              y2={y}
+              stroke={CHART_COLORS.grid}
+              strokeDasharray="3,3"
+              strokeWidth={1}
+            />
+          );
+        })}
+
+        {yTicks.map((tick) => (
+          <SvgText
+            key={`chlabel-${tick}`}
+            x={padLeft - 6}
+            y={getY(tick) + 4}
+            fontSize={10}
+            fill={Colors.light.textSecondary}
+            textAnchor="end"
+          >
+            {formatViewTick(tick)}
+          </SvgText>
+        ))}
+
+        {data.map((d, i) => (
+          <SvgText
+            key={`chx-${d.label}-${i}`}
+            x={getX(i)}
+            y={chartHeight - 6}
+            fontSize={10}
+            fill={Colors.light.textSecondary}
+            textAnchor="middle"
+          >
+            {d.label}
+          </SvgText>
+        ))}
+
+        {data.length > 1 ? (
+          <Polyline
+            points={points}
+            fill="none"
+            stroke={Colors.light.info}
+            strokeWidth={2}
+          />
+        ) : null}
+
+        {data.map((d, i) => (
+          <Circle
+            key={`chdot-${i}`}
+            cx={getX(i)}
+            cy={getY(d.views)}
+            r={3.5}
+            fill={Colors.light.info}
+          />
+        ))}
+        {data.map((d, i) => (
+          <SvgText
+            key={`chval-${i}`}
+            x={getX(i)}
+            y={Math.max(12, getY(d.views) - 8)}
+            fontSize={10}
+            fontWeight="600"
+            fill={Colors.light.text}
+            textAnchor="middle"
+          >
+            {formatViewTick(d.views)}
+          </SvgText>
+        ))}
+      </Svg>
+
+      <View style={styles.legendRow}>
+        <LegendDot color={Colors.light.info} label="Lượt xem phát sinh" />
+      </View>
     </View>
   );
 }

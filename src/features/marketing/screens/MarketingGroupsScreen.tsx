@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { AddCircle, ChevronRight, Users2 } from "reicon-react-native";
+import { useRouter, type Href } from "expo-router";
 
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
@@ -20,6 +21,7 @@ import { MarketingProgressBar } from "../components/MarketingPrimitives";
 import { useMarketingStore } from "../store/marketing.store";
 
 export function MarketingGroupsScreen() {
+  const router = useRouter();
   const groups = useMarketingStore((s) => s.groups);
   const staff = useMarketingStore((s) => s.staff);
   const isLoading = useMarketingStore((s) => s.isLoading);
@@ -68,7 +70,15 @@ export function MarketingGroupsScreen() {
             : 0;
 
         return (
-          <View key={group.id} style={styles.groupCard}>
+          <Pressable
+            key={group.id}
+            accessibilityRole="button"
+            onPress={() => router.push(`/marketing/groups/${group.id}` as Href)}
+            style={({ pressed }) => [
+              styles.groupCard,
+              activeEffect(pressed, "pressedScale"),
+            ]}
+          >
             <View style={styles.groupHeader}>
               <View style={styles.groupIconBox}>
                 <AppIcon
@@ -121,7 +131,7 @@ export function MarketingGroupsScreen() {
                 height={6}
               />
             </View>
-          </View>
+          </Pressable>
         );
       })}
 

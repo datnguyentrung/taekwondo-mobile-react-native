@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import {
   Eye,
   Heart,
@@ -21,7 +21,6 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { AdminEmptyState } from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
-import { DeclareContentSheet } from "../components/DeclareContentSheet";
 import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
 import { formatCompactVi } from "../components/MarketingPrimitives";
 import {
@@ -49,7 +48,6 @@ export function PublishedContentsScreen() {
   const fetchContents = useMarketingStore((s) => s.fetchContents);
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [declareSheetOpen, setDeclareSheetOpen] = useState(false);
   const [period, setPeriod] = useState<MarketingTimePeriod>("this_week");
   const [platformFilter, setPlatformFilter] = useState<ContentPlatform | "all">("all");
   const [sortFilter, setSortFilter] = useState<ContentSortFilter>("all");
@@ -95,7 +93,7 @@ export function PublishedContentsScreen() {
             icon={<Plus />}
             label="Khai báo"
             accessibilityLabel="Khai báo nội dung mới"
-            onPress={() => setDeclareSheetOpen(true)}
+            onPress={() => router.push("/marketing/content/create" as Href)}
           />
         }
         contentContainerStyle={styles.scrollContent}
@@ -115,11 +113,19 @@ export function PublishedContentsScreen() {
                 ]}
               >
                 <View style={styles.thumbBox}>
-                  <AppIcon
-                    icon={<VideoPlay />}
-                    size={24}
-                    color={Colors.light.textSecondary}
-                  />
+                  {item.thumbnailUrl ? (
+                    <Image
+                      source={{ uri: item.thumbnailUrl }}
+                      style={styles.thumbImage}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <AppIcon
+                      icon={<VideoPlay />}
+                      size={24}
+                      color={Colors.light.textSecondary}
+                    />
+                  )}
                 </View>
                 <View style={styles.contentBody}>
                   <ThemedText type="featureLabel" numberOfLines={2}>
@@ -148,10 +154,7 @@ export function PublishedContentsScreen() {
         )}
       </StackScreenLayout>
 
-      <DeclareContentSheet
-        visible={declareSheetOpen}
-        onClose={() => setDeclareSheetOpen(false)}
-      />
+
 
       <MarketingFilterSheet
         visible={filterSheetOpen}
@@ -234,6 +237,7 @@ const styles = StyleSheet.create({
   },
   contentCard: {
     flexDirection: "row",
+    alignItems: "center",
     gap: 12,
     backgroundColor: Colors.light.surface,
     borderRadius: radii.lg,
@@ -250,6 +254,11 @@ const styles = StyleSheet.create({
     backgroundColor: hexToRgba(Colors.light.divider, 0.25),
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  thumbImage: {
+    width: "100%",
+    height: "100%",
   },
   contentBody: {
     flex: 1,

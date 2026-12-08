@@ -1,8 +1,15 @@
+import { allMarketingPages, fetchMarketingRoster } from "../services/marketingRoster";
 import { create } from "zustand";
+import { type InfiniteData } from "@tanstack/react-query";
+import { queryClient } from "@/infrastructure/query/queryClient";
+import type { PageResponse } from "@/infrastructure/http/pagination.types";
+import { useAuthStore } from "@/features/authentication/store/auth.store";
+import type { MarketingTeamOption } from "../api/socialAccounts.api";
 import type { MarketingTeamMemberRole } from "@/contract/java-enums";
 import {
   marketingApi,
   type MarketingDashboardParams,
+  type MarketingTeamMemberResponse,
 } from "../api/marketing.api";
 import {
   mapAlertDtoToItem,
@@ -20,6 +27,8 @@ import type {
 } from "../domain/marketing.types";
 
 interface MarketingStoreState {
+  membersByTeam: Record<string, MarketingTeamMemberResponse[]>;
+  cacheTeamMembers: (teamId: string, members: MarketingTeamMemberResponse[]) => void;
   isLoading: boolean;
   error: string | null;
   monthlyPaidCount: number;
@@ -34,6 +43,7 @@ interface MarketingStoreState {
   groupsTotalCount: number;
   isGroupsLoading: boolean;
   groupsError: string | null;
+  groupsParams: { keyword?: string; status?: string };
   alertRules: AlertRuleConfig[];
 
   fetchOverview: (params?: MarketingDashboardParams) => Promise<void>;
@@ -44,11 +54,13 @@ interface MarketingStoreState {
     size?: number;
   }) => Promise<void>;
   fetchContents: () => Promise<void>;
+  cacheContent: (response: Record<string, any>) => void;
   fetchStaff: (params?: MarketingDashboardParams) => Promise<void>;
   fetchLeads: () => Promise<void>;
   addStaffMember: (input: {
     teamId: string;
     userId: string;
+    personId: string;
     role: MarketingTeamMemberRole;
   }) => Promise<void>;
   createTeam: (input: { name: string; description?: string }) => Promise<void>;
@@ -61,6 +73,7 @@ interface MarketingStoreState {
 }
 
 export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
+  membersByTeam: {},
   isLoading: false,
   error: null,
   monthlyPaidCount: 0,
@@ -75,7 +88,30 @@ export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
   groupsTotalCount: 0,
   isGroupsLoading: false,
   groupsError: null,
+  groupsParams: {},
   alertRules: [],
+
+  cacheTeamMembers: (teamId, members) => {
+    set(state => {
+      const membersByTeam = {...state.membersByTeam, [teamId]: members.filter(m => !m.leftAt)};
+      const leader = membersByTeam[teamId].find(m => m.role === "LEADER");
+      const groups = state.groups.map(group => group.id === teamId ? {...group,
+        memberCount: membersByTeam[teamId].length, leaderId: leader?.userId ?? "",
+        leaderName: leader?.fullName ?? "Chưa phân công"} : group);
+      const users = new Map<string, MarketingStaffMember>();
+      for (const [id, rows] of Object.entries(membersByTeam)) {
+        for (const member of rows) {
+          const prior = users.get(member.userId);
+          const name = groups.find(g => g.id === id)?.name ?? id;
+          if (prior) { prior.groupIds?.push(id); prior.groupName += ", " + name; }
+          else users.set(member.userId, {...(state.staff.find(item => item.id === member.userId)
+            ?? mapUserPerformanceDtoToStaff({userId: member.userId})),
+            name: member.fullName || member.userId, groupId: id, groupIds: [id], groupName: name});
+        }
+      }
+      return {membersByTeam, groups, staff: [...users.values()]};
+    });
+  },
 
   fetchOverview: async (params) => {
     set({ isLoading: true, error: null });
@@ -86,10 +122,10 @@ export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
       ]);
       set({
         isLoading: false,
-        monthlyPaidCount: Number(overview?.monthlyPaidCount ?? overview?.paidCount ?? get().monthlyPaidCount),
-        monthlyPaidTarget: Number(overview?.monthlyPaidTarget ?? overview?.paidTarget ?? get().monthlyPaidTarget),
-        weeklyContentDone: Number(overview?.weeklyContentDone ?? overview?.contentCount ?? get().weeklyContentDone),
-        weeklyContentTarget: Number(overview?.weeklyContentTarget ?? overview?.contentTarget ?? get().weeklyContentTarget),
+        monthlyPaidCount: overview.recruitment.paidEnrollmentCount,
+        monthlyPaidTarget: overview.recruitmentTarget ?? 0,
+        weeklyContentDone: overview.kpi.find(p => p.target.targetType === 'CONTENT_PUBLISHED' && p.target.periodType === 'WEEKLY')?.actualValue ?? 0,
+        weeklyContentTarget: overview.kpi.find(p => p.target.targetType === 'CONTENT_PUBLISHED' && p.target.periodType === 'WEEKLY')?.target.targetValue ?? 0,
         alerts: Array.isArray(alertsData) ? alertsData.map(mapAlertDtoToItem) : get().alerts,
       });
     } catch (err) {
@@ -98,17 +134,24 @@ export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
   },
 
   fetchGroups: async (params) => {
-    set({ isGroupsLoading: true, groupsError: null });
+    set({ isGroupsLoading: true, groupsError: null, groupsParams: params ?? {} });
     try {
-      const data = await marketingApi.getTeams({ page: 0, size: 50, ...params });
-      const list = Array.isArray(data) ? data : (data?.content ?? []);
+      const roster = await fetchMarketingRoster();
+      const list = roster.map(({team, members}) => {
+        const leader = members.find(member => member.role === "LEADER");
+        return {...team, memberCount: members.length, leaderId: leader?.userId, leaderName: leader?.fullName};
+      });
+      const data = { totalElements: list.length };
       const totalElements =
         !Array.isArray(data) && typeof data?.totalElements === "number"
           ? data.totalElements
           : list.length;
       set({
         isGroupsLoading: false,
-        groups: list.map(mapTeamDtoToGroup),
+        membersByTeam: Object.fromEntries(roster.map(entry => [entry.team.marketingTeamId, entry.members])),
+        groups: list.map(mapTeamDtoToGroup).filter(group =>
+          (!params?.keyword || group.name.toLowerCase().includes(params.keyword.trim().toLowerCase()))
+          && (!params?.status || group.status === params.status)),
         groupsTotalCount: params?.keyword?.trim()
           ? get().groupsTotalCount
           : totalElements,
@@ -135,12 +178,44 @@ export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
     }
   },
 
+  cacheContent: (response) => {
+    const item = mapContentDtoToItem(response);
+    set(state => ({ contents: state.contents.some(existing => existing.id === item.id)
+      ? state.contents.map(existing => existing.id === item.id ? item : existing)
+      : [item, ...state.contents] }));
+  },
+
   fetchStaff: async (params) => {
     set({ isLoading: true, error: null });
     try {
-      const data = await marketingApi.getUsersPerformance(params);
-      const list = Array.isArray(data) ? data : [];
-      set({ isLoading: false, staff: list.map(mapUserPerformanceDtoToStaff) });
+      const [roster, performance] = await Promise.all([
+        fetchMarketingRoster(),
+        allMarketingPages(page => marketingApi.getUsersPerformance({...params, page, size: 100})),
+      ]);
+      const metrics = new Map(performance.map(row => [String(row.subjectId ?? row.userId), row]));
+      const staffByUser = new Map<string, MarketingStaffMember>();
+      for (const {team, members} of roster) {
+        if (params?.teamId && String(params.teamId) !== team.marketingTeamId) continue;
+        for (const member of members) {
+          const existing = staffByUser.get(member.userId);
+          if (existing) {
+            existing.groupIds?.push(team.marketingTeamId);
+            existing.groupName += ", " + team.name;
+          } else {
+            staffByUser.set(member.userId, {
+              ...mapUserPerformanceDtoToStaff({...metrics.get(member.userId), userId: member.userId,
+                fullName: member.fullName, teamId: team.marketingTeamId, teamName: team.name}),
+              groupIds: [team.marketingTeamId],
+            });
+          }
+        }
+      }
+      set(state => ({ membersByTeam: Object.fromEntries(roster.map(entry => [entry.team.marketingTeamId, entry.members])), isLoading: false, staff: [...staffByUser.values()], groups: state.groups.map(group => {
+        const entry = roster.find(({team}) => team.marketingTeamId === group.id);
+        if (!entry) return group;
+        const leader = entry.members.find(member => member.role === "LEADER");
+        return {...group, memberCount: entry.members.length, leaderId: leader?.userId ?? "", leaderName: leader?.fullName ?? "Chưa phân công"};
+      }) }));
     } catch (err) {
       set({ isLoading: false, error: err instanceof Error ? err.message : "Không thể tải hiệu suất nhân sự" });
     }
@@ -158,17 +233,42 @@ export const useMarketingStore = create<MarketingStoreState>((set, get) => ({
     }
   },
 
-  addStaffMember: async ({ teamId, userId, role }) => {
-    await marketingApi.addTeamMember(teamId, { userId, role });
-    await Promise.all([get().fetchStaff(), get().fetchGroups()]);
+  addStaffMember: async ({ teamId, userId, personId, role }) => {
+    const response = await marketingApi.addTeamMember(teamId, { userId, personId, role });
+    const rows = get().membersByTeam[teamId] ?? [];
+    get().cacheTeamMembers(teamId, [...rows.filter(m => m.marketingTeamMemberId !== response.marketingTeamMemberId), response]);
   },
 
   createTeam: async ({ name, description }) => {
-    await marketingApi.createTeam({
+    const auth = useAuthStore.getState();
+    const queryKey = ["marketing-social-teams", auth.activeTenant?.tenantId, auth.user?.userId];
+    const response = await marketingApi.createTeam({
       name: name.trim(),
       description: description?.trim() || undefined,
     });
-    await get().fetchGroups();
+    const group = mapTeamDtoToGroup(response);
+    set(state => {
+      const exists = state.groups.some(item => item.id === group.id);
+      const matches = (!state.groupsParams.keyword || group.name.toLowerCase().includes(state.groupsParams.keyword.trim().toLowerCase()))
+        && (!state.groupsParams.status || group.status === state.groupsParams.status);
+      return {
+        groups: exists ? state.groups.map(item => item.id === group.id ? group : item)
+          : matches ? [group, ...state.groups] : state.groups,
+        groupsTotalCount: state.groupsTotalCount + (exists ? 0 : 1),
+      };
+    });
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueriesData<InfiniteData<PageResponse<MarketingTeamOption>, number>>({ queryKey }, old => {
+      if (!old?.pages.length) return old;
+      const exists = old.pages.some(page => page.content.some(team => team.marketingTeamId === group.id));
+      return { ...old, pages: old.pages.map((page, index) => {
+        const content = page.content.map(team => team.marketingTeamId === group.id ? { marketingTeamId: group.id, name: group.name } : team);
+        if (!exists && index === 0) content.unshift({ marketingTeamId: group.id, name: group.name });
+        const totalElements = page.totalElements + (exists ? 0 : 1);
+        const totalPages = Math.ceil(totalElements / page.pageSize);
+        return { ...page, content, totalElements, totalPages, last: page.pageNumber >= totalPages - 1, empty: content.length === 0 };
+      }) };
+    });
   },
 
   reassignLead: (leadId, staffId) => {

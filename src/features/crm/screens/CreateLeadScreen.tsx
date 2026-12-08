@@ -103,8 +103,13 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
         }
       : null,
   );
+  const [referrerPerson, setReferrerPerson] = useState<{
+    personId: string;
+    fullName: string;
+  } | null>(null);
 
   const [referrerPickerOpen, setReferrerPickerOpen] = useState(false);
+  const [referrerPersonPickerOpen, setReferrerPersonPickerOpen] = useState(false);
   const [sourcePickerOpen, setSourcePickerOpen] = useState(false);
   const [referrerSearch, setReferrerSearch] = useState("");
   const [debouncedReferrerSearch, setDebouncedReferrerSearch] = useState("");
@@ -138,7 +143,8 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
       email.trim() !== (original.email ?? "").trim() ||
       status !== (original.status ?? "NEW") ||
       currentNote !== originalNote ||
-      acquisitionSource !== (original.acquisitionSource ?? "DIRECT")
+      acquisitionSource !== (original.acquisitionSource ?? "DIRECT") ||
+      (referrer?.userId ?? null) !== (original.referredByUserId ?? null)
     );
   }, [
     acquisitionSource,
@@ -150,6 +156,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
     otherSelected,
     otherWish,
     phoneNumber,
+    referrer?.userId,
     selectedWishes,
     status,
   ]);
@@ -160,6 +167,33 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
     setPhoneNumber(lead.phoneNumber ?? "");
     setEmail(lead.email ?? "");
     setStatus(lead.status ?? "NEW");
+    setReferrer(
+      lead.referredByUserId
+        ? {
+            userId: lead.referredByUserId,
+            displayName:
+              referrersQuery.data?.content.find(
+                (u) => u.userId === lead.referredByUserId,
+              )?.persons?.[0]?.fullName ??
+              (lead.referredByUserId === currentUser?.userId
+                ? "Tôi"
+                : lead.referredByUserId),
+            phoneNumber: null,
+          }
+        : null,
+    );
+    setReferrerPerson(
+      lead.referredByPersonId
+        ? {
+            personId: lead.referredByPersonId,
+            fullName:
+              referrersQuery.data?.content
+                .find((u) => u.userId === lead.referredByUserId)
+                ?.persons?.find((p) => p.personId === lead.referredByPersonId)
+                ?.fullName ?? lead.referredByPersonId,
+          }
+        : null,
+    );
     const parsed = parseLeadNote(lead.note);
     setSelectedWishes(parsed.selectedWishes);
     setOtherSelected(parsed.otherSelected);
@@ -251,6 +285,8 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
             nextFollowUpAt: existing.nextFollowUpAt,
             lastContactedAt: existing.lastContactedAt,
             note: noteValue,
+            referredByUserId: referrer?.userId ?? null,
+            referredByPersonId: referrerPerson?.personId ?? null,
             convertedPersonId: existing.convertedPersonId,
             convertedAt: existing.convertedAt,
             acquisitionSource,
@@ -267,6 +303,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
           status: "NEW",
           note: noteValue,
           referredByUserId: referrer?.userId ?? null,
+          referredByPersonId: referrerPerson?.personId ?? null,
           acquisitionSource,
         });
         toast.show({ message: "Đã thêm ghi danh mới.", variant: "success" });
@@ -369,14 +406,26 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
             onChangeOtherWish={setOtherWish}
           />
 
-          {!isEditing ? (
-            <AdminPickerField
-              label="Người giới thiệu"
-              valueLabel={referrer?.displayName}
-              placeholder="Chọn người giới thiệu"
-              onPress={() => setReferrerPickerOpen(true)}
-            />
-          ) : null}
+          <AdminPickerField
+            label="Tài khoản người giới thiệu"
+            valueLabel={referrer?.displayName}
+            placeholder="Chọn tài khoản người giới thiệu"
+            onPress={() => setReferrerPickerOpen(true)}
+          />
+
+          <AdminPickerField
+            label="Hồ sơ người giới thiệu"
+            valueLabel={referrerPerson?.fullName}
+            placeholder={
+              referrer
+                ? "Chọn hồ sơ người giới thiệu"
+                : "Chọn tài khoản người giới thiệu trước"
+            }
+            onPress={() => {
+              if (!referrer) return;
+              setReferrerPersonPickerOpen(true);
+            }}
+          />
 
           <AdminPickerField
             label="Nền tảng tiếp cận"
@@ -432,7 +481,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
       </BottomSheetWindow>
       <BottomSheetWindow
         visible={referrerPickerOpen}
-        title="Chọn người giới thiệu"
+        title="Chọn tài khoản người giới thiệu"
         keyboardAware={false}
         onClose={() => setReferrerPickerOpen(false)}
       >
@@ -457,12 +506,24 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
                   subtitle={item.phoneNumber}
                   selected={referrer?.userId === item.userId}
                   onPress={() => {
+                    const persons = item.persons ?? [];
                     setReferrer({
                       userId: item.userId,
                       displayName,
                       phoneNumber: item.phoneNumber,
                     });
                     setReferrerPickerOpen(false);
+                    if (persons.length === 1) {
+                      setReferrerPerson({
+                        personId: persons[0].personId,
+                        fullName: persons[0].fullName,
+                      });
+                    } else if (persons.length > 1) {
+                      setReferrerPerson(null);
+                      setReferrerPersonPickerOpen(true);
+                    } else {
+                      setReferrerPerson(null);
+                    }
                   }}
                 />
               );
@@ -496,6 +557,31 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
         selectedValue={status}
         onSelect={(value) => setStatus(value as LeadStatus)}
         onClose={() => setStatusPickerOpen(false)}
+      />
+      <AdminPickerSheet
+        visible={referrerPersonPickerOpen}
+        title="Chọn hồ sơ người giới thiệu"
+        options={(
+          referrersQuery.data?.content.find(
+            (u) => u.userId === referrer?.userId,
+          )?.persons ?? []
+        ).map((p) => ({
+          value: p.personId,
+          label: p.fullName,
+        }))}
+        selectedValue={referrerPerson?.personId}
+        onSelect={(personId) => {
+          const matched = referrersQuery.data?.content
+            .find((u) => u.userId === referrer?.userId)
+            ?.persons?.find((p) => p.personId === personId);
+          setReferrerPerson(
+            matched
+              ? { personId: matched.personId, fullName: matched.fullName }
+              : null,
+          );
+          setReferrerPersonPickerOpen(false);
+        }}
+        onClose={() => setReferrerPersonPickerOpen(false)}
       />
     </>
   );

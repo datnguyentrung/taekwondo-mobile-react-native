@@ -147,7 +147,7 @@ export default function StackScreenLayout({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.content, contentContainerStyle]}
-            refreshControl={refreshEnabled ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
+            refreshControl={refreshEnabled && onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
           >
             {children}
           </KeyboardAwareScrollView>
@@ -159,7 +159,7 @@ export default function StackScreenLayout({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.content, contentContainerStyle]}
-            refreshControl={refreshEnabled ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
+            refreshControl={refreshEnabled && onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
           >
             {children}
           </ScrollView>

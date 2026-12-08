@@ -280,6 +280,8 @@ export function AdminField({
   editable = true,
   keyboardType,
   secureTextEntry,
+  autoCapitalize,
+  autoCorrect,
   helper,
   style,
 }: {
@@ -291,6 +293,8 @@ export function AdminField({
   editable?: boolean;
   keyboardType?: KeyboardTypeOptions;
   secureTextEntry?: boolean;
+  autoCapitalize?: import("react-native").TextInputProps["autoCapitalize"];
+  autoCorrect?: import("react-native").TextInputProps["autoCorrect"];
   helper?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -307,6 +311,8 @@ export function AdminField({
         multiline={multiline}
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={autoCorrect}
         style={[
           styles.field,
           multiline && styles.fieldMultiline,

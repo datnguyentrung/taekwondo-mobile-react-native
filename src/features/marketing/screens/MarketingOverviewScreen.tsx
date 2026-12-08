@@ -9,6 +9,9 @@ import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import type { LeadSource, LeadStatus, MarketingTabKey } from "../domain/marketing.types";
 import { useMarketingStore } from "../store/marketing.store";
 import { OverviewTab } from "./OverviewTab";
+import { useMarketingOverview } from "../queries/marketingOverviewQueries";
+import { useRecruitmentTrends } from "../queries/recruitmentTrendQueries";
+import type { RecruitmentTrendFilter } from "../domain/recruitmentTrends";
 
 const TAB_ROUTE_MAP: Record<MarketingTabKey, string> = {
   overview: "/marketing",
@@ -20,20 +23,13 @@ const TAB_ROUTE_MAP: Record<MarketingTabKey, string> = {
 export function MarketingOverviewScreen() {
   const router = useRouter();
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [trendFilter, setTrendFilter] = useState<RecruitmentTrendFilter>({ period: 'this_month' });
+  const trends = useRecruitmentTrends(trendFilter);
+  const dashboard = useMarketingOverview(trendFilter);
 
-  const isLoading = useMarketingStore((s) => s.isLoading);
-  const fetchOverview = useMarketingStore((s) => s.fetchOverview);
-  const fetchContents = useMarketingStore((s) => s.fetchContents);
-  const fetchStaff = useMarketingStore((s) => s.fetchStaff);
-  const fetchLeads = useMarketingStore((s) => s.fetchLeads);
-
-  const handleRefresh = useCallback(async () => {
-    await Promise.all([fetchOverview(), fetchContents(), fetchStaff(), fetchLeads()]);
-  }, [fetchOverview, fetchContents, fetchStaff, fetchLeads]);
-
-  useEffect(() => {
-    void handleRefresh();
-  }, [handleRefresh]);
+  const handleRefresh = async () => {
+    await Promise.all([trends.refetch(), dashboard.summary.refetch()]);
+  };
 
   const handleSwitchTab = useCallback(
     (tab: MarketingTabKey) => {
@@ -59,7 +55,7 @@ export function MarketingOverviewScreen() {
   return (
     <StackScreenLayout
       title="Marketing"
-      refreshing={isLoading}
+      refreshing={trends.isRefetching || Object.values(dashboard).some(query => query.isRefetching)}
       onRefresh={handleRefresh}
       rightActions={[
         <HeaderActionButton key="filter" icon={<Tuning />} label="Bộ lọc" onPress={() => setFilterSheetOpen(true)} />,
@@ -69,6 +65,9 @@ export function MarketingOverviewScreen() {
       contentContainerStyle={styles.scrollContent}
     >
       <OverviewTab
+        trends={trends}
+        dashboard={dashboard}
+        onTrendFiltersChange={setTrendFilter}
         filterSheetOpen={filterSheetOpen}
         onCloseFilterSheet={() => setFilterSheetOpen(false)}
         onSwitchTab={handleSwitchTab}

@@ -1,4 +1,5 @@
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import type { ReactNode } from 'react';
 import {
   FilterSheetActions,
   MultiSelectFilterContent,
@@ -13,6 +14,8 @@ export function MarketingFilterSheet({
   onReset,
   onApply,
   onClose,
+  children,
+  overlay,
 }: {
   visible: boolean;
   title: string;
@@ -21,6 +24,8 @@ export function MarketingFilterSheet({
   onReset: () => void;
   onApply: () => void;
   onClose: () => void;
+  children?: ReactNode;
+  overlay?: ReactNode;
 }) {
   return (
     <BottomSheetWindow
@@ -29,6 +34,7 @@ export function MarketingFilterSheet({
       accessibilityLabel={title}
       backdropAccessibilityLabel={`Đóng ${title.toLowerCase()}`}
       onClose={onClose}
+      overlay={overlay}
       footer={
         <FilterSheetActions
           canApply={canApply}
@@ -38,6 +44,7 @@ export function MarketingFilterSheet({
       }
     >
       <MultiSelectFilterContent groups={groups} />
+      {children}
     </BottomSheetWindow>
   );
 }

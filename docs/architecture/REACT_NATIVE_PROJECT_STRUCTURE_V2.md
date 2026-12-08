@@ -26,7 +26,7 @@
   - `src/shared/ui/Toast/` (`index.ts`, `Toast.tsx`, `ToastProvider.tsx`) — Hệ thống thông báo toast (`useToast`).
 - **Action Bar, Tabs, Filter & List**:
   - `src/shared/ui/FloatingActionBar.tsx` — Thanh action ghim đáy (`placement="screen" | "sheet"`).
-  - `src/shared/ui/FloatingActionButton.tsx` — Nút FAB nổi.
+  - `src/shared/ui/FloatingActionButton.tsx` — Nút FAB nổi (hỗ trợ cả đơn hành động `onPress` và menu đa lựa chọn dạng speed-dial `actions` đồng bộ với màn chính).
   - `src/shared/ui/SegmentedControl.tsx` — Tab/segmented control lớn (`variant="surface" | "primary"`).
   - `src/shared/ui/MultiSelectFilterContent.tsx` — Nội dung bộ lọc đa chọn trong sheet.
   - `src/shared/ui/InfiniteListFooter.tsx` — Footer cho danh sách infinite scroll (`FlatList`).
@@ -139,6 +139,16 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
   - Khi màn hình có ô nhập liệu cần giữ thanh nút hành động luôn hiển thị ngay phía trên bàn phím, bọc `FloatingActionBar` trong `<KeyboardStickyView offset={{ closed: 0, opened: 0 }} style={styles.stickyDock}>` (`position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20`).
   - Truyền `containerStyle={styles.dockedActionBar}` (`position: "relative"`) để `KeyboardStickyView` quản lý vị trí trượt theo bàn phím, đồng thời đặt `includeBottomSafeArea={!isFocused}` và `minBottomInset={isFocused ? 8 : 16}` để nút bám sát mép trên bàn phím.
 
+### Quy ước `FloatingActionButton` (`src/shared/ui/FloatingActionButton.tsx`, tham chiếu `TeamDetailActionFab.tsx` & `ChatbotRadialMenu.tsx`)
+- **Đơn hành động vs Đa hành động (`actions`)**:
+  - Khi FAB chỉ thực hiện 1 hành động (tạo mới, mở chat, v.v.), dùng `FloatingActionButton` với `onPress` (tùy chọn `label`, `draggable`).
+  - Khi FAB cần bật lên nhiều lựa chọn (như 5 thao tác ở màn "Chi tiết nhóm" — `TeamDetailActionFab.tsx`), **bắt buộc dùng prop `actions: FloatingActionMenuItem[]`** của `FloatingActionButton` thay vì tự viết `Modal` / card menu cục bộ.
+- **Quy chuẩn hiển thị menu đa lựa chọn (đồng bộ với menu 3 lựa chọn ở màn chính)**:
+  - **Nền phủ**: Nền mờ `rgba(18, 20, 26, 0.56)` phủ toàn màn hình, chạm ra ngoài để đóng (`closeAccessibilityLabel`).
+  - **Bố cục**: Các lựa chọn xếp dọc căn phải ngay phía trên nút FAB (`right: 16`, `bottom: 92`, `gap: 12`), hiệu ứng xuất hiện so le từ dưới lên (`openProgress`).
+  - **Từng hàng lựa chọn**: Gồm **nhãn pill trắng bên trái** (`paddingHorizontal: 16`, `paddingVertical: 8`, `radii.pill`, `effects.card`, `ThemedText type="featureLabel"` `fontSize: 13`, `fontWeight: "700"`) và **nút icon tròn bên phải** (`52x52`, `radii.pill`, nền `Colors.light.surface`, viền `hexToRgba(accentColor, 0.22)` dày `1.5`, `...effects.floating`, icon `size={22}` màu `Colors.light.primary` hoặc `Colors.light.error` nếu `destructive: true`).
+  - **Tương tác**: Hỗ trợ cả **chạm để mở menu rồi chạm mục** lẫn **nhấn giữ (400ms) và vuốt lên** để highlight (viền đậm `2.5`, nền pill `#FFF5F5`, vòng sáng ngoài) và thả tay chọn nhanh kèm haptic feedback.
+
 ### Quy ước `BottomSheetWindow` (tham chiếu màn "Chỉnh sửa khóa học" — `CourseEditSheet.tsx` & `BottomSheetWindow.tsx`)
 - **Padding & khoảng cách**:
   - `BottomSheetWindow` tự quản lý `paddingHorizontal: 20` (qua `contentPaddingHorizontal` mặc định), header cao `60` (`borderBottomWidth: StyleSheet.hairlineWidth`, `borderBottomColor: Colors.light.divider`), bo góc trên `radii.xl`, và `footer` ghim đáy (`left: 20`, `right: 20`, `bottom: 28`).
@@ -182,6 +192,31 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 
 ### Quy ước hàng điều hướng (`NavigationMenu` & `NavigationMenuItem`, tham chiếu `PersonDetailScreen.tsx`)
 - Mọi dòng chuyển hướng sang màn hình con (như `"Khóa học tham gia"`, `"Lịch sử tập luyện"`, `"Tài khoản người dùng"`, `"Danh sách ghi danh"`, `"Nội dung đã đăng"`) **bắt buộc tái sử dụng** `NavigationMenu` và `NavigationMenuItem` từ `@/shared/ui/NavigationMenu` (truyền `icon`, `title`, tùy chọn `count` / `subtitle`, `onPress`) thay vì tự viết `Pressable` card cục bộ.
+
+### Quy ước biểu đồ dữ liệu thực và trục tự động (tham chiếu “Tăng trưởng lượt xem” — `ContentGrowthLineChart`)
+
+- **Nguồn dữ liệu**: Dùng dữ liệu API/lịch sử đồng bộ thực tế qua query của feature. Không dùng điểm mock, tự thêm điểm 0, nội suy hoặc tăng số liệu để biểu đồ trông đẹp hơn. Giữ nguyên thứ tự lịch sử do luồng dữ liệu cung cấp.
+- **Phân chia trách nhiệm**: Hàm thuần tính thang đo nằm trong `domain/` của feature; component chỉ nhận dữ liệu và vẽ. Tham chiếu `src/features/marketing/domain/contentGrowthScale.ts` và `src/features/marketing/components/MarketingCharts.tsx`. Tái sử dụng thuật toán hiện có khi cùng loại dữ liệu; chỉ đưa lên shared khi thực sự có nhiều feature dùng.
+- **Trục dọc cho số đếm không âm**: Bắt đầu từ **0**, tính từ tập điểm hợp lệ đang hiển thị; không ép mức tối đa cố định như 20.000 khi số liệu chỉ là 3 hoặc 11. Nhãn, đường lưới và tọa độ đường/chấm phải dùng **cùng một kết quả thang đo**.
+
+Thuật toán mặc định cho lượt xem và các số đếm tương tự:
+
+1. Bỏ qua giá trị `null`, âm, `NaN` hoặc vô cực; không chuyển dữ liệu thiếu thành 0. Lấy `M` là giá trị lớn nhất của các điểm hợp lệ.
+2. Khi `M > 0`, dành khoảng trống phía trên: `target = M × 1,1`; bước sơ bộ `rawStep = max(1, target / 4)`.
+3. Chọn bước nhỏ nhất **không nhỏ hơn `rawStep`**, thuộc dãy `1; 2; 2,5; 5; 10 × 10ⁿ` và có giá trị nguyên. Bước nhỏ nhất là **1**; bỏ qua ứng viên tạo nhãn số đếm lẻ.
+4. Tính `axisMax = ceil(target / step) × step`, sinh nhãn `0, step, 2 × step, …, axisMax`. Đỉnh trục phải lớn hơn `M`; không cắt giá trị thực vì dùng trục cố định.
+5. Khi tất cả điểm hợp lệ đều bằng 0, dùng trục `0, 1, 2, 3, 4`. Không có điểm hợp lệ thì hiện trạng thái “Chưa có dữ liệu”, không vẽ dữ liệu giả. Chỉ có một điểm hợp lệ thì vẽ chấm, không vẽ đường nối.
+
+| Chuỗi dữ liệu thực | Nhãn trục dọc |
+|---|---|
+| `0 → 3 → 11` | `0, 5, 10, 15` |
+| `0 → 30 → 110` | `0, 50, 100, 150` |
+| `0 → 300 → 1.100` | `0, 500, 1.000, 1.500` |
+| `0 → 0` | `0, 1, 2, 3, 4` |
+
+- **Nhãn và layout**: Số đếm hiển thị số nguyên theo `vi-VN`, dùng dấu chấm phân cách hàng nghìn (`1.000`, `1.500`), không mặc định dùng nhãn `N`. Lề trái phải đủ theo độ dài nhãn để tránh cắt chữ; kích thước biểu đồ thích ứng với viewport và dùng token giao diện hiện có.
+- **Kiểm chứng bắt buộc khi thêm/sửa thuật toán**: Test các ví dụ trên, dữ liệu rỗng/không hợp lệ, một điểm, toàn 0, biên đổi bước và giá trị vượt 20.000. Kiểm tra nhãn tăng đều, là số nguyên, đỉnh trục lớn hơn giá trị lớn nhất; test component xác nhận tọa độ chấm/đường khớp trục và không tạo thêm điểm. Chạy test liên quan và typecheck.
+- Quy tắc này là mặc định cho **biểu đồ số đếm không âm**; biểu đồ phần trăm, giá trị có thể âm hoặc có miền cố định theo nghiệp vụ phải có thang đo phù hợp với đơn vị đó, không áp dụng máy móc công thức lượt xem.
 
 ## Gate review
 

@@ -1,4 +1,7 @@
 import { sumKnown } from "../domain/marketingMetrics";
+import { overviewCount, overviewPercent, percentageChange } from "../domain/marketingOverview";
+import { mapAlertDtoToItem } from "../api/marketing.mapper";
+import type { MarketingOverviewQueries } from "../queries/marketingOverviewQueries";
 import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -37,19 +40,27 @@ import type {
   LeadStatus,
   MarketingTabKey,
   MarketingTimePeriod,
-  SourcePerformanceItem,
 } from "../domain/marketing.types";
 import { useMarketingStore } from "../store/marketing.store";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { DatePickerSheet } from "@/shared/ui/DatePickerSheet";
+import { AdminButton, AdminPickerField } from "@/shared/ui/admin/AdministrationPrimitives";
+import { recruitmentTrendParams, type RecruitmentTrendFilter } from "../domain/recruitmentTrends";
 
-const ENROLLMENT_TREND_SERIES: EnrollmentTrendPoint[] = [];
-const SOURCE_PERFORMANCE: SourcePerformanceItem[] = [];
+
 
 export function OverviewTab({
+  trends,
+  dashboard,
+  onTrendFiltersChange,
   filterSheetOpen,
   onCloseFilterSheet,
   onSwitchTab,
   onNavigateEnrollmentWithFilter,
 }: {
+  trends: UseQueryResult<EnrollmentTrendPoint[], Error>;
+  dashboard: MarketingOverviewQueries;
+  onTrendFiltersChange: (filter: RecruitmentTrendFilter) => void;
   filterSheetOpen: boolean;
   onCloseFilterSheet: () => void;
   onSwitchTab: (tab: MarketingTabKey) => void;
@@ -59,48 +70,61 @@ export function OverviewTab({
   }) => void;
 }) {
   const router = useRouter();
-  const monthlyPaidCount = useMarketingStore((s) => s.monthlyPaidCount);
-  const monthlyPaidTarget = useMarketingStore((s) => s.monthlyPaidTarget);
-  const weeklyContentDone = useMarketingStore((s) => s.weeklyContentDone);
-  const weeklyContentTarget = useMarketingStore((s) => s.weeklyContentTarget);
-  const alerts = useMarketingStore((s) => s.alerts);
   const staff = useMarketingStore((s) => s.staff);
-  const contents = useMarketingStore((s) => s.contents);
   const groups = useMarketingStore((s) => s.groups);
+  const data = dashboard.overview.data;
+  const monthlyPaidCount = data?.recruitment.paidEnrollmentCount;
+  const monthlyGoal = data?.kpi.find(p => p.target.targetType === 'PAID_ENROLLMENT' && p.target.periodType === 'MONTHLY');
+  const monthlyPaidTarget = data?.recruitmentTarget;
+  const monthlyGoalDone = monthlyGoal?.actualValue;
+  const weeklyData = dashboard.weekly.data;
+  const weeklyGoal = weeklyData?.kpi.find(p => p.target.targetType === 'CONTENT_PUBLISHED' && p.target.periodType === 'WEEKLY');
+  const weeklyContentDone = weeklyData?.content.contentCount;
+  const weeklyContentTarget = weeklyGoal?.target.targetValue;
+  const sourcePerformance = dashboard.sources.data ?? [];
+  const alerts = (dashboard.alerts.data ?? []).filter(a => a.status === 'AVAILABLE' && a.count != null && a.count > 0).map(mapAlertDtoToItem);
 
   const [period, setPeriod] = useState<MarketingTimePeriod>("this_month");
   const [scopeLabel, setScopeLabel] = useState("Toàn trung tâm");
   const [draftPeriod, setDraftPeriod] = useState<MarketingTimePeriod>(period);
-  const [draftScopeLabel, setDraftScopeLabel] = useState(scopeLabel);
+  const [draftScopeLabel, setDraftScopeLabel] = useState("all");
+  const [draftStartDate, setDraftStartDate] = useState('');
+  const [draftEndDate, setDraftEndDate] = useState('');
+  const [datePicker, setDatePicker] = useState<'start' | 'end' | null>(null);
+  const [filterError, setFilterError] = useState('');
 
   const periodLabel =
     TIME_PERIOD_OPTIONS.find((p) => p.value === period)?.label ?? "Tháng này";
-  const goalProgress =
-    monthlyPaidTarget > 0 ? monthlyPaidCount / monthlyPaidTarget : 0;
-  const goalPercent = Math.round(goalProgress * 100);
-  const remainingGoal = Math.max(0, monthlyPaidTarget - monthlyPaidCount);
-
-  const totalViews = sumKnown(contents.map(c=>c.views));
-  const totalInteractions = sumKnown(contents.flatMap(c=>[c.likes,c.comments,c.shares]));
-  const viralCount = contents.filter((c) => c.isHighPerforming).length;
-
-  const topStaff = [...staff]
-    .sort((a, b) => b.paidCount - a.paidCount)
-    .slice(0, 3);
-  const maxSourceEnrolled = Math.max(
-    1,
-    ...SOURCE_PERFORMANCE.map((s) => s.enrolled),
-  );
+  const goalProgress = monthlyPaidTarget && monthlyGoalDone != null ? monthlyGoalDone / monthlyPaidTarget : 0;
+  const goalPercent = data?.recruitmentTargetCompletionPercentage;
+  const remainingGoal = monthlyPaidTarget != null && monthlyGoalDone != null ? Math.max(0, monthlyPaidTarget - monthlyGoalDone) : null;
+  const totalViews = weeklyData?.content.viewCount ?? null;
+  const totalInteractions = sumKnown([weeklyData?.content.likeCount ?? null, weeklyData?.content.commentCount ?? null, weeklyData?.content.shareCount ?? null]);
+  const paidChange = percentageChange(monthlyPaidCount, data?.previousPeriod?.paidEnrollmentCount);
+  const topStaff = (dashboard.performance.data ?? []).map(metric => ({
+    id: metric.subjectId,
+    name:
+      (metric as { subjectName?: string | null }).subjectName ??
+      staff.find(member => member.id === metric.subjectId)?.name ??
+      "Nhân sự",
+    enrolledCount: metric.leadGenerated, paidCount: metric.paidEnrollment,
+  }));
+  const maxSourceEnrolled = Math.max(1, ...sourcePerformance.map(source => source.enrolled));
 
   const scopeOptions = [
-    "Toàn trung tâm",
-    ...groups.map((g) => g.name),
-    "Cơ sở Văn Quán",
-    ...staff.map((s) => s.name),
+    { value: 'all', label: 'Toàn trung tâm', teamId: undefined, userId: undefined },
+    ...groups.map(g => ({ value: `team:${g.id}`, label: `Nhóm: ${g.name}`, teamId: g.id, userId: undefined })),
+    ...staff.map(s => ({ value: `user:${s.id}`, label: `Nhân sự: ${s.name}`, teamId: undefined, userId: s.id })),
   ];
 
   return (
     <View style={styles.container}>
+      <ThemedText type="bodySmall" style={styles.mutedText}>{periodLabel} · {scopeLabel}</ThemedText>
+      {Object.entries(dashboard).map(([key, query]) => query.isPending ?
+        <ThemedText key={key} type="bodySmall">Đang tải {({ overview: 'tổng quan', sources: 'nguồn ghi danh', alerts: 'cảnh báo', weekly: 'nội dung tuần', performance: 'hiệu suất nhân sự' } as Record<string, string>)[key]}…</ThemedText> : query.isError ?
+        <View key={key}><ThemedText type="bodySmall" accessibilityRole="alert">Không tải được {({ overview: 'tổng quan', sources: 'nguồn ghi danh', alerts: 'cảnh báo', weekly: 'nội dung tuần', performance: 'hiệu suất nhân sự' } as Record<string, string>)[key]}.</ThemedText>
+          <AdminButton label="Thử lại" variant="secondary" onPress={() => { void query.refetch(); }} /></View> : null)}
+
       {/* Vị trí 1 & 2: Hero Card — Học viên mới đã đóng phí & Mục tiêu tuyển sinh */}
       <View style={styles.heroCard}>
         <ThemedText type="bodySmall" style={styles.heroOverline}>
@@ -108,31 +132,31 @@ export function OverviewTab({
         </ThemedText>
         <View style={styles.heroMainRow}>
           <ThemedText type="heading" style={styles.heroNumber}>
-            {monthlyPaidCount}
+            {overviewCount(monthlyPaidCount)}
           </ThemedText>
           <View style={styles.heroTrendRow}>
             <AppIcon
-              icon={<TrendUp />}
+              icon={paidChange.startsWith("-") ? <TrendDown /> : <TrendUp />}
               size={14}
               color={Colors.light.surface}
             />
             <ThemedText type="bodySmall" style={styles.heroTrendText}>
-              0%
+              {paidChange}
             </ThemedText>
           </View>
         </View>
         <ThemedText type="caption" style={styles.heroSub}>
-          So với cùng kỳ tháng trước
+          So với kỳ trước cùng số ngày
         </ThemedText>
 
         <View style={styles.heroDivider} />
 
         <View style={styles.heroGoalHeader}>
           <ThemedText type="bodySmall" style={styles.heroGoalLabel}>
-            Mục tiêu tuyển sinh
+            Mục tiêu tuyển sinh tháng
           </ThemedText>
           <ThemedText type="title" style={styles.heroGoalRatio}>
-            {monthlyPaidCount}/{monthlyPaidTarget}
+            {overviewCount(monthlyGoalDone)}/{overviewCount(monthlyPaidTarget)}
           </ThemedText>
         </View>
 
@@ -145,10 +169,10 @@ export function OverviewTab({
 
         <View style={styles.heroGoalFooter}>
           <ThemedText type="caption" style={styles.heroGoalFootText}>
-            Hoàn thành {goalPercent}%
+            Hoàn thành {overviewPercent(goalPercent)}
           </ThemedText>
           <ThemedText type="caption" style={styles.heroGoalFootText}>
-            {remainingGoal > 0
+            {remainingGoal == null ? "Chưa có mục tiêu hoặc số liệu KPI" : remainingGoal > 0
               ? `Còn thiếu ${remainingGoal} học viên`
               : "Đã đạt mục tiêu"}
           </ThemedText>
@@ -159,29 +183,28 @@ export function OverviewTab({
       <View style={styles.kpiGrid}>
         <KpiMetricCard
           label="Ghi danh mới"
-          value="0"
-          delta="--"
+          value={overviewCount(data?.recruitment.leadCount)}
+          delta={percentageChange(data?.recruitment.leadCount, data?.previousPeriod?.leadCount)}
           icon={<UserAdd />}
           onPress={() => onSwitchTab("enrollment")}
         />
         <KpiMetricCard
           label="Đã đến tập thử"
-          value="0"
-          delta="--"
+          value={overviewCount(data?.recruitment.trialAttendedCount)}
+          delta={percentageChange(data?.recruitment.trialAttendedCount, data?.previousPeriod?.trialAttendedCount)}
           icon={<Users2 />}
           onPress={() => onSwitchTab("enrollment")}
         />
         <KpiMetricCard
           label="Chuyển đổi tuyển sinh"
-          value="0%"
-          delta="--"
+          value={overviewPercent(data?.recruitmentConversionPercentage)}
           icon={<TrendUp />}
           onPress={() => onSwitchTab("enrollment")}
         />
         <KpiMetricCard
           label="Khách mới trên TBot"
-          value="0"
-          delta="--"
+          value={overviewCount(data?.referral.newVisitors)}
+          delta={percentageChange(data?.referral.newVisitors, data?.previousReferral?.newVisitors)}
           icon={<Message />}
           onPress={() => onNavigateEnrollmentWithFilter({ source: "tbot" })}
         />
@@ -195,6 +218,7 @@ export function OverviewTab({
           onAction={() => onSwitchTab("enrollment")}
         />
         <View style={styles.listCard}>
+          {dashboard.alerts.isSuccess && !alerts.length && <ThemedText type="bodySmall">Không có cảnh báo cần xử lý.</ThemedText>}
           {alerts.map((alert, idx) => {
             const alertIcon =
               alert.key === "overdue_care" ? (
@@ -261,7 +285,13 @@ export function OverviewTab({
       {/* Vị trí 5: Xu hướng tuyển sinh */}
       <View style={styles.section}>
         <MarketingSectionHeader title="Xu hướng tuyển sinh" />
-        <EnrollmentTrendLineChart data={ENROLLMENT_TREND_SERIES} />
+        <ThemedText type="bodySmall" style={styles.mutedText}>{periodLabel} · {scopeLabel}</ThemedText>
+        {trends.isPending && <ThemedText type="bodySmall">Đang tải xu hướng tuyển sinh…</ThemedText>}
+        {trends.isError && <>
+          <ThemedText type="bodySmall" accessibilityRole="alert">Không tải được xu hướng tuyển sinh. Vui lòng thử lại.</ThemedText>
+          <AdminButton label="Thử lại biểu đồ" variant="secondary" onPress={() => { void trends.refetch(); }} />
+        </>}
+        {trends.data !== undefined && <EnrollmentTrendLineChart data={trends.data} />}
       </View>
 
       {/* Vị trí 6: Tiến độ nội dung tuần */}
@@ -277,12 +307,12 @@ export function OverviewTab({
               Nội dung đã xuất bản
             </ThemedText>
             <ThemedText type="featureLabel" style={styles.boldText}>
-              {weeklyContentDone}/{weeklyContentTarget}
+              {overviewCount(weeklyContentDone)}/{overviewCount(weeklyContentTarget)}
             </ThemedText>
           </View>
           <MarketingProgressBar
             progress={
-              weeklyContentTarget > 0
+              weeklyContentTarget != null && weeklyContentTarget > 0 && weeklyContentDone != null
                 ? weeklyContentDone / weeklyContentTarget
                 : 0
             }
@@ -311,7 +341,7 @@ export function OverviewTab({
                 Video viral
               </ThemedText>
               <ThemedText type="title" style={styles.boldText}>
-                {viralCount}
+                —
               </ThemedText>
             </View>
           </View>
@@ -326,7 +356,7 @@ export function OverviewTab({
           onAction={() => onSwitchTab("team")}
         />
         <View style={styles.listCard}>
-          {topStaff.length === 0 ? (
+          {dashboard.performance.isSuccess && topStaff.length === 0 ? (
             <View style={styles.emptyBox}>
               <ThemedText type="bodySmall" style={styles.mutedText}>
                 Chưa có dữ liệu hiệu suất tuyển sinh
@@ -373,20 +403,19 @@ export function OverviewTab({
       <View style={styles.section}>
         <MarketingSectionHeader title="Nguồn ghi danh" />
         <View style={styles.card}>
-          {SOURCE_PERFORMANCE.length === 0 ? (
+          {dashboard.sources.isSuccess && sourcePerformance.length === 0 ? (
             <View style={styles.emptyBox}>
               <ThemedText type="bodySmall" style={styles.mutedText}>
                 Chưa có dữ liệu nguồn ghi danh
               </ThemedText>
             </View>
           ) : null}
-          {SOURCE_PERFORMANCE.map((item) => (
+          {sourcePerformance.map((item) => (
             <Pressable
-              key={item.source}
+              key={item.key}
               accessibilityRole="button"
-              onPress={() =>
-                onNavigateEnrollmentWithFilter({ source: item.source })
-              }
+              disabled={!item.source}
+              onPress={() => onNavigateEnrollmentWithFilter({ source: item.source })}
               style={({ pressed }) => [
                 styles.sourceRow,
                 activeEffect(pressed, "pressed"),
@@ -421,16 +450,32 @@ export function OverviewTab({
         accessibilityLabel="Lọc tổng quan"
         backdropAccessibilityLabel="Đóng lọc tổng quan"
         onClose={onCloseFilterSheet}
+        overlay={<DatePickerSheet presentation="inline" visible={datePicker !== null}
+          title={datePicker === 'start' ? 'Ngày bắt đầu' : 'Ngày kết thúc'}
+          value={datePicker === 'start' ? draftStartDate : draftEndDate}
+          onClose={() => setDatePicker(null)} onConfirm={date => {
+            if (datePicker === 'start') setDraftStartDate(date); else setDraftEndDate(date);
+            setDatePicker(null);
+          }} />}
         footer={
           <FilterSheetActions
             canApply
             onReset={() => {
               setDraftPeriod("this_month");
-              setDraftScopeLabel("Toàn trung tâm");
+              setDraftScopeLabel("all");
+              setDraftStartDate(''); setDraftEndDate(''); setFilterError('');
             }}
             onApply={() => {
+              const scope = scopeOptions.find(s => s.value === draftScopeLabel) ?? scopeOptions[0];
+              const filter = { period: draftPeriod, teamId: scope.teamId, userId: scope.userId, startDate: draftStartDate, endDate: draftEndDate };
+              try { recruitmentTrendParams(filter); } catch (error) {
+                setFilterError(error instanceof Error ? error.message : 'Khoảng thời gian không hợp lệ.');
+                return;
+              }
+              setFilterError('');
+              onTrendFiltersChange(filter);
               setPeriod(draftPeriod);
-              setScopeLabel(draftScopeLabel);
+              setScopeLabel(scope.label);
               onCloseFilterSheet();
             }}
           />
@@ -453,14 +498,19 @@ export function OverviewTab({
             {
               key: "scope",
               title: "Phạm vi dữ liệu",
-              options: scopeOptions.map((s) => ({ value: s, label: s })),
+              options: scopeOptions,
               selectedValues: [draftScopeLabel],
               onToggle: (val) => setDraftScopeLabel(String(val)),
-              onSelectAll: () => setDraftScopeLabel("Toàn trung tâm"),
-              onClear: () => setDraftScopeLabel("Toàn trung tâm"),
+              onSelectAll: () => setDraftScopeLabel("all"),
+              onClear: () => setDraftScopeLabel("all"),
             },
           ]}
         />
+        {draftPeriod === 'custom' && <>
+          <AdminPickerField label="Từ ngày" valueLabel={draftStartDate} placeholder="Chọn ngày bắt đầu" onPress={() => setDatePicker('start')} />
+          <AdminPickerField label="Đến ngày (bao gồm)" valueLabel={draftEndDate} placeholder="Chọn ngày kết thúc" onPress={() => setDatePicker('end')} />
+        </>}
+        {!!filterError && <ThemedText type="bodySmall" accessibilityRole="alert">{filterError}</ThemedText>}
       </BottomSheetWindow>
     </View>
   );

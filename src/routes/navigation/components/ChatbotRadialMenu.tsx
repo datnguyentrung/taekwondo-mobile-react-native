@@ -282,16 +282,21 @@ function RadialActionItem({
     const selectionScale = isSelected ? 1.06 : hasSelection ? 0.96 : 1;
     const opacity =
       localProgress * (hasSelection && !isSelected ? 0.78 : 1);
+    const isLeftSide = side.get() === 1;
     const centerX = screenWidth - 16 - 42 + dragOffset.get().x;
-    const availableWidth = side.get() === 1 ? screenWidth - centerX : centerX;
+    const availableWidth = isLeftSide ? screenWidth - centerX : centerX;
+    const rowWidth = Math.max(
+      CIRCLE_SIZE,
+      Math.min(ITEM_ROW_WIDTH, availableWidth + CIRCLE_SIZE / 2 - 8),
+    );
+    const tx = isLeftSide ? -CIRCLE_SIZE / 2 : -(rowWidth - CIRCLE_SIZE / 2);
 
     return {
       opacity,
-      width: Math.min(ITEM_ROW_WIDTH, availableWidth + CIRCLE_SIZE / 2 - 8),
-      left: side.get() === 1 ? -CIRCLE_SIZE / 2 : undefined,
-      right: side.get() === 1 ? undefined : -CIRCLE_SIZE / 2,
-      flexDirection: side.get() === 1 ? "row-reverse" : "row",
+      width: rowWidth,
+      flexDirection: isLeftSide ? "row-reverse" : "row",
       transform: [
+        { translateX: tx },
         { translateY: ty },
         { scale: baseScale * selectionScale },
       ],
@@ -400,7 +405,7 @@ const styles = StyleSheet.create({
   },
   itemRow: {
     position: "absolute",
-    right: -CIRCLE_SIZE / 2,
+    left: 0,
     top: -CIRCLE_SIZE / 2,
     width: ITEM_ROW_WIDTH,
     height: CIRCLE_SIZE,

@@ -78,7 +78,7 @@ export const CONTENT_TYPE_OPTIONS: readonly {
 ] as const;
 
 export const STAFF_SORT_OPTIONS = [
-  { value: "paid", label: "Đã đăng ký" },
+  { value: "paid", label: "Đã đóng phí" },
   { value: "enrolled", label: "Ghi danh" },
   { value: "conversion", label: "Tỷ lệ chuyển đổi" },
   { value: "kpi", label: "KPI nội dung tuần" },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { StyleSheet } from "react-native";
 import { Setting, Tuning } from "reicon-react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
@@ -7,33 +7,23 @@ import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHead
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import type { LeadSource, LeadStatus } from "../domain/marketing.types";
-import { useMarketingStore } from "../store/marketing.store";
+import { useEnrollmentAnalytics } from '../queries/enrollmentAnalyticsQueries';
+import { initialEnrollmentSource, type EnrollmentFilter } from '../domain/enrollmentAnalytics';
 import { EnrollmentTab } from "./EnrollmentTab";
 
 export function MarketingEnrollmentScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ status?: LeadStatus; source?: LeadSource }>();
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [leadStatusFilter, setLeadStatusFilter] = useState<LeadStatus | undefined>(params.status);
-  const [leadSourceFilter, setLeadSourceFilter] = useState<LeadSource | undefined>(params.source);
-
-  const isLoading = useMarketingStore((s) => s.isLoading);
-  const fetchLeads = useMarketingStore((s) => s.fetchLeads);
-
-  useEffect(() => {
-    void fetchLeads();
-  }, [fetchLeads]);
-
-  const handleClearExternalFilters = useCallback(() => {
-    setLeadStatusFilter(undefined);
-    setLeadSourceFilter(undefined);
-  }, []);
+  const [filter, setFilter] = useState<EnrollmentFilter>({ period: 'this_month', acquisitionSource: initialEnrollmentSource(params.source) });
+  const analytics = useEnrollmentAnalytics(filter);
+  const refresh = async () => { await Promise.all([analytics.funnel.refetch(), analytics.sources.refetch(), analytics.actions.refetch()]); };
 
   return (
     <StackScreenLayout
       title="Tuyển sinh"
-      refreshing={isLoading}
-      onRefresh={fetchLeads}
+      refreshing={Object.values(analytics).some(query => query.isRefetching)}
+      onRefresh={refresh}
       rightActions={[
         <HeaderActionButton key="filter" icon={<Tuning />} label="Bộ lọc" onPress={() => setFilterSheetOpen(true)} />,
         <HeaderActionButton key="settings" icon={<Setting />} label="Cài đặt Marketing" onPress={() => router.push("/marketing/settings" as Href)} />,
@@ -44,9 +34,11 @@ export function MarketingEnrollmentScreen() {
       <EnrollmentTab
         filterSheetOpen={filterSheetOpen}
         onCloseFilterSheet={() => setFilterSheetOpen(false)}
-        initialStatusFilter={leadStatusFilter}
-        initialSourceFilter={leadSourceFilter}
-        onClearExternalFilters={handleClearExternalFilters}
+        key={JSON.stringify(filter)}
+        filter={filter}
+        onFilterChange={setFilter}
+        analytics={analytics}
+        unsupportedTbotSource={params.source === 'tbot' && !filter.acquisitionSource}
       />
     </StackScreenLayout>
   );

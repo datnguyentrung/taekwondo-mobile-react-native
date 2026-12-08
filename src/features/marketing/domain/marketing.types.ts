@@ -106,6 +106,9 @@ export interface MarketingContentItem {
   likes: number | null;
   comments: number | null;
   shares: number | null;
+  reach?: number | null;
+  thumbnailUrl?: string | null;
+  note?: string | null;
   isHighPerforming: boolean;
   syncStatus: ContentSyncStatus;
   lastSyncedLabel: string;
@@ -121,6 +124,7 @@ export interface StaffMonthlyTrendPoint {
 }
 
 export interface MarketingStaffMember {
+  groupIds?: string[];
   id: string;
   name: string;
   groupId: string;

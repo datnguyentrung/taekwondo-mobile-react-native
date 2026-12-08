@@ -50,6 +50,8 @@ export type LeadDetail = {
   createdAt: string;
   updatedAt: string;
   referredByUserId: string | null;
+  referredByPersonId?: string | null;
+  referredByPersonName?: string | null;
   acquisitionSource: LeadAcquisitionSource | null;
   marketingContentId: string | null;
 };
@@ -62,10 +64,13 @@ export type CreateLeadPayload = {
   status: LeadStatus;
   note: string | null;
   referredByUserId: string | null;
+  referredByPersonId?: string | null;
   acquisitionSource: LeadAcquisitionSource;
 };
 
 export type UpdateLeadPayload = {
+  referredByUserId?: string | null;
+  referredByPersonId?: string | null;
   fullName: string;
   birthDate: string;
   phoneNumber: string;

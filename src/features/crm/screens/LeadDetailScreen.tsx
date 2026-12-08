@@ -313,6 +313,10 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
                   value={formatBirthDate(lead.birthDate)}
                 />
                 <InfoRowItem
+                  label="Người giới thiệu"
+                  value={lead.referredByPersonName?.trim() || "—"}
+                />
+                <InfoRowItem
                   label="Nguồn tiếp cận"
                   value={sourceLabel ?? "Chưa rõ"}
                 />

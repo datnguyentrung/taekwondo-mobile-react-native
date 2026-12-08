@@ -1,339 +1,121 @@
-import { useRouter, type Href } from "expo-router";
-import { useMemo, useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
-import { ChevronRight, People, XCircle } from "reicon-react-native";
+import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { People } from 'reicon-react-native';
+import type { LeadAcquisitionSource } from '@/contract/java-enums';
+import { AdminButton, AdminPickerField } from '@/shared/ui/admin/AdministrationPrimitives';
+import { BottomSheetWindow } from '@/shared/ui/BottomSheetWindow';
+import { DatePickerSheet } from '@/shared/ui/DatePickerSheet';
+import { FilterSheetActions, MultiSelectFilterContent } from '@/shared/ui/MultiSelectFilterContent';
+import { NavigationMenu, NavigationMenuItem } from '@/shared/ui/NavigationMenu';
+import { ThemedText } from '@/shared/ui/ThemedText';
+import { Colors, activeEffect, hexToRgba, radii } from '@/theme';
+import { KpiMetricCard, MarketingProgressBar, MarketingSectionHeader } from '../components/MarketingPrimitives';
+import { TIME_PERIOD_OPTIONS } from '../constants/marketing.constants';
+import { enrollmentActions, enrollmentFunnel, enrollmentSourceOptions, type EnrollmentFilter } from '../domain/enrollmentAnalytics';
+import { overviewCount, overviewPercent } from '../domain/marketingOverview';
+import { recruitmentTrendParams } from '../domain/recruitmentTrends';
+import type { MarketingTimePeriod } from '../domain/marketing.types';
+import type { EnrollmentAnalyticsQueries } from '../queries/enrollmentAnalyticsQueries';
 
-import { AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
-import { AppIcon } from "@/shared/ui/AppIcon";
-import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
-import { ThemedText } from "@/shared/ui/ThemedText";
-import { UserAvatar } from "@/shared/ui/UserAvatar";
-import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
-import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
-import {
-  KpiMetricCard,
-  MarketingProgressBar,
-  MarketingSectionHeader,
-} from "../components/MarketingPrimitives";
-import {
-  LEAD_SOURCE_LABELS,
-  LEAD_STATUS_META,
-  TIME_PERIOD_OPTIONS,
-} from "../constants/marketing.constants";
-import type {
-  FunnelStage,
-  LeadSource,
-  LeadStatus,
-  MarketingTimePeriod,
-  SourcePerformanceItem,
-} from "../domain/marketing.types";
-import { useMarketingStore } from "../store/marketing.store";
-
-const ENROLLMENT_FUNNEL: FunnelStage[] = [];
-const SOURCE_PERFORMANCE: SourcePerformanceItem[] = [];
-
-const ACTIONABLE_STAGES: {
-  status: LeadStatus;
-  label: string;
-  fallbackCount: number;
-}[] = [
-  { status: "uncontacted", label: "Chưa liên hệ", fallbackCount: 0 },
-  {
-    status: "need_trial_schedule",
-    label: "Chưa hẹn được lịch tập thử",
-    fallbackCount: 0,
-  },
-  { status: "no_show", label: "Không đến theo lịch hẹn", fallbackCount: 0 },
-  {
-    status: "trial_done_unregistered",
-    label: "Tập thử xong, chưa đăng ký",
-    fallbackCount: 0,
-  },
-  {
-    status: "registered_unpaid",
-    label: "Đã đăng ký, chưa đóng phí",
-    fallbackCount: 0,
-  },
-];
-
-export function EnrollmentTab({
-  filterSheetOpen,
-  onCloseFilterSheet,
-  initialStatusFilter,
-  initialSourceFilter,
-  onClearExternalFilters,
-}: {
-  filterSheetOpen: boolean;
-  onCloseFilterSheet: () => void;
-  initialStatusFilter?: LeadStatus;
-  initialSourceFilter?: LeadSource;
-  onClearExternalFilters: () => void;
+export function EnrollmentTab({ filterSheetOpen, onCloseFilterSheet, filter, onFilterChange, analytics, unsupportedTbotSource = false }: {
+  filterSheetOpen: boolean; onCloseFilterSheet: () => void;
+  filter: EnrollmentFilter; onFilterChange: (filter: EnrollmentFilter) => void;
+  analytics: EnrollmentAnalyticsQueries; unsupportedTbotSource?: boolean;
 }) {
   const router = useRouter();
-  const leads = useMarketingStore((s) => s.leads);
+  const [draft, setDraft] = useState(filter);
+  const [picker, setPicker] = useState<'startDate' | 'endDate' | null>(null);
+  const [error, setError] = useState('');
+  const stats = analytics.funnel.data;
+  const stages = enrollmentFunnel(stats);
+  const sources = analytics.sources.data ?? [];
+  const actions = enrollmentActions(analytics.actions.data);
+  const sourceLabel = enrollmentSourceOptions.find(option => option.value === filter.acquisitionSource)?.label ?? 'Tất cả nguồn';
+  const periodLabel = TIME_PERIOD_OPTIONS.find(option => option.value === filter.period)?.label;
+  const conversion = stats && stats.leadCount > 0 ? stats.paidEnrollmentCount / stats.leadCount * 100 : null;
+  const openLeads = () => router.push({ pathname: '/marketing/leads', params: filter.acquisitionSource ? { acquisitionSource: filter.acquisitionSource } : {} } as Href);
 
-  const [period, setPeriod] = useState<MarketingTimePeriod>("this_month");
-  const [sourceFilter, setSourceFilter] = useState<LeadSource | "all">(
-    initialSourceFilter ?? "all",
-  );
-  const [statusFilter, setStatusFilter] = useState<LeadStatus | "all">(
-    initialStatusFilter ?? "all",
-  );
-  const [searchQuery, setSearchQuery] = useState("");
-
-  const periodLabel =
-    TIME_PERIOD_OPTIONS.find((p) => p.value === period)?.label ?? "Tháng này";
-
-  const filteredLeads = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return leads.filter((lead) => {
-      if (sourceFilter !== "all" && lead.source !== sourceFilter) return false;
-      if (statusFilter !== "all" && lead.status !== statusFilter) return false;
-      if (
-        q &&
-        !lead.studentName.toLowerCase().includes(q) &&
-        !lead.parentPhoneMasked.toLowerCase().includes(q) &&
-        !lead.assigneeName.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [leads, searchQuery, sourceFilter, statusFilter]);
-
-  return (
-    <View style={styles.container}>
-      {/* 4 chỉ số tóm tắt */}
-      <View style={styles.kpiGrid}>
-        <KpiMetricCard label="Ghi danh mới" value={String(leads.length)} />
-        <KpiMetricCard
-          label="Đăng ký đã đóng phí"
-          value={String(leads.filter((l) => l.status === "paid").length)}
-        />
-        <KpiMetricCard
-          label="Đã đến tập thử"
-          value={String(
-            leads.filter(
-              (l) =>
-                l.status === "trial_in_progress" ||
-                l.status === "trial_done_unregistered",
-            ).length,
-          )}
-        />
-        <KpiMetricCard
-          label="Tỷ lệ chuyển đổi"
-          value={
-            leads.length > 0
-              ? `${Math.round((leads.filter((l) => l.status === "paid").length / leads.length) * 100)}%`
-              : "0%"
-          }
-        />
-      </View>
-
-      {/* Phễu tuyển sinh */}
-      <View style={styles.section}>
-        <MarketingSectionHeader title="Phễu tuyển sinh" />
-        <ThemedText type="caption" style={styles.funnelSubtitle}>
-          Nhóm học viên ghi danh trong kỳ – minh họa luồng tập thử tuần tự
-        </ThemedText>
-        <View style={styles.card}>
-          {ENROLLMENT_FUNNEL.length === 0 ? (
-            <ThemedText type="bodySmall" style={styles.muted}>
-              Chưa có dữ liệu phễu tuyển sinh
-            </ThemedText>
-          ) : null}
-          {ENROLLMENT_FUNNEL.map((stage) => {
-            const barColor =
-              stage.tone === "success"
-                ? Colors.light.success
-                : stage.tone === "blue"
-                  ? Colors.light.accent
-                  : "#64748B";
-            return (
-              <View key={stage.key} style={styles.funnelRow}>
-                <View style={styles.funnelHeader}>
-                  <ThemedText type="bodySmall" style={styles.funnelLabel}>
-                    {stage.label}
-                  </ThemedText>
-                  <View style={styles.funnelRight}>
-                    <ThemedText type="featureLabel" style={styles.funnelCount}>
-                      {stage.count}
-                    </ThemedText>
-                    <ThemedText type="caption" style={styles.mutedText}>
-                      {stage.percentage.toFixed(1)}%
-                    </ThemedText>
-                  </View>
-                </View>
-                <MarketingProgressBar
-                  progress={stage.percentage / 100}
-                  color={barColor}
-                  height={10}
-                />
-              </View>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Hiệu quả theo nguồn khách hàng */}
-      <View style={styles.section}>
-        <MarketingSectionHeader title="Hiệu quả theo nguồn khách hàng" />
-        <View style={styles.listCard}>
-          <View style={[styles.tableRow, styles.tableHeader]}>
-            <ThemedText
-              type="caption"
-              style={[styles.colSource, styles.mutedText]}
-            >
-              Nguồn
-            </ThemedText>
-            <ThemedText
-              type="caption"
-              style={[styles.colNum, styles.mutedText]}
-            >
-              Ghi danh
-            </ThemedText>
-            <ThemedText
-              type="caption"
-              style={[styles.colNum, styles.mutedText]}
-            >
-              Đóng phí
-            </ThemedText>
-            <ThemedText
-              type="caption"
-              style={[styles.colNum, styles.mutedText]}
-            >
-              Tỷ lệ
-            </ThemedText>
-          </View>
-          {SOURCE_PERFORMANCE.length === 0 ? (
-            <View style={{ paddingVertical: 16, alignItems: "center" }}>
-              <ThemedText type="bodySmall" style={styles.muted}>
-                Chưa có dữ liệu nguồn ghi danh
-              </ThemedText>
-            </View>
-          ) : null}
-          {SOURCE_PERFORMANCE.map((row, idx) => (
-            <Pressable
-              key={row.source}
-              accessibilityRole="button"
-              onPress={() => setSourceFilter(row.source)}
-              style={({ pressed }) => [
-                styles.tableRow,
-                idx < SOURCE_PERFORMANCE.length - 1 ? styles.rowBorder : null,
-                activeEffect(pressed, "pressedHighlight"),
-              ]}
-            >
-              <ThemedText type="bodySmall" style={styles.colSource}>
-                {row.source === "other" ? "Khác" : row.label}
-              </ThemedText>
-              <ThemedText type="bodySmall" style={styles.colNum}>
-                {row.enrolled}
-              </ThemedText>
-              <ThemedText
-                type="featureLabel"
-                style={[styles.colNum, { fontWeight: "700" }]}
-              >
-                {row.paid}
-              </ThemedText>
-              <ThemedText type="bodySmall" style={styles.colNum}>
-                {row.conversionRate}%
-              </ThemedText>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-
-      {/* Khách hàng cần xử lý */}
-      <View style={styles.section}>
-        <MarketingSectionHeader title="Khách hàng cần xử lý" />
-        <View style={styles.listCard}>
-          {ACTIONABLE_STAGES.map((stage, idx) => {
-            const active = statusFilter === stage.status;
-            return (
-              <Pressable
-                key={stage.status}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() =>
-                  setStatusFilter((prev) =>
-                    prev === stage.status ? "all" : stage.status,
-                  )
-                }
-                style={({ pressed }) => [
-                  styles.stageRow,
-                  idx < ACTIONABLE_STAGES.length - 1 ? styles.rowBorder : null,
-                  active && styles.stageRowActive,
-                  activeEffect(pressed, "pressedHighlight"),
-                ]}
-              >
-                <ThemedText
-                  type="bodySmall"
-                  style={active ? styles.stageLabelActive : styles.stageLabel}
-                >
-                  {stage.label}
-                </ThemedText>
-                <View style={styles.stageRight}>
-                  <ThemedText type="featureLabel">
-                    {stage.fallbackCount}
-                  </ThemedText>
-                  <AppIcon
-                    icon={<ChevronRight />}
-                    size={16}
-                    color={Colors.light.textSecondary}
-                  />
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Danh sách ghi danh */}
-      <NavigationMenu>
-        <NavigationMenuItem
-          icon={<People />}
-          title="Danh sách ghi danh"
-          onPress={() => router.push("/marketing/leads" as Href)}
-        />
-      </NavigationMenu>
-
-      <MarketingFilterSheet
-        visible={filterSheetOpen}
-        title="Lọc tuyển sinh"
-        groups={[
-          {
-            key: "period",
-            title: "Khoảng thời gian",
-            options: TIME_PERIOD_OPTIONS.map((o) => ({
-              value: o.value,
-              label: o.label,
-            })),
-            selectedValues: [period],
-            onToggle: (val) => setPeriod(val as MarketingTimePeriod),
-            onSelectAll: () => setPeriod("this_month"),
-            onClear: () => setPeriod("this_month"),
-          },
-          {
-            key: "source",
-            title: "Nguồn khách hàng",
-            options: (
-              Object.keys(LEAD_SOURCE_LABELS) as (LeadSource | "all")[]
-            ).map((key) => ({ value: key, label: LEAD_SOURCE_LABELS[key] })),
-            selectedValues: [sourceFilter],
-            onToggle: (val) => setSourceFilter(val as LeadSource | "all"),
-            onSelectAll: () => setSourceFilter("all"),
-            onClear: () => setSourceFilter("all"),
-          },
-        ]}
-        onReset={() => {
-          setPeriod("this_month");
-          setSourceFilter("all");
-        }}
-        onApply={onCloseFilterSheet}
-        onClose={onCloseFilterSheet}
-      />
+  return <View style={styles.container}>
+    <ThemedText type="bodySmall" style={styles.mutedText}>{periodLabel} · {sourceLabel}</ThemedText>
+    {unsupportedTbotSource && <ThemedText type="bodySmall">TBot là kênh tiếp nhận, không phải nguồn tiếp cận. Thống kê đang hiển thị tất cả nguồn tiếp cận.</ThemedText>}
+    {Object.entries(analytics).map(([key, query]) => query.isPending ?
+      <ThemedText key={key} type="bodySmall">Đang tải {key === 'funnel' ? 'phễu tuyển sinh' : key === 'sources' ? 'hiệu quả nguồn' : 'khách cần xử lý'}…</ThemedText> : query.isError ?
+      <View key={key}><ThemedText type="bodySmall" accessibilityRole="alert">Không tải được {key === 'funnel' ? 'phễu tuyển sinh' : key === 'sources' ? 'hiệu quả nguồn' : 'khách cần xử lý'}.</ThemedText>
+        <AdminButton label="Thử lại" variant="secondary" onPress={() => { void query.refetch(); }} /></View> : null)}
+    <View style={styles.kpiGrid}>
+      <KpiMetricCard label="Ghi danh mới" value={overviewCount(stats?.leadCount)} />
+      <KpiMetricCard label="Đăng ký đã đóng phí" value={overviewCount(stats?.paidEnrollmentCount)} />
+      <KpiMetricCard label="Đã đến tập thử" value={overviewCount(stats?.trialAttendedCount)} />
+      <KpiMetricCard label="Tỷ lệ chuyển đổi" value={overviewPercent(conversion)} />
     </View>
-  );
+    <View style={styles.section}>
+      <MarketingSectionHeader title="Phễu tuyển sinh" />
+      <ThemedText type="caption" style={styles.funnelSubtitle}>Nhóm ghi danh trong kỳ · Tỷ lệ trên tổng ghi danh; các bước được thống kê độc lập.</ThemedText>
+      <View style={styles.card}>
+        {analytics.funnel.isSuccess && stats?.leadCount === 0 && <ThemedText type="bodySmall" style={styles.muted}>Chưa có ghi danh trong khoảng thời gian này.</ThemedText>}
+        {stages.map(stage => <View key={stage.key} style={styles.funnelRow}>
+          <View style={styles.funnelHeader}>
+            <ThemedText type="bodySmall" style={styles.funnelLabel}>{stage.label}</ThemedText>
+            <View style={styles.funnelRight}>
+              <ThemedText type="featureLabel" style={styles.funnelCount}>{overviewCount(stage.count)}</ThemedText>
+              <ThemedText type="caption" style={styles.mutedText}>{overviewPercent(stage.percentage)}</ThemedText>
+            </View>
+          </View>
+          <MarketingProgressBar progress={(stage.percentage ?? 0) / 100} color={stage.key === 'paidEnrollmentCount' ? Colors.light.success : Colors.light.info} height={10} />
+        </View>)}
+      </View>
+    </View>
+    <View style={styles.section}>
+      <MarketingSectionHeader title="Hiệu quả theo nguồn khách hàng" />
+      <View style={styles.listCard}>
+        <View style={[styles.tableRow, styles.tableHeader]}>
+          <ThemedText type="caption" style={[styles.colSource, styles.mutedText]}>Nguồn</ThemedText>
+          <ThemedText type="caption" style={[styles.colNum, styles.mutedText]}>Ghi danh</ThemedText>
+          <ThemedText type="caption" style={[styles.colNum, styles.mutedText]}>Đóng phí</ThemedText>
+          <ThemedText type="caption" style={[styles.colNum, styles.mutedText]}>Tỷ lệ</ThemedText>
+        </View>
+        {analytics.sources.isSuccess && !sources.length && <View style={styles.emptyState}><ThemedText type="bodySmall" style={styles.muted}>Chưa có dữ liệu nguồn ghi danh</ThemedText></View>}
+        {sources.map((row, index) => <Pressable key={row.key} accessibilityRole="button" accessibilityLabel={'Lọc nguồn ' + row.label}
+          onPress={() => onFilterChange({ ...filter, acquisitionSource: row.key as LeadAcquisitionSource })}
+          style={({ pressed }) => [styles.tableRow, index < sources.length - 1 && styles.rowBorder, activeEffect(pressed, 'pressedHighlight')]}>
+          <ThemedText type="bodySmall" style={styles.colSource}>{row.label}</ThemedText>
+          <ThemedText type="bodySmall" style={styles.colNum}>{overviewCount(row.enrolled)}</ThemedText>
+          <ThemedText type="featureLabel" style={styles.colNum}>{overviewCount(row.paid)}</ThemedText>
+          <ThemedText type="bodySmall" style={styles.colNum}>{overviewPercent(row.conversionRate)}</ThemedText>
+        </Pressable>)}
+      </View>
+    </View>
+    <View style={styles.section}>
+      <MarketingSectionHeader title="Khách hàng cần xử lý" />
+      <View style={styles.listCard}>
+        {actions.map((action, index) => <View key={action.key} style={[styles.stageRow, index < actions.length - 1 && styles.rowBorder]}>
+          <ThemedText type="bodySmall" style={styles.stageLabel}>{action.label}</ThemedText>
+          <ThemedText type="featureLabel">{overviewCount(action.count)}</ThemedText>
+        </View>)}
+      </View>
+    </View>
+    <NavigationMenu><NavigationMenuItem icon={<People />} title="Danh sách ghi danh" onPress={openLeads} /></NavigationMenu>
+    <BottomSheetWindow visible={filterSheetOpen} title="Lọc tuyển sinh" accessibilityLabel="Lọc tuyển sinh" onClose={onCloseFilterSheet}
+      overlay={<DatePickerSheet presentation="inline" visible={picker !== null} title={picker === 'startDate' ? 'Ngày bắt đầu' : 'Ngày kết thúc'}
+        value={picker ? draft[picker] : undefined} onClose={() => setPicker(null)} onConfirm={date => { if (picker) setDraft({ ...draft, [picker]: date }); setPicker(null); }} />}
+      footer={<FilterSheetActions canApply onReset={() => { setDraft({ period: 'this_month' }); setError(''); }} onApply={() => {
+        try { recruitmentTrendParams(draft); } catch (e) { setError(e instanceof Error ? e.message : 'Khoảng thời gian không hợp lệ.'); return; }
+        setError(''); onFilterChange(draft); onCloseFilterSheet();
+      }} />}>
+      <MultiSelectFilterContent groups={[
+        { key: 'period', title: 'Khoảng thời gian', options: TIME_PERIOD_OPTIONS.map(o => ({ value: o.value, label: o.label })), selectedValues: [draft.period],
+          onToggle: value => setDraft({ ...draft, period: value as MarketingTimePeriod }), onSelectAll: () => setDraft({ ...draft, period: 'this_month' }), onClear: () => setDraft({ ...draft, period: 'this_month' }) },
+        { key: 'source', title: 'Nguồn tiếp cận', options: enrollmentSourceOptions, selectedValues: [draft.acquisitionSource ?? 'all'],
+          onToggle: value => setDraft({ ...draft, acquisitionSource: value === 'all' ? undefined : value as LeadAcquisitionSource }), onSelectAll: () => setDraft({ ...draft, acquisitionSource: undefined }), onClear: () => setDraft({ ...draft, acquisitionSource: undefined }) },
+      ]} />
+      {draft.period === 'custom' && <>
+        <AdminPickerField label="Từ ngày" valueLabel={draft.startDate} placeholder="Chọn ngày bắt đầu" onPress={() => setPicker('startDate')} />
+        <AdminPickerField label="Đến ngày (bao gồm)" valueLabel={draft.endDate} placeholder="Chọn ngày kết thúc" onPress={() => setPicker('endDate')} />
+      </>}
+      {!!error && <ThemedText type="bodySmall" accessibilityRole="alert">{error}</ThemedText>}
+    </BottomSheetWindow>
+  </View>;
 }
 
 const styles = StyleSheet.create({

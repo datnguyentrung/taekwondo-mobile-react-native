@@ -1,40 +1,81 @@
 import { javaApi } from "@/infrastructure/http/httpClient";
+import { isAxiosError } from "axios";
+import type { ManualSyncResult } from "../domain/manualSync";
+import type { ContentCreateInput } from "./socialAccounts.api";
 import type { PageResponse } from "@/infrastructure/http/pagination.types";
 import type { MarketingTimePeriod } from "../domain/marketing.types";
+import type { RecruitmentStats } from "../domain/enrollmentAnalytics";
+import type { StaffPerformance, StaffDetail } from "../domain/staffAnalytics";
+import type { LeadAcquisitionSource } from "@/contract/java-enums";
+import type { MarketingOverviewData, OverviewAlert, OverviewPerformance } from "../domain/marketingOverview";
+import type { RecruitmentTrendParams, RecruitmentTrendBucket } from "../domain/recruitmentTrends";
 
 export interface MarketingDashboardParams {
+  acquisitionSource?: LeadAcquisitionSource;
+  fromDate?: string;
+  toDate?: string;
+  userId?: string;
+  granularity?: 'DAILY' | 'WEEKLY' | 'MONTHLY';
+  comparePreviousPeriod?: boolean;
   period?: MarketingTimePeriod | string;
   teamId?: string | number;
   startDate?: string;
   endDate?: string;
 }
 
+export interface MarketingTeamMemberResponse {
+  marketingTeamMemberId: string;
+  marketingTeamId: string;
+  userId: string;
+  personId?: string | null;
+  fullName?: string | null;
+  role: "LEADER" | "MEMBER";
+  joinedAt: string;
+  leftAt: string | null;
+}
+
 export const marketingApi = {
   // ==========================================
   // Dashboard & Analytics (MarketingTeamController)
   // ==========================================
-  async getDashboardOverview(params?: MarketingDashboardParams) {
-    const res = await javaApi.get<Record<string, any>>("/marketing/dashboard/overview", { params });
+  async getDashboardOverview(params?: MarketingDashboardParams, signal?: AbortSignal) {
+    const res = await javaApi.get<MarketingOverviewData>("/marketing/dashboard/overview", { params, signal });
     return res.data;
   },
-  async getRecruitmentTrends(params?: MarketingDashboardParams) {
-    const res = await javaApi.get<any[]>("/marketing/dashboard/recruitment-trends", { params });
+  async getRecruitmentTrends(params?: RecruitmentTrendParams, signal?: AbortSignal) {
+    const res = await javaApi.get<RecruitmentTrendBucket[]>("/marketing/dashboard/recruitment-trends", { params, signal });
     return res.data;
   },
-  async getRecruitmentFunnel(params?: MarketingDashboardParams) {
-    const res = await javaApi.get<any[]>("/marketing/dashboard/recruitment-funnel", { params });
+  async getRecruitmentFunnel(params?: MarketingDashboardParams, signal?: AbortSignal) {
+    const res = await javaApi.get<RecruitmentStats>("/marketing/dashboard/recruitment-funnel", { params, signal });
     return res.data;
   },
-  async getAcquisitionSources(params?: MarketingDashboardParams) {
-    const res = await javaApi.get<any[]>("/marketing/dashboard/acquisition-sources", { params });
+  async getAcquisitionSources(params?: MarketingDashboardParams, signal?: AbortSignal) {
+    const res = await javaApi.get<RecruitmentTrendBucket[]>("/marketing/dashboard/acquisition-sources", { params, signal });
     return res.data;
   },
   async getContentPerformance(params?: MarketingDashboardParams) {
     const res = await javaApi.get<Record<string, any>>("/marketing/dashboard/content-performance", { params });
     return res.data;
   },
-  async getDashboardAlerts(params?: MarketingDashboardParams) {
-    const res = await javaApi.get<any[]>("/marketing/dashboard/alerts", { params });
+  async getDashboardAlerts(params?: MarketingDashboardParams, signal?: AbortSignal) {
+    const res = await javaApi.get<OverviewAlert[]>("/marketing/dashboard/alerts", { params, signal });
+    return res.data;
+  },
+  async getOverviewPerformance(params: MarketingDashboardParams, signal?: AbortSignal) {
+    const res = await javaApi.get<PageResponse<OverviewPerformance>>("/marketing/performance/users", {
+      params: { ...params, metric: 'PAID_ENROLLMENT', page: 0, size: 3 }, signal,
+    });
+    return res.data.content;
+  },
+  async getDashboardSummary(params: MarketingDashboardParams, signal?: AbortSignal) {
+    const res = await javaApi.get<{
+      overview: Awaited<ReturnType<typeof marketingApi.getDashboardOverview>>;
+      weeklyOverview: Awaited<ReturnType<typeof marketingApi.getDashboardOverview>>;
+      sources: RecruitmentTrendBucket[];
+      alerts: OverviewAlert[];
+      topPerformance: OverviewPerformance[];
+    }>("/marketing/dashboard/summary", { params, signal });
     return res.data;
   },
 
@@ -70,28 +111,58 @@ export const marketingApi = {
     const res = await javaApi.get<any>(`/marketing/teams/${id}/performance`, { params });
     return res.data;
   },
-  async getTeamMembers(teamId: string | number) {
-    const res = await javaApi.get<any[]>(`/marketing/teams/${teamId}/members`);
+  async getTeamMembers(
+    teamId: string | number,
+    params?: { page?: number; size?: number },
+  ) {
+    const res = await javaApi.get<
+      PageResponse<MarketingTeamMemberResponse> | MarketingTeamMemberResponse[]
+    >(`/marketing/teams/${teamId}/members`, { params });
     return res.data;
   },
-  async addTeamMember(teamId: string | number, payload: { userId: string | number; role?: string }) {
+  async addTeamMember(
+    teamId: string | number,
+    payload: { userId: string | number; personId: string; role?: string },
+  ) {
     const res = await javaApi.post<any>(`/marketing/teams/${teamId}/members`, payload);
+    return res.data;
+  },
+  async removeTeamMember(teamId: string | number, memberId: string) {
+    await javaApi.delete(`/marketing/teams/${teamId}/members/${memberId}`);
+  },
+  async updateTeamMemberRole(
+    teamId: string | number,
+    memberId: string,
+    role: "LEADER" | "MEMBER",
+  ) {
+    const res = await javaApi.patch<MarketingTeamMemberResponse>(
+      `/marketing/teams/${teamId}/members/${memberId}/role`,
+      { role },
+    );
     return res.data;
   },
   async setTeamLeader(teamId: string | number, payload: { userId: string | number }) {
     const res = await javaApi.put<any>(`/marketing/teams/${teamId}/leader`, payload);
     return res.data;
   },
+  async updateTeamStatus(teamId: string | number, status: "ACTIVE" | "INACTIVE") {
+    const res = await javaApi.patch<any>(`/marketing/teams/${teamId}/status`, { status });
+    return res.data;
+  },
 
   // ==========================================
   // Staff Performance (MarketingTeamController)
   // ==========================================
-  async getUsersPerformance(params?: MarketingDashboardParams & { teamId?: string | number }) {
-    const res = await javaApi.get<any[]>("/marketing/performance/users", { params });
+  async getStaffPerformanceRows(params: MarketingDashboardParams & { metric?: string; kpiType?: string; kpiPeriod?: string; page: number; size: number }, signal?: AbortSignal) {
+    const res = await javaApi.get<PageResponse<StaffPerformance>>("/marketing/performance/users", { params, signal });
     return res.data;
   },
-  async getUserPerformance(userId: string | number, params?: MarketingDashboardParams) {
-    const res = await javaApi.get<any>(`/marketing/performance/users/${userId}`, { params });
+  async getUsersPerformance(params?: MarketingDashboardParams & { teamId?: string | number; page?: number; size?: number }) {
+    const res = await javaApi.get<PageResponse<Record<string, any>> | Record<string, any>[]>("/marketing/performance/users", { params });
+    return res.data;
+  },
+  async getUserPerformance(userId: string | number, params?: MarketingDashboardParams, signal?: AbortSignal) {
+    const res = await javaApi.get<StaffDetail>(`/marketing/performance/users/${userId}`, { params, signal });
     return res.data;
   },
 
@@ -126,23 +197,48 @@ export const marketingApi = {
     const res = await javaApi.get<PageResponse<any> | any[]>("/marketing/contents", { params });
     return res.data;
   },
-  async getContentById(id: string | number) {
-    const res = await javaApi.get<any>(`/marketing/contents/${id}`);
+  async getContentById(id: string | number, signal?: AbortSignal) {
+    const res = await javaApi.get<any>(`/marketing/contents/${id}`, { signal });
     return res.data;
   },
-  async declareContent(payload: Record<string, any>) {
+  async declareContent(payload: ContentCreateInput) {
     const res = await javaApi.post<any>("/marketing/contents", payload);
     return res.data;
   },
-  async syncContent(id: string | number) {
-    const res = await javaApi.post<any>(`/marketing/contents/${id}/sync`);
+  async patchContent(
+    id: string | number,
+    payload: {
+      canonicalUrl?: string;
+      externalPostId?: string;
+      contentType?: ContentCreateInput["contentType"];
+      title?: string;
+      note?: string;
+    },
+  ) {
+    const res = await javaApi.patch<any>(`/marketing/contents/${id}`, payload);
     return res.data;
+  },
+  async deleteContent(id: string | number) {
+    await javaApi.delete(`/marketing/contents/${id}`);
+  },
+  async syncContent(id: string | number) {
+    try {
+      return (await javaApi.post<ManualSyncResult>(`/marketing/contents/${id}/sync`)).data;
+    } catch (error) {
+      if (isAxiosError<ManualSyncResult>(error) && error.response?.status === 409
+        && ['COOLDOWN', 'UNAVAILABLE'].includes(error.response.data?.status)) return error.response.data;
+      throw error;
+    }
+  },
+  async getContentHistory(id: string, signal?: AbortSignal) {
+    return (await javaApi.get<PageResponse<{capturedAt: string; viewCount: number | null}>>(`/marketing/contents/${id}/metrics/history`,
+      { params: { page: 0, size: 100, sort: 'capturedAt,desc' }, signal })).data;
   },
   async getContentGrowth(id: string | number, params?: MarketingDashboardParams) {
     const res = await javaApi.get<any[]>(`/marketing/contents/${id}/metrics/growth`, { params });
     return res.data;
   },
-  async updateContentContributors(id: string | number, payload: { contributorIds: (string | number)[] }) {
+  async updateContentContributors(id: string | number, payload: { contributors: ContentCreateInput["contributors"] }) {
     const res = await javaApi.put<any>(`/marketing/contents/${id}/contributors`, payload);
     return res.data;
   },

@@ -30,6 +30,7 @@ export interface FloatingActionItem {
   disabled?: boolean;
   loading?: boolean;
   icon?: React.ReactNode;
+  iconPosition?: "left" | "right";
   accessibilityLabel?: string;
   flex?: number;
   testID?: string;
@@ -124,6 +125,7 @@ export function FloatingActionBar({
               disabled = false,
               loading = false,
               icon,
+              iconPosition = "left",
               accessibilityLabel,
               flex = 1,
               testID,
@@ -166,7 +168,7 @@ export function FloatingActionBar({
                   />
                 ) : (
                   <>
-                    {icon ? (
+                    {icon && iconPosition === "left" ? (
                       <View
                         style={[
                           styles.iconContainer,
@@ -189,6 +191,16 @@ export function FloatingActionBar({
                       >
                         {label}
                       </ThemedText>
+                    ) : null}
+                    {icon && iconPosition === "right" ? (
+                      <View
+                        style={[
+                          styles.iconContainer,
+                          !label ? styles.iconContainerNoLabel : null,
+                        ]}
+                      >
+                        {icon}
+                      </View>
                     ) : null}
                   </>
                 )}

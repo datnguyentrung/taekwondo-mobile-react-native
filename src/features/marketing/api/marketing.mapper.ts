@@ -1,7 +1,8 @@
+import { fromApiContentType } from "../domain/contentType";
+import { limitContentTitle } from "../domain/contentTitle";
 import type {
   ContentPlatform,
   ContentSyncStatus,
-  ContentType,
   MarketingAlertItem,
   MarketingContentItem,
   MarketingGroup,
@@ -36,28 +37,31 @@ export function mapContentDtoToItem(dto: Record<string, any>): MarketingContentI
   const platform: ContentPlatform =
     rawPlatform === "tiktok" || rawPlatform === "youtube" || rawPlatform === "instagram" ? rawPlatform : "facebook";
 
-  const rawType = String(dto.contentType ?? "video").toLowerCase() as ContentType;
+  const rawType = fromApiContentType(dto.contentType);
   const rawSync = String(dto.syncStatus ?? "pending").toLowerCase() as ContentSyncStatus;
 
   return {
     id: String(dto.marketingContentId ?? dto.id ?? ""),
-    title: dto.title ?? "Nội dung Marketing",
+    title: limitContentTitle(dto.title ?? "Nội dung Marketing"),
     url: dto.canonicalUrl ?? dto.url ?? dto.contentUrl ?? "",
     platform,
     platformLabel: PLATFORM_LABEL_MAP[platform],
     contentType: rawType,
     publishedDateLabel: dto.publishedAt ? String(dto.publishedAt).slice(0, 10) : "Hôm nay",
     ownerId: String(dto.primaryUserId ?? dto.ownerId ?? dto.creatorId ?? ""),
-    ownerName: dto.ownerName ?? dto.creatorName ?? "Nhân sự",
+    ownerName: dto.primaryPersonName ?? dto.ownerName ?? dto.creatorName ?? "Nhân sự",
     participantIds: Array.isArray(dto.participantIds) ? dto.participantIds.map(String) : [],
     participantNames: Array.isArray(dto.participantNames) ? dto.participantNames : [],
     views: dto.viewCount == null && dto.views == null ? null : Number(dto.viewCount ?? dto.views),
     likes: dto.likeCount == null && dto.likes == null ? null : Number(dto.likeCount ?? dto.likes),
     comments: dto.commentCount == null && dto.comments == null ? null : Number(dto.commentCount ?? dto.comments),
     shares: dto.shareCount == null && dto.shares == null ? null : Number(dto.shareCount ?? dto.shares),
+    reach: dto.reachCount == null && dto.reach == null ? null : Number(dto.reachCount ?? dto.reach),
+    thumbnailUrl: typeof dto.thumbnailUrl === "string" && dto.thumbnailUrl.trim() ? dto.thumbnailUrl : null,
+    note: typeof dto.note === "string" && dto.note.trim() ? dto.note : null,
     isHighPerforming: Boolean(dto.isHighPerforming),
     syncStatus: String(dto.syncStatus).toUpperCase() === "SUCCESS" ? "synced" : rawSync === "synced" || rawSync === "failed" || rawSync === "unsupported" ? rawSync : "pending",
-    lastSyncedLabel: dto.lastSyncedAt ? String(dto.lastSyncedAt) : "chưa đồng bộ",
+    lastSyncedLabel: dto.lastSyncedAt ? String(dto.lastSyncedAt).replace("T", " ").slice(0, 16) : "chưa đồng bộ",
     tbotVisits: dto.tbotVisits !== undefined ? Number(dto.tbotVisits) : undefined,
     tbotLeads: dto.tbotLeads !== undefined ? Number(dto.tbotLeads) : undefined,
     tbotPaid: dto.tbotPaid !== undefined ? Number(dto.tbotPaid) : undefined,
@@ -67,22 +71,22 @@ export function mapContentDtoToItem(dto: Record<string, any>): MarketingContentI
 
 export function mapUserPerformanceDtoToStaff(dto: Record<string, any>): MarketingStaffMember {
   return {
-    id: String(dto.userId ?? dto.id ?? ""),
+    id: String(dto.userId ?? dto.subjectId ?? dto.id ?? ""),
     name: dto.name ?? dto.fullName ?? "Nhân sự",
     groupId: String(dto.teamId ?? dto.groupId ?? ""),
     groupName: dto.teamName ?? dto.groupName ?? "",
-    paidCount: Number(dto.paidCount ?? 0),
+    paidCount: Number(dto.paidEnrollment ?? dto.paidCount ?? 0),
     monthlyTarget: Number(dto.monthlyTarget ?? 10),
     enrolledCount: Number(dto.enrolledCount ?? 0),
-    trialCount: Number(dto.trialCount ?? 0),
+    trialCount: Number(dto.trialAttended ?? dto.trialCount ?? 0),
     conversionRate: Number(dto.conversionRate ?? 0),
     overdueLeadsCount: Number(dto.overdueLeadsCount ?? 0),
-    primaryContentCount: Number(dto.primaryContentCount ?? 0),
-    participatedContentCount: Number(dto.participatedContentCount ?? 0),
-    primaryContentViews: Number(dto.primaryContentViews ?? 0),
+    primaryContentCount: Number(dto.contentPrimary ?? dto.primaryContentCount ?? 0),
+    participatedContentCount: Number(dto.contentParticipated ?? dto.participatedContentCount ?? 0),
+    primaryContentViews: Number(dto.primaryViews ?? dto.primaryContentViews ?? 0),
     highPerformingVideos: Number(dto.highPerformingVideos ?? 0),
-    weeklyKpiPercent: Number(dto.weeklyKpiPercent ?? 0),
-    tbotNewVisitors: Number(dto.tbotNewVisitors ?? 0),
+    weeklyKpiPercent: Number(dto.kpiCompletionPercentage ?? dto.weeklyKpiPercent ?? 0),
+    tbotNewVisitors: Number(dto.referralVisits ?? dto.tbotNewVisitors ?? 0),
     tbotStartedChats: Number(dto.tbotStartedChats ?? 0),
     tbotLinkEnrolled: Number(dto.tbotLinkEnrolled ?? 0),
     tbotLinkPaid: Number(dto.tbotLinkPaid ?? 0),
