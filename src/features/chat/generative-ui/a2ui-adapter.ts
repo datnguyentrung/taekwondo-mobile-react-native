@@ -204,6 +204,13 @@ export function adaptA2uiMessages(
         props[key] = value;
       }
 
+      const binding = source.value;
+      if (binding && typeof binding === 'object' && !Array.isArray(binding)) {
+        const pointer = (binding as Record<string, unknown>)['@path'];
+        if (typeof pointer === 'string' && pointer.startsWith('/form/')) {
+          props.name = pointer.slice('/form/'.length);
+        }
+      }
       const actionsByEvent = resolveActionsByEvent(props);
       const fallbackAction =
         actionsByEvent.click ??

@@ -1036,7 +1036,7 @@ export function Confirmation({ node }: NodeProps) {
           variant="secondary"
           disabled={r.busy}
           onPress={() =>
-            void r.dispatch(node, 'cancel', null, { action: p.cancelAction })
+            void r.dispatch(node, 'cancel', false, { action: p.cancelAction })
           }
         />
         <Button
@@ -1150,8 +1150,8 @@ export function Form({ node, render }: NodeProps) {
       const key = seenKeys.has(preferredKey) ? n.id : preferredKey;
       seenKeys.add(key);
       const val = get(n);
-      payload[key] =
-        n.type === 'number_input' && val != null && val !== '' ? num(val) : val;
+      payload[key] = n.type === 'number_input' && val != null && val !== ''
+        ? num(val) : val === '' && !flag(n.props.required) ? null : val;
     }
     void r.dispatch(node, 'submit', payload);
   };

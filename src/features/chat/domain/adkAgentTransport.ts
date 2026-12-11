@@ -93,7 +93,7 @@ export function decodeAdkSseEnvelope(envelope: SseEnvelope): AdkSseEvent | null 
         messageId: String(parsed.messageId ?? ""),
         content: String(parsed.content ?? ""),
         contentBlocks: Array.isArray(parsed.contentBlocks)
-          ? (parsed.contentBlocks as Array<{ type: "markdown"; text: string } | { type: "a2ui"; messages: Array<Record<string, unknown>> }>)
+          ? (parsed.contentBlocks as ({ type: "markdown"; text: string } | { type: "a2ui"; messages: Record<string, unknown>[] })[])
           : undefined,
         catalogId: typeof parsed.catalogId === "string" ? parsed.catalogId : undefined,
         catalogHash: typeof parsed.catalogHash === "string" ? parsed.catalogHash : undefined,
@@ -108,7 +108,7 @@ export function decodeAdkSseEnvelope(envelope: SseEnvelope): AdkSseEvent | null 
         messageId: String(parsed.messageId ?? parsed.invocationId ?? ""),
         content: String(parsed.content ?? parsed.text ?? ""),
         contentBlocks: Array.isArray(parsed.contentBlocks)
-          ? (parsed.contentBlocks as Array<{ type: "markdown"; text: string } | { type: "a2ui"; messages: Array<Record<string, unknown>> }>)
+          ? (parsed.contentBlocks as ({ type: "markdown"; text: string } | { type: "a2ui"; messages: Record<string, unknown>[] })[])
           : undefined,
         catalogId: typeof parsed.catalogId === "string" ? parsed.catalogId : undefined,
         catalogHash: typeof parsed.catalogHash === "string" ? parsed.catalogHash : undefined,
@@ -415,14 +415,19 @@ export function createAdkAgentTransport(
 
       if (!response.ok) {
         let detail = "Không thể xử lý thao tác. Vui lòng thử lại.";
+        let fieldErrors: Record<string, string> | undefined;
         try {
-          const errBody = (await response.json()) as { detail?: string };
-          if (errBody.detail) detail = errBody.detail;
+          const errBody = (await response.json()) as { detail?: string | { message?: string; fieldErrors?: Record<string, string> } };
+          if (typeof errBody.detail === 'string') detail = errBody.detail;
+          else if (errBody.detail?.message) {
+            detail = errBody.detail.message;
+            fieldErrors = errBody.detail.fieldErrors;
+          }
         } catch {
           // ignore parse failure
         }
         callbacks.onError?.(detail);
-        throw new Error(detail);
+        throw Object.assign(new Error(detail), { fieldErrors });
       }
 
       const data = (await response.json()) as {
