@@ -53,6 +53,19 @@ export type ChatTransportCallbacks = {
   onError?: (message: string) => void;
 };
 
+export type ActionResult = {
+  kind: "BUSINESS_ACTION";
+  status: string;
+  message: string;
+  code?: string;
+  completed: boolean;
+};
+
+export type ActionDispatchResult = {
+  completed?: boolean;
+  actionResult?: ActionResult | null;
+};
+
 export interface ChatTransport {
   send(
     payload: SendMessagePayload,
@@ -63,7 +76,11 @@ export interface ChatTransport {
     event: InteractionEvent,
     peer: ChatPeer,
     callbacks: ChatTransportCallbacks,
-  ): Promise<void>;
+  ): Promise<ActionDispatchResult | void>;
+  fetchTemplate?(
+    templateId: string,
+    version?: string,
+  ): Promise<import("../generative-ui/template-cache").CompiledTemplateBundle>;
   dispose(): void;
 }
 

@@ -8,7 +8,9 @@ import { registry } from './registry';
 export type DynamicUiRendererProps = {
     messages: Record<string, unknown>[];
     messageId: string;
-    onInteraction?: (event: InteractionEvent) => void | Promise<void>;
+    onInteraction?: (
+        event: InteractionEvent,
+    ) => void | { completed?: boolean } | Promise<void | { completed?: boolean }>;
     theme?: Partial<UiTheme>;
     capabilities?: Capabilities; /** Host tùy chọn giữ draft khi chat list unmount. */
     stateStore?: DraftStore;
@@ -48,11 +50,13 @@ function Surface({ surface, messageId, onInteraction, capabilities, stateStore }
     setError('Chưa kết nối trình xử lý hành động.');
     return false;
 } lock.current = true; setBusy(true); setError(''); try {
-    await onInteraction(buildEvent(messageId, node, event, value, overrides));
-    const next = { ...current.current, __surfaceCompleted: true };
-    current.current = next;
-    setValues(next);
-    stateStore?.set(scope, next);
+    const result = await onInteraction(buildEvent(messageId, node, event, value, overrides));
+    if (result && typeof result === 'object' && result.completed) {
+        const next = { ...current.current, __surfaceCompleted: true };
+        current.current = next;
+        setValues(next);
+        stateStore?.set(scope, next);
+    }
     return true;
 }
 catch (cause) {

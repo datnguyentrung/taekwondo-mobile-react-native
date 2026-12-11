@@ -1,3 +1,4 @@
+import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
 import {
@@ -12,40 +13,37 @@ import {
   Users2,
   Video,
 } from "reicon-react-native";
-import { useRouter, type Href } from "expo-router";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import {
-  Colors,
-  activeEffect,
-  hexToRgba,
-  radii,
-  typography,
-} from "@/theme";
+import { useToast } from "@/shared/ui/Toast";
+import { Colors, activeEffect, hexToRgba, radii, typography } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
+import {
+  useTenantMarketingTargets,
+  useUpsertTenantTarget,
+} from "../queries/marketingTargetQueries";
 import { useMarketingStore } from "../store/marketing.store";
 
-type ActiveSettingModal = "goals" | "alerts" | "info" | null;
+type ActiveSettingModal = "paid_goal" | "content_goal" | "alerts" | "info" | null;
 
 export function MarketingSettingsScreen() {
   const router = useRouter();
-  const monthlyPaidTarget = useMarketingStore((s) => s.monthlyPaidTarget);
-  const weeklyContentTarget = useMarketingStore((s) => s.weeklyContentTarget);
+  const toast = useToast();
   const alertRules = useMarketingStore((s) => s.alertRules);
   const toggleAlertRule = useMarketingStore((s) => s.toggleAlertRule);
-  const updateGoals = useMarketingStore((s) => s.updateGoals);
+
+  const targetsQuery = useTenantMarketingTargets();
+  const upsertTarget = useUpsertTenantTarget();
 
   const [activeModal, setActiveModal] = useState<ActiveSettingModal>(null);
   const [infoTitle, setInfoTitle] = useState("");
   const [infoDesc, setInfoDesc] = useState("");
-  const [paidGoalInput, setPaidGoalInput] = useState(String(monthlyPaidTarget));
-  const [contentGoalInput, setContentGoalInput] = useState(
-    String(weeklyContentTarget),
-  );
+  const [paidGoalInput, setPaidGoalInput] = useState("");
+  const [contentGoalInput, setContentGoalInput] = useState("");
 
   const openInfoSheet = (title: string, desc: string) => {
     setInfoTitle(title);
@@ -67,21 +65,29 @@ export function MarketingSettingsScreen() {
           <SettingRow
             icon={<Target />}
             title="Chỉ tiêu tuyển sinh"
-            subtitle="Theo tháng, quý, nhóm và nhân sự"
+            subtitle={
+              targetsQuery.monthlyPaidTarget
+                ? `Mục tiêu tháng: ${targetsQuery.monthlyPaidTarget.targetValue} học viên`
+                : "Theo tháng, quý, nhóm và nhân sự"
+            }
             onPress={() => {
-              setPaidGoalInput(String(monthlyPaidTarget));
-              setContentGoalInput(String(weeklyContentTarget));
-              setActiveModal("goals");
+              const current = targetsQuery.monthlyPaidTarget?.targetValue;
+              setPaidGoalInput(current != null ? String(current) : "");
+              setActiveModal("paid_goal");
             }}
           />
           <SettingRow
             icon={<Video />}
             title="KPI sản xuất nội dung"
-            subtitle="Số lượng nội dung theo tuần"
+            subtitle={
+              targetsQuery.weeklyContentTarget
+                ? `Mục tiêu tuần: ${targetsQuery.weeklyContentTarget.targetValue} nội dung`
+                : "Số lượng nội dung theo tuần"
+            }
             onPress={() => {
-              setPaidGoalInput(String(monthlyPaidTarget));
-              setContentGoalInput(String(weeklyContentTarget));
-              setActiveModal("goals");
+              const current = targetsQuery.weeklyContentTarget?.targetValue;
+              setContentGoalInput(current != null ? String(current) : "");
+              setActiveModal("content_goal");
             }}
           />
           <SettingRow
@@ -181,24 +187,50 @@ export function MarketingSettingsScreen() {
         </View>
       </View>
 
-      {/* Sheet: Chỉ tiêu & KPI */}
+      {/* Sheet: Chỉ tiêu tuyển sinh tháng */}
       <BottomSheetWindow
-        visible={activeModal === "goals"}
-        title="Cấu hình mục tiêu Marketing"
-        heightRatio={0.4}
+        visible={activeModal === "paid_goal"}
+        title="Chỉ tiêu tuyển sinh tháng"
+        heightRatio={0.32}
         onClose={() => setActiveModal(null)}
         footer={
           <FloatingActionBar
             placement="sheet"
             actions={[
               {
-                label: "Lưu mục tiêu",
+                label: upsertTarget.isPending ? "Đang lưu..." : "Lưu chỉ tiêu",
                 variant: "primary",
+                disabled: upsertTarget.isPending,
                 onPress: () => {
-                  const p = parseInt(paidGoalInput, 10) || monthlyPaidTarget;
-                  const c = parseInt(contentGoalInput, 10) || weeklyContentTarget;
-                  updateGoals(p, c);
-                  setActiveModal(null);
+                  const targetValue = parseInt(paidGoalInput, 10);
+                  if (!Number.isFinite(targetValue) || targetValue <= 0) {
+                    toast.show({
+                      variant: "error",
+                      message: "Vui lòng nhập số nguyên dương hợp lệ.",
+                    });
+                    return;
+                  }
+                  void upsertTarget
+                    .mutateAsync({
+                      targetType: "PAID_ENROLLMENT",
+                      targetValue,
+                      existingId:
+                        targetsQuery.monthlyPaidTarget?.marketingTargetId,
+                    })
+                    .then(() => {
+                      toast.show({
+                        variant: "success",
+                        message: "Đã cập nhật chỉ tiêu tuyển sinh tháng.",
+                      });
+                      setActiveModal(null);
+                    })
+                    .catch((err: unknown) => {
+                      const msg =
+                        err instanceof Error
+                          ? err.message
+                          : "Không thể lưu chỉ tiêu tuyển sinh.";
+                      toast.show({ variant: "error", message: msg });
+                    });
                 },
               },
             ]}
@@ -208,15 +240,70 @@ export function MarketingSettingsScreen() {
         <View style={styles.sheetForm}>
           <View style={styles.fieldGroup}>
             <ThemedText type="featureLabel">
-              Mục tiêu học viên đóng phí tháng
+              Mục tiêu học viên đóng phí trong tháng
             </ThemedText>
             <TextInput
               value={paidGoalInput}
               onChangeText={setPaidGoalInput}
+              placeholder="Ví dụ: 20"
               keyboardType="number-pad"
               style={styles.inputBox}
             />
           </View>
+        </View>
+      </BottomSheetWindow>
+
+      {/* Sheet: KPI sản xuất nội dung tuần */}
+      <BottomSheetWindow
+        visible={activeModal === "content_goal"}
+        title="KPI sản xuất nội dung tuần"
+        heightRatio={0.32}
+        onClose={() => setActiveModal(null)}
+        footer={
+          <FloatingActionBar
+            placement="sheet"
+            actions={[
+              {
+                label: upsertTarget.isPending ? "Đang lưu..." : "Lưu KPI",
+                variant: "primary",
+                disabled: upsertTarget.isPending,
+                onPress: () => {
+                  const targetValue = parseInt(contentGoalInput, 10);
+                  if (!Number.isFinite(targetValue) || targetValue <= 0) {
+                    toast.show({
+                      variant: "error",
+                      message: "Vui lòng nhập số nguyên dương hợp lệ.",
+                    });
+                    return;
+                  }
+                  void upsertTarget
+                    .mutateAsync({
+                      targetType: "CONTENT_PUBLISHED",
+                      targetValue,
+                      existingId:
+                        targetsQuery.weeklyContentTarget?.marketingTargetId,
+                    })
+                    .then(() => {
+                      toast.show({
+                        variant: "success",
+                        message: "Đã cập nhật KPI sản xuất nội dung tuần.",
+                      });
+                      setActiveModal(null);
+                    })
+                    .catch((err: unknown) => {
+                      const msg =
+                        err instanceof Error
+                          ? err.message
+                          : "Không thể lưu KPI sản xuất nội dung.";
+                      toast.show({ variant: "error", message: msg });
+                    });
+                },
+              },
+            ]}
+          />
+        }
+      >
+        <View style={styles.sheetForm}>
           <View style={styles.fieldGroup}>
             <ThemedText type="featureLabel">
               KPI số nội dung xuất bản tuần
@@ -224,6 +311,7 @@ export function MarketingSettingsScreen() {
             <TextInput
               value={contentGoalInput}
               onChangeText={setContentGoalInput}
+              placeholder="Ví dụ: 10"
               keyboardType="number-pad"
               style={styles.inputBox}
             />

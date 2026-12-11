@@ -4,13 +4,34 @@ import { env } from "@/config/env";
 import { streamSse, type SseEnvelope } from "@/infrastructure/sse";
 
 import { TBOT_CATALOG_ID } from "../generative-ui/a2ui-adapter";
+import {
+  compiledTemplateBundleSchema,
+  type CompiledTemplateBundle,
+} from "../generative-ui/template-cache";
+import { COMPONENT_TYPES } from "../generative-ui/types";
 import type { ChatMessage, ChatPeer, TBotProcessingStatus } from "./chat.types";
 import type {
+  ActionDispatchResult,
+  ActionResult,
   ChatTransport,
   ChatTransportCallbacks,
   SendMessagePayload,
 } from "./chatTransport";
 import { formatChatTime } from "./tbotResponder";
+
+export type ClientCapabilities = {
+  supportsA2ui: boolean;
+  supportedProtocolVersions: string[];
+  supportedCatalogIds: string[];
+  supportedComponentTypes: string[];
+};
+
+const CLIENT_CAPABILITIES: ClientCapabilities = {
+  supportsA2ui: true,
+  supportedProtocolVersions: ["1.0"],
+  supportedCatalogIds: [TBOT_CATALOG_ID],
+  supportedComponentTypes: [...COMPONENT_TYPES],
+};
 
 export type AdkSseEvent =
   | { type: "session"; sessionId: string; userId: string }
@@ -26,6 +47,7 @@ export type AdkSseEvent =
       messageId: string;
       content: string;
       contentBlocks?: ChatMessage["contentBlocks"];
+      templates?: Record<string, Record<string, unknown>>;
       catalogId?: string;
       catalogHash?: string;
       createdAt?: string;
@@ -95,6 +117,12 @@ export function decodeAdkSseEnvelope(envelope: SseEnvelope): AdkSseEvent | null 
         contentBlocks: Array.isArray(parsed.contentBlocks)
           ? (parsed.contentBlocks as ({ type: "markdown"; text: string } | { type: "a2ui"; messages: Record<string, unknown>[] })[])
           : undefined,
+        templates:
+          parsed.templates &&
+          typeof parsed.templates === "object" &&
+          !Array.isArray(parsed.templates)
+            ? (parsed.templates as Record<string, Record<string, unknown>>)
+            : undefined,
         catalogId: typeof parsed.catalogId === "string" ? parsed.catalogId : undefined,
         catalogHash: typeof parsed.catalogHash === "string" ? parsed.catalogHash : undefined,
         createdAt:
@@ -110,6 +138,12 @@ export function decodeAdkSseEnvelope(envelope: SseEnvelope): AdkSseEvent | null 
         contentBlocks: Array.isArray(parsed.contentBlocks)
           ? (parsed.contentBlocks as ({ type: "markdown"; text: string } | { type: "a2ui"; messages: Record<string, unknown>[] })[])
           : undefined,
+        templates:
+          parsed.templates &&
+          typeof parsed.templates === "object" &&
+          !Array.isArray(parsed.templates)
+            ? (parsed.templates as Record<string, Record<string, unknown>>)
+            : undefined,
         catalogId: typeof parsed.catalogId === "string" ? parsed.catalogId : undefined,
         catalogHash: typeof parsed.catalogHash === "string" ? parsed.catalogHash : undefined,
         createdAt:
@@ -207,6 +241,7 @@ export function createAdkAgentTransport(
         formData.append("session_id", sessionId);
       }
       formData.append("stream_tokens", "false");
+      formData.append("capabilities", JSON.stringify(CLIENT_CAPABILITIES));
       const { filename, mimeType } = guessImageMimeType(payload.imageUri);
       formData.append("files", {
         uri: payload.imageUri,
@@ -221,11 +256,7 @@ export function createAdkAgentTransport(
         session_id: sessionId,
         attachments: [],
         stream_tokens: false,
-        capabilities: {
-          supportsA2ui: true,
-          supportedProtocolVersions: ["1.0"],
-          supportedCatalogIds: [TBOT_CATALOG_ID],
-        },
+        capabilities: CLIENT_CAPABILITIES,
       });
       extraHeaders = { "Content-Type": "application/json" };
     }
@@ -320,6 +351,7 @@ export function createAdkAgentTransport(
               type: "text",
               text: event.content,
               contentBlocks: event.contentBlocks,
+              templates: event.templates,
               catalogId: event.catalogId,
               catalogHash: event.catalogHash,
               timestamp: formatChatTime(new Date(createdAtMs)),
@@ -370,8 +402,11 @@ export function createAdkAgentTransport(
     send(payload, peer, callbacks) {
       void runStream(payload, peer, callbacks);
     },
-    async sendAction(event, peer, callbacks) {
-      if (!sessionId || !event.surfaceId) {
+    async sendAction(event, peer, callbacks): Promise<ActionDispatchResult> {
+      const isBusinessSubmit =
+        event.eventType === "submit" ||
+        event.actionContext?.actionKind === "BUSINESS_ACTION";
+      if (!event.surfaceId || (!sessionId && !isBusinessSubmit)) {
         throw new Error("Phiên A2UI chưa sẵn sàng hoặc đã hết hạn.");
       }
 
@@ -381,44 +416,53 @@ export function createAdkAgentTransport(
       const eventId = `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const context: Record<string, unknown> = {
         ...(event.actionContext ?? {}),
+        eventType: event.eventType,
       };
       if (event.value !== undefined && event.value !== null) {
         context.value = event.value;
       }
 
-      const response = await expoFetch(`${apiRoot}/api/v1/agent/actions`, {
-        method: "POST",
-        headers: {
-          ...authHeaders,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          version: "1.0",
-          action: {
-            name: event.actionName || event.componentId,
-            userMessage: event.userMessage,
-            surfaceId: event.surfaceId,
-            sourceComponentId: event.componentId,
-            timestamp: event.submittedAt || new Date().toISOString(),
-            context,
+      const controller = new AbortController();
+      activeControllers.add(controller);
+      let response: Response;
+      try {
+        response = await expoFetch(`${apiRoot}/api/v1/agent/actions`, {
+          method: "POST",
+          headers: {
+            ...authHeaders,
+            "Content-Type": "application/json",
           },
-          sessionId,
-          conversationId: `conv-${peer.id}`,
-          eventId,
-          capabilities: {
-            supportsA2ui: true,
-            supportedProtocolVersions: ["1.0"],
-            supportedCatalogIds: [TBOT_CATALOG_ID],
-          },
-        }),
-      });
+          signal: controller.signal,
+          body: JSON.stringify({
+            version: "1.0",
+            action: {
+              name: event.actionName || event.componentId,
+              userMessage: event.userMessage,
+              surfaceId: event.surfaceId,
+              sourceComponentId: event.componentId,
+              timestamp: event.submittedAt || new Date().toISOString(),
+              context,
+            },
+            sessionId: sessionId || `conv-${peer.id}`,
+            conversationId: `conv-${peer.id}`,
+            eventId,
+            capabilities: CLIENT_CAPABILITIES,
+          }),
+        });
+      } finally {
+        activeControllers.delete(controller);
+      }
 
       if (!response.ok) {
         let detail = "Không thể xử lý thao tác. Vui lòng thử lại.";
         let fieldErrors: Record<string, string> | undefined;
         try {
-          const errBody = (await response.json()) as { detail?: string | { message?: string; fieldErrors?: Record<string, string> } };
-          if (typeof errBody.detail === 'string') detail = errBody.detail;
+          const errBody = (await response.json()) as {
+            detail?:
+              | string
+              | { message?: string; fieldErrors?: Record<string, string> };
+          };
+          if (typeof errBody.detail === "string") detail = errBody.detail;
           else if (errBody.detail?.message) {
             detail = errBody.detail.message;
             fieldErrors = errBody.detail.fieldErrors;
@@ -435,36 +479,68 @@ export function createAdkAgentTransport(
         catalogId?: string;
         catalogHash?: string;
         content?: ChatMessage["contentBlocks"];
+        templates?: Record<string, Record<string, unknown>>;
+        actionResult?: ActionResult | null;
       };
+      if (data.actionResult) {
+        return {
+          completed: Boolean(data.actionResult.completed),
+          actionResult: data.actionResult,
+        };
+      }
       const blocks = Array.isArray(data.content) ? data.content : [];
-      const markdownText = blocks
-        .filter(
-          (b): b is { type: "markdown"; text: string } =>
-            b.type === "markdown" && typeof b.text === "string",
-        )
-        .map((b) => b.text)
-        .join("\n\n");
+      if (blocks.length > 0 || data.templates) {
+        const markdownText = blocks
+          .filter(
+            (b): b is { type: "markdown"; text: string } =>
+              b.type === "markdown" && typeof b.text === "string",
+          )
+          .map((b) => b.text)
+          .join("\n\n");
 
-      nextSequenceNo += 1;
-      const now = Date.now();
-      const messageId =
-        data.messageId || `tbot-action-${Date.now()}-${eventId}`;
+        nextSequenceNo += 1;
+        const now = Date.now();
+        const messageId =
+          data.messageId || `tbot-action-${Date.now()}-${eventId}`;
 
-      callbacks.onPeerMessage({
-        id: messageId,
-        clientMessageId: messageId,
-        conversationId: `conv-${peer.id}`,
-        senderId: peer.id,
-        sender: "peer",
-        sequenceNo: nextSequenceNo,
-        type: "text",
-        text: markdownText,
-        contentBlocks: blocks,
-        catalogId: data.catalogId,
-        catalogHash: data.catalogHash,
-        timestamp: formatChatTime(new Date(now)),
-        createdAt: now,
-      });
+        callbacks.onPeerMessage({
+          id: messageId,
+          clientMessageId: messageId,
+          conversationId: `conv-${peer.id}`,
+          senderId: peer.id,
+          sender: "peer",
+          sequenceNo: nextSequenceNo,
+          type: "text",
+          text: markdownText,
+          contentBlocks: blocks,
+          templates: data.templates,
+          catalogId: data.catalogId,
+          catalogHash: data.catalogHash,
+          timestamp: formatChatTime(new Date(now)),
+          createdAt: now,
+        });
+      }
+      return { completed: false };
+    },
+    async fetchTemplate(
+      templateId: string,
+      version?: string,
+    ): Promise<CompiledTemplateBundle> {
+      const authHeaders = options.getAuthHeaders
+        ? await options.getAuthHeaders()
+        : {};
+      const query = version ? `?version=${encodeURIComponent(version)}` : "";
+      const response = await expoFetch(
+        `${apiRoot}/api/v1/agent/a2ui/templates/${encodeURIComponent(templateId)}${query}`,
+        {
+          method: "GET",
+          headers: authHeaders,
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`Không tải được biểu mẫu (${response.status}).`);
+      }
+      return compiledTemplateBundleSchema.parse(await response.json());
     },
     dispose() {
       for (const controller of activeControllers) {

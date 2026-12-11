@@ -49,7 +49,7 @@ it('disables sync until countdown expires and preserves unavailable metrics vers
   expect(view.getByLabelText('Đồng bộ chỉ số').props.accessibilityState.disabled).toBe(false);
   await fireEvent.press(view.getByLabelText('Đồng bộ chỉ số'));
   await waitFor(() => expect(mockSync.mutateAsync).toHaveBeenCalledWith('post'));
-  await waitFor(() => expect(view.getByText('Đã đưa bài vào hàng đợi. Chỉ số sẽ cập nhật khi đồng bộ hoàn tất.')).toBeTruthy());
+  expect(view.queryByText(/Đã đưa bài vào hàng đợi/)).toBeNull();
   await view.unmount();
 });
 it('wires pull-to-refresh and displays fetched metric values without a cached list item', async () => {
@@ -72,7 +72,38 @@ it('shows specific Vietnamese error messages for unavailable sync reasons and fa
   };
   const view = await render(<ContentDetailScreen contentId="post" />);
   expect(view.getByText('Đồng bộ thất bại: Token kênh hết hạn hoặc thiếu quyền truy cập bài đăng.')).toBeTruthy();
-  await fireEvent.press(view.getByLabelText('Đồng bộ chỉ số'));
+  await fireEvent.press(view.getByLabelText('Thử đồng bộ lại'));
   await waitFor(() => expect(view.getByText('Kênh chưa được kết nối token.')).toBeTruthy());
+  await view.unmount();
+});
+
+it('replaces pending feedback with completed metrics and removes all waiting messages', async () => {
+  mockData = {...mockData, deadline: null, item: {...mockData.item, syncStatus: 'pending'}};
+  const view = await render(<ContentDetailScreen contentId="post" />);
+  expect(view.getByText('Đang đồng bộ chỉ số…')).toBeTruthy();
+  expect(view.getByLabelText('Đang đồng bộ…').props.accessibilityState.disabled).toBe(true);
+  await fireEvent.press(view.getByLabelText('Đang đồng bộ…'));
+  expect(mockSync.mutateAsync).not.toHaveBeenCalled();
+  mockData = {...mockData, deadline: Date.now() + 2000, item: {...mockData.item, syncStatus: 'synced', views: 32, likes: 2, comments: 0, shares: 1}};
+  await view.rerender(<ContentDetailScreen contentId="post" />);
+  expect(view.queryByText('Đang đồng bộ chỉ số…')).toBeNull();
+  expect(view.queryByText('Dữ liệu sẽ tự cập nhật khi hoàn tất.')).toBeNull();
+  expect(view.queryByText(/Nền tảng chưa cung cấp/)).toBeNull();
+  expect(view.queryByText(/Đã đưa bài vào hàng đợi/)).toBeNull();
+  expect(view.getByText('Lượt xem: 32')).toBeTruthy();
+  expect(view.getAllByText('Đồng bộ sau 0:02')).toHaveLength(1);
+  await view.unmount();
+});
+it('shows only the new failure after waiting and lets the user retry after cooldown', async () => {
+  mockData = {...mockData, deadline: null, item: {...mockData.item, syncStatus: 'pending'}};
+  const view = await render(<ContentDetailScreen contentId="post" />);
+  mockData = {...mockData, item: {...mockData.item, syncStatus: 'failed'}, detail: {...mockData.detail, data: {dto: {lastSyncError: 'PROVIDER_TIMEOUT'}}}};
+  await view.rerender(<ContentDetailScreen contentId="post" />);
+  expect(view.queryByText('Đang đồng bộ chỉ số…')).toBeNull();
+  expect(view.getByText(/Đồng bộ thất bại: Nền tảng đang phản hồi chậm/)).toBeTruthy();
+  expect(view.getByLabelText('Thử đồng bộ lại').props.accessibilityState.disabled).toBe(false);
+  mockData = {...mockData, item: {...mockData.item, syncStatus: 'synced'}};
+  await view.rerender(<ContentDetailScreen contentId="post" />);
+  expect(view.queryByText(/Đồng bộ thất bại/)).toBeNull();
   await view.unmount();
 });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import {
   Eye,
@@ -9,14 +9,14 @@ import {
   Tuning,
   VideoPlay,
 } from "reicon-react-native";
-import { useRouter, type Href } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
-import { StatusBadge } from "@/shared/ui/StatusBadge";
+import { StatusBadge, type StatusBadgeTone } from "@/shared/ui/StatusBadge";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { AdminEmptyState } from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
@@ -28,6 +28,7 @@ import {
   TIME_PERIOD_OPTIONS,
 } from "../constants/marketing.constants";
 import type {
+  MarketingContentItem,
   ContentPlatform,
   MarketingTimePeriod,
 } from "../domain/marketing.types";
@@ -41,6 +42,27 @@ const SORT_OPTIONS: readonly { value: ContentSortFilter; label: string }[] = [
   { value: "latest", label: "Mới nhất" },
 ];
 
+function getSyncBadge(
+  item: MarketingContentItem,
+): { label: string; tone: StatusBadgeTone } | null {
+  if (item.syncStatus === "synced") return null;
+  if (item.syncStatus === "failed") {
+    return { label: "Đồng bộ lỗi", tone: "warning" };
+  }
+  if (item.syncStatus === "unsupported") {
+    return { label: "Chưa hỗ trợ đồng bộ", tone: "neutral" };
+  }
+  const hasMetrics =
+    item.views != null ||
+    item.likes != null ||
+    item.comments != null ||
+    item.shares != null;
+  return {
+    label: hasMetrics ? "Đang đồng bộ lại" : "Chờ đồng bộ số liệu",
+    tone: "neutral",
+  };
+}
+
 export function PublishedContentsScreen() {
   const router = useRouter();
   const contents = useMarketingStore((s) => s.contents);
@@ -52,9 +74,11 @@ export function PublishedContentsScreen() {
   const [platformFilter, setPlatformFilter] = useState<ContentPlatform | "all">("all");
   const [sortFilter, setSortFilter] = useState<ContentSortFilter>("all");
 
-  useEffect(() => {
-    void fetchContents();
-  }, [fetchContents]);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchContents();
+    }, [fetchContents]),
+  );
 
   const filteredContents = useMemo(() => {
     const base = contents.filter((item) => {
@@ -140,13 +164,16 @@ export function PublishedContentsScreen() {
                     <MetricInline icon={<Message />} value={formatCompactVi(item.comments)} />
                     <MetricInline icon={<Share />} value={formatCompactVi(item.shares)} />
                   </View>
-                  {item.syncStatus !== "synced" ? (
-                    <StatusBadge
-                      label="Chờ đồng bộ số liệu"
-                      tone="neutral"
-                      style={styles.syncBadge}
-                    />
-                  ) : null}
+                  {(() => {
+                    const syncBadge = getSyncBadge(item);
+                    return syncBadge ? (
+                      <StatusBadge
+                        label={syncBadge.label}
+                        tone={syncBadge.tone}
+                        style={styles.syncBadge}
+                      />
+                    ) : null;
+                  })()}
                 </View>
               </Pressable>
             ))}

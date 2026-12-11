@@ -10,6 +10,15 @@ import type { LeadAcquisitionSource } from "@/contract/java-enums";
 import type { MarketingOverviewData, OverviewAlert, OverviewPerformance } from "../domain/marketingOverview";
 import type { RecruitmentTrendParams, RecruitmentTrendBucket } from "../domain/recruitmentTrends";
 
+export interface ContentMetricSnapshot {
+  capturedAt: string;
+  viewCount: number | null;
+  likeCount: number | null;
+  commentCount: number | null;
+  shareCount: number | null;
+  reachCount: number | null;
+}
+
 export interface MarketingDashboardParams {
   acquisitionSource?: LeadAcquisitionSource;
   fromDate?: string;
@@ -230,9 +239,24 @@ export const marketingApi = {
       throw error;
     }
   },
-  async getContentHistory(id: string, signal?: AbortSignal) {
-    return (await javaApi.get<PageResponse<{capturedAt: string; viewCount: number | null}>>(`/marketing/contents/${id}/metrics/history`,
-      { params: { page: 0, size: 100, sort: 'capturedAt,desc' }, signal })).data;
+  async getContentHistory(
+    id: string,
+    signal?: AbortSignal,
+    params?: { page?: number; size?: number },
+  ) {
+    return (
+      await javaApi.get<PageResponse<ContentMetricSnapshot>>(
+        `/marketing/contents/${id}/metrics/history`,
+        {
+          params: {
+            page: params?.page ?? 0,
+            size: params?.size ?? 100,
+            sort: 'capturedAt,desc',
+          },
+          signal,
+        },
+      )
+    ).data;
   },
   async getContentGrowth(id: string | number, params?: MarketingDashboardParams) {
     const res = await javaApi.get<any[]>(`/marketing/contents/${id}/metrics/growth`, { params });

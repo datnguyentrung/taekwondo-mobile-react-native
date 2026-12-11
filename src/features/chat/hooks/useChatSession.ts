@@ -24,7 +24,15 @@ import {
   type ChatTransport,
   type ChatTransportCallbacks,
 } from "../domain/chatTransport";
+import {
+  classifyAction,
+  resolveAndOpenLocalTemplate,
+} from "../generative-ui/action-dispatcher";
 import { createDraftStore } from "../generative-ui/DynamicUiRenderer";
+import {
+  TemplateCache,
+  type CompiledTemplateBundle,
+} from "../generative-ui/template-cache";
 import type { InteractionEvent } from "../generative-ui/types";
 import { formatChatTime } from "../domain/tbotResponder";
 
@@ -115,6 +123,19 @@ export function useChatSession(peerId?: string, peerName?: string) {
   const [expandedTimestampIds, setExpandedTimestampIds] = useState<
     Record<string, boolean>
   >({});
+  const [activeTemplate, setActiveTemplate] = useState<{
+    bundle: CompiledTemplateBundle;
+    messages: Record<string, unknown>[];
+  } | null>(null);
+  const templateCacheRef = useRef(new TemplateCache());
+
+  useEffect(() => {
+    for (const msg of messages) {
+      if (msg.templates) {
+        templateCacheRef.current.hydrate(msg.templates);
+      }
+    }
+  }, [messages]);
   const [isAppActive, setIsAppActive] = useState(
     AppState.currentState === "active",
   );
@@ -546,19 +567,45 @@ export function useChatSession(peerId?: string, peerName?: string) {
 
   const handleInteraction = useCallback(
     async (event: InteractionEvent) => {
+      if (classifyAction(event) === "UI_LOCAL") {
+        const opened = await resolveAndOpenLocalTemplate(
+          event,
+          templateCacheRef.current,
+          async (templateId, version) => {
+            if (!transportRef.current?.fetchTemplate) {
+              throw new Error("Không hỗ trợ tải biểu mẫu.");
+            }
+            return transportRef.current.fetchTemplate(templateId, version);
+          },
+        );
+        setActiveTemplate(opened);
+        return { completed: false };
+      }
       if (transportRef.current?.sendAction) {
-        await transportRef.current.sendAction(
+        const result = await transportRef.current.sendAction(
           event,
           peer,
           buildTransportCallbacks(),
         );
-        return;
+        if (result?.actionResult) {
+          if (!result.actionResult.completed) {
+            throw new Error(result.actionResult.message);
+          }
+          toast.show({
+            message: result.actionResult.message,
+            variant: "success",
+          });
+          setActiveTemplate(null);
+          return { completed: true };
+        }
+        return { completed: Boolean(result?.completed) };
       }
       if (event.userMessage) {
         sendMessage(event.userMessage);
       }
+      return { completed: false };
     },
-    [buildTransportCallbacks, peer, sendMessage],
+    [buildTransportCallbacks, peer, sendMessage, toast],
   );
 
   const renderItems = useMemo(
@@ -600,6 +647,8 @@ export function useChatSession(peerId?: string, peerName?: string) {
     recallMessage,
     resetConversation,
     handleInteraction,
+    activeTemplate,
+    closeActiveTemplate: () => setActiveTemplate(null),
     draftStore,
   };
 }

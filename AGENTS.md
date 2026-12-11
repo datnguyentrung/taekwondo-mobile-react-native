@@ -100,12 +100,15 @@ Do not propagate `#A9151A` as the product primary just because legacy screens us
 - If the design is ambiguous, preserve the app's established TKD visual language rather than inventing a new one.
 
 <!-- CODEGRAPH_START -->
-## CodeGraph
+## CodeGraph (MANDATORY)
 
-In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
+In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), you **MUST** use CodeGraph **BEFORE** `batch_search`, `grep`, `find`, or `read_file` whenever you need to locate symbols, understand how code works, or trace call paths before reading/editing code:
 
 - **MCP tool** (when available): `codegraph_explore` answers most code questions in one call — the relevant symbols' verbatim source plus the call paths between them, including dynamic-dispatch hops grep can't follow. Name a file or symbol in the query to read its current line-numbered source. If it's listed but deferred, load it by name via tool search.
 - **Shell** (always works): `codegraph explore "<symbol names or question>"` prints the same output.
+- **Rules**:
+  - Do NOT guess file paths or read whole files to explore when `.codegraph/` exists.
+  - Only call `read_file` directly after CodeGraph gives you the exact file and line range (or for non-code/config/doc files like `package.json`, `.md`).
 
 If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
 <!-- CODEGRAPH_END -->

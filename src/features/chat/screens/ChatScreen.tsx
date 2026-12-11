@@ -20,6 +20,7 @@ import { ChatMessageBubble } from "../components/ChatMessageBubble";
 import { ChatMessageInfoSheet } from "../components/ChatMessageInfoSheet";
 import { ChatQuickActionChips } from "../components/ChatQuickActionChips";
 import { ChatTypingIndicator } from "../components/ChatTypingIndicator";
+import { TemplateSurfaceSheet } from "../components/TemplateSurfaceSheet";
 import { createChatUiCapabilities } from "../components/chatCapabilities";
 import type { ChatRenderItem } from "../domain/chat.types";
 import { createUiTheme } from "../generative-ui/primitives";
@@ -84,6 +85,8 @@ export function ChatScreen({
     recallMessage,
     resetConversation,
     handleInteraction,
+    activeTemplate,
+    closeActiveTemplate,
     draftStore,
   } = useChatSession(peerId, peerName);
 
@@ -215,6 +218,16 @@ export function ChatScreen({
       <ChatMessageInfoSheet
         message={infoMessage}
         onClose={closeMessageInfo}
+      />
+
+      <TemplateSurfaceSheet
+        visible={Boolean(activeTemplate)}
+        bundle={activeTemplate?.bundle ?? null}
+        messages={activeTemplate?.messages ?? []}
+        onInteraction={handleInteraction}
+        onClose={closeActiveTemplate}
+        capabilities={uiCapabilities}
+        stateStore={draftStore}
       />
     </StackScreenLayout>
   );

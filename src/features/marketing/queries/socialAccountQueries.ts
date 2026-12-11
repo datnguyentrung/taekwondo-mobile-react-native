@@ -35,6 +35,16 @@ export function useSocialAccountDetail(id: string, enabled=true) {
   },
  });
 }
+export function useSocialAccountViewsTrend(id: string, enabled=true) {
+ const tenant=useAuthStore(s=>s.activeTenant?.tenantId);
+ const actor=useAuthStore(s=>s.user?.userId);
+ return useQuery({
+  queryKey:["marketing-social-account-trend",tenant,actor,id],
+  queryFn:({signal})=>socialAccountsApi.viewsTrend(id,undefined,signal),
+  enabled:enabled&&!!tenant&&!!id,
+  staleTime:60_000,
+ });
+}
 export function useMarketingTeamOptions(enabled=true) {
  const tenant=useAuthStore(s=>s.activeTenant?.tenantId);
  const actor=useAuthStore(s=>s.user?.userId);

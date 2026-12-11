@@ -2,10 +2,10 @@ import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
 import { AdminButton } from "@/shared/ui/admin/AdministrationPrimitives";
 import { useEffect, useState } from "react";
-import { AppState, Image, Linking, StyleSheet, View } from "react-native";
-import { ArrowRightUp, Trash6, User, VideoPlay } from "reicon-react-native";
+import { ActivityIndicator, AppState, Image, Linking, Pressable, StyleSheet, View } from "react-native";
+import { ArrowRightUp, ChevronRight, Trash6, User, VideoPlay } from "reicon-react-native";
 import { formatSyncReason, remainingSyncSeconds } from "../domain/manualSync";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import {
   useDeleteMarketingContent,
   useMarketingContentDetail,
@@ -37,13 +37,18 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
   const updateMutation = useUpdateMarketingContent();
   const deleteMutation = useDeleteMarketingContent();
   const allowed = useCan(Permission.MARKETING_CONTENT_SYNC_UPDATE);
-  const [syncMessage, setSyncMessage] = useState("");
+  const [syncFeedback, setSyncFeedback] = useState<{ text: string; contentId: string; status?: string } | null>(null);
   const [imageAspectRatio, setImageAspectRatio] = useState<number | null>(null);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const contents = useMarketingStore((s) => s.contents);
   const data = useMarketingContentDetail(contentId);
   const item = data.item ?? contents.find((c) => c.id === contentId);
+  const isSyncing = sync.isPending || item?.syncStatus === "pending";
+  const syncMessage = syncFeedback?.contentId === contentId && syncFeedback.status === item?.syncStatus
+    ? syncFeedback.text : "";
+  const setSyncMessage = (text: string) => setSyncFeedback(text
+    ? { text, contentId, status: item?.syncStatus } : null);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -215,84 +220,97 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
         ) : null}
       </View>
 
-      {/* 2x2 Stats */}
-      <View style={styles.kpiGrid}>
-        <KpiMetricCard label="Lượt xem" value={formatNumberVi(item.views)} />
-        <KpiMetricCard label="Lượt thích" value={formatNumberVi(item.likes)} />
-        <KpiMetricCard
-          label="Bình luận"
-          value={formatNumberVi(item.comments)}
-        />
-        <KpiMetricCard label="Chia sẻ" value={formatNumberVi(item.shares)} />
-        {item.reach != null ? (
-          <KpiMetricCard label="Tiếp cận" value={formatNumberVi(item.reach)} />
+      <View style={styles.section}>
+        <View style={styles.metricsHeader}>
+          <ThemedText type="title">Chỉ số bài đăng</ThemedText>
+          {!isSyncing && item.syncStatus === "synced" ? (
+            <StatusBadge label="Đã đồng bộ" tone="success" />
+          ) : null}
+        </View>
+        <ThemedText type="bodySmall" style={styles.muted}>
+          Cập nhật gần nhất: {item.lastSyncedLabel}
+        </ThemedText>
+        <View style={styles.kpiGrid}>
+          <KpiMetricCard label="Lượt xem" value={formatNumberVi(item.views)} />
+          <KpiMetricCard label="Lượt thích" value={formatNumberVi(item.likes)} />
+          <KpiMetricCard label="Bình luận" value={formatNumberVi(item.comments)} />
+          <KpiMetricCard label="Chia sẻ" value={formatNumberVi(item.shares)} />
+          {item.reach != null ? (
+            <KpiMetricCard label="Tiếp cận" value={formatNumberVi(item.reach)} />
+          ) : null}
+        </View>
+        {[item.views, item.likes, item.comments, item.shares].some(value => value == null) ? (
+          <ThemedText type="bodySmall" style={styles.muted}>
+            —: Nền tảng chưa cung cấp dữ liệu.
+          </ThemedText>
+        ) : null}
+        {data.detail.isError ? (
+          <ThemedText accessibilityRole="alert" style={styles.syncError}>
+            Không tải được dữ liệu mới. Kéo xuống để thử lại.
+          </ThemedText>
+        ) : null}
+        {isSyncing ? (
+          <View style={styles.syncProgress} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }}>
+            <ActivityIndicator size="small" color={Colors.light.primary} />
+            <View style={styles.syncCopy}>
+              <ThemedText type="featureLabel">Đang đồng bộ chỉ số…</ThemedText>
+              <ThemedText type="bodySmall" style={styles.muted}>
+                Dữ liệu sẽ tự cập nhật khi hoàn tất.
+              </ThemedText>
+            </View>
+          </View>
+        ) : syncMessage ? (
+          <ThemedText type="bodySmall" accessibilityRole="alert" style={styles.syncError}>
+            {syncMessage}
+          </ThemedText>
+        ) : item.syncStatus === "failed" ? (
+          <ThemedText type="bodySmall" accessibilityRole="alert" style={styles.syncError}>
+            Đồng bộ thất bại: {formatSyncReason(data.detail.data?.dto.lastSyncError, "Chưa thể đồng bộ chỉ số.")}
+          </ThemedText>
+        ) : item.syncStatus === "unsupported" ? (
+          <ThemedText type="bodySmall" style={styles.muted}>
+            {formatSyncReason(data.detail.data?.dto.lastSyncError)}
+          </ThemedText>
+        ) : null}
+        {allowed ? (
+          <AdminButton
+            variant="secondary"
+            label={isSyncing ? "Đang đồng bộ…" : remaining > 0
+              ? `Đồng bộ sau ${waitLabel}` : item.syncStatus === "failed" ? "Thử đồng bộ lại" : "Đồng bộ chỉ số"}
+            disabled={isSyncing || remaining > 0 || !data.detail.data}
+            onPress={() => {
+              setSyncMessage("");
+              void sync.mutateAsync(item.id).then(result => {
+                if (result.status === "UNAVAILABLE") setSyncMessage(formatSyncReason(result.reason));
+              }).catch(() => setSyncMessage("Không thể yêu cầu đồng bộ. Vui lòng thử lại."));
+            }}
+          />
         ) : null}
       </View>
-
-      {data.detail.isError && (
-        <ThemedText accessibilityRole="alert">
-          Không tải được dữ liệu mới. Kéo xuống để thử lại.
-        </ThemedText>
-      )}
-      {allowed && (
-        <AdminButton
-          label={
-            sync.isPending
-              ? "Đang yêu cầu…"
-              : remaining > 0
-                ? `Đồng bộ sau ${waitLabel}`
-                : "Đồng bộ chỉ số"
-          }
-          disabled={sync.isPending || remaining > 0 || !data.detail.data}
-          onPress={() => {
-            setSyncMessage("");
-            void sync
-              .mutateAsync(item.id)
-              .then((result) =>
-                setSyncMessage(
-                  result.status === "ACCEPTED"
-                    ? "Đã đưa bài vào hàng đợi. Chỉ số sẽ cập nhật khi đồng bộ hoàn tất."
-                    : result.status === "COOLDOWN"
-                      ? "Bài đang trong thời gian chờ đồng bộ."
-                      : formatSyncReason(result.reason),
-                ),
-              )
-              .catch(() =>
-                setSyncMessage("Không thể yêu cầu đồng bộ. Vui lòng thử lại."),
-              );
-          }}
-        />
-      )}
-      {remaining > 0 && (
-        <ThemedText type="bodySmall">
-          Có thể đồng bộ tiếp sau {waitLabel}.
-        </ThemedText>
-      )}
-      {!!syncMessage && (
-        <ThemedText accessibilityRole="alert">{syncMessage}</ThemedText>
-      )}
-      <ThemedText type="bodySmall" style={styles.muted}>
-        {item.syncStatus === "pending"
-          ? "Đang chờ đồng bộ chỉ số. Kéo xuống để kiểm tra dữ liệu mới."
-          : item.syncStatus === "failed"
-            ? `Đồng bộ thất bại: ${formatSyncReason(data.detail.data?.dto.lastSyncError, "Chưa thể đồng bộ chỉ số.")}`
-            : item.syncStatus === "unsupported"
-              ? formatSyncReason(data.detail.data?.dto.lastSyncError)
-              : "Chỉ số không được nền tảng cung cấp sẽ hiển thị —; số 0 là giá trị đã ghi nhận."}
-      </ThemedText>
       {/* Tăng trưởng lượt xem */}
-      <View style={styles.section}>
-        <ThemedText type="title">Tăng trưởng lượt xem</ThemedText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Xem lịch sử tăng trưởng"
+        onPress={() =>
+          router.push(`/marketing/content/growth-history?id=${item.id}` as Href)
+        }
+        style={styles.section}
+      >
+        <View style={styles.growthHeaderRow}>
+          <ThemedText type="title">Tăng trưởng lượt xem</ThemedText>
+          <AppIcon
+            icon={<ChevronRight />}
+            size={18}
+            color={Colors.light.textSecondary}
+          />
+        </View>
         <ContentGrowthLineChart data={history} />
         {data.history.isError && (
           <ThemedText type="bodySmall">
             Chưa tải được lịch sử chỉ số. Kéo xuống để thử lại.
           </ThemedText>
         )}
-        <ThemedText type="caption" style={styles.muted}>
-          Đồng bộ lần cuối: {item.lastSyncedLabel}
-        </ThemedText>
-      </View>
+      </Pressable>
 
       <View style={styles.divider} />
 
@@ -448,17 +466,30 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    fontWeight: "700",
     color: Colors.light.text,
   },
   muted: {
     color: Colors.light.textSecondary,
-    fontSize: 13,
   },
   highBadge: {
     alignSelf: "flex-start",
     marginTop: 4,
   },
+  metricsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  syncProgress: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 12,
+  },
+  syncCopy: { flex: 1, gap: 4 },
+  syncError: { color: Colors.light.error },
   kpiGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -466,6 +497,11 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: 10,
+  },
+  growthHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   divider: {
     height: StyleSheet.hairlineWidth,

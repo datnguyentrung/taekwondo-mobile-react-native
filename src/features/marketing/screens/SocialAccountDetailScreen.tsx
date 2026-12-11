@@ -58,6 +58,7 @@ import {
   useMarketingTeamOptions,
   useSocialAccountActions,
   useSocialAccountDetail,
+  useSocialAccountViewsTrend,
 } from "../queries/socialAccountQueries";
 import { useMarketingStore } from "../store/marketing.store";
 
@@ -102,6 +103,7 @@ export function SocialAccountDetailScreen({
   const canManageConnection = roleAdmin && updatePermission;
 
   const accountQuery = useSocialAccountDetail(socialAccountId, readable);
+  const trendQuery = useSocialAccountViewsTrend(socialAccountId, readable);
   const teamsQuery = useMarketingTeamOptions(readable);
   const actions = useSocialAccountActions();
 
@@ -167,36 +169,15 @@ export function SocialAccountDetailScreen({
   }, [channelContents]);
 
   const trendData = useMemo(() => {
-    const pointsMap = new Map<string, number>();
-    for (const item of channelContents) {
-      for (const point of item.growthSeries) {
-        if (point.views != null) {
-          pointsMap.set(
-            point.date,
-            (pointsMap.get(point.date) ?? 0) + point.views,
-          );
-        }
-      }
-    }
-    if (pointsMap.size === 0) {
-      for (const item of channelContents) {
-        if (item.views != null) {
-          const dateLabel = /^\d{4}-\d{2}-\d{2}/.test(item.publishedDateLabel)
-            ? item.publishedDateLabel.slice(0, 10)
-            : /^\d{4}-\d{2}-\d{2}/.test(item.lastSyncedLabel)
-              ? item.lastSyncedLabel.slice(0, 10)
-              : "Hiện tại";
-          pointsMap.set(dateLabel, (pointsMap.get(dateLabel) ?? 0) + item.views);
-        }
-      }
-    }
-    return Array.from(pointsMap.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([label, views]) => ({
-        label,
+    if (!trendQuery.data || trendQuery.data.length === 0) return [];
+    return trendQuery.data.map(({ date, views }) => {
+      const [, m, d] = date.split("-");
+      return {
+        label: d && m ? `${d}/${m}` : date,
         views,
-      }));
-  }, [channelContents]);
+      };
+    });
+  }, [trendQuery.data]);
 
   const allTeamCandidates = useMemo<ChannelTeamCandidate[]>(() => {
     const memberCountById = new Map<string, number>();

@@ -39,6 +39,7 @@ export type ChatMessage = {
   type: ChatMessageType;
   text: string;
   contentBlocks?: Array<{ type: 'markdown'; text: string } | { type: 'a2ui'; messages: Array<Record<string, unknown>> }>;
+  templates?: Record<string, Record<string, unknown>>;
   catalogId?: string;
   catalogHash?: string;
   /** Formatted HH:mm label for UI display. */

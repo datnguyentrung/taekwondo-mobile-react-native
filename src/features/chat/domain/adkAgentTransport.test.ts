@@ -1,6 +1,7 @@
 import { fetch as expoFetch } from "expo/fetch";
 
 import { TBOT_PEER } from "../constants/chat.constants";
+import { COMPONENT_TYPES } from "../generative-ui/types";
 import {
   createAdkAgentTransport,
   decodeAdkSseEnvelope,
@@ -149,6 +150,7 @@ describe("createAdkAgentTransport", () => {
             supportedCatalogIds: [
               "https://taeklink.vn/a2ui/catalogs/tbot-generative-ui/v2/catalog.json",
             ],
+            supportedComponentTypes: [...COMPONENT_TYPES],
           },
         }),
       }),
@@ -192,6 +194,7 @@ describe("createAdkAgentTransport", () => {
             supportedCatalogIds: [
               "https://taeklink.vn/a2ui/catalogs/tbot-generative-ui/v2/catalog.json",
             ],
+            supportedComponentTypes: [...COMPONENT_TYPES],
           },
         }),
       }),

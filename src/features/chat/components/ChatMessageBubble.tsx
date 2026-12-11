@@ -15,11 +15,10 @@ import {
 } from "@/theme";
 
 import type { ChatMessage, ChatRenderItem } from "../domain/chat.types";
-import type { DraftStore } from "../generative-ui/DynamicUiRenderer";
+import type { DraftStore, DynamicUiRendererProps } from "../generative-ui/DynamicUiRenderer";
 import { DynamicUiRenderer } from "../generative-ui/DynamicUiRenderer";
 import type { Capabilities } from "../generative-ui/context";
 import type { UiTheme } from "../generative-ui/primitives";
-import type { InteractionEvent } from "../generative-ui/types";
 
 const TBOT_AVATAR = require("../../../../assets/images/chibi/avatar-chatbot.png");
 
@@ -30,7 +29,7 @@ type ChatMessageBubbleProps = {
   onToggleTimestamp: (messageId: string) => void;
   onLongPress: (message: ChatMessage) => void;
   onRetry: (clientMessageId: string) => void;
-  onInteraction?: (event: InteractionEvent) => void | Promise<void>;
+  onInteraction?: DynamicUiRendererProps["onInteraction"];
   uiTheme?: Partial<UiTheme>;
   uiCapabilities?: Capabilities;
   uiStateStore?: DraftStore;

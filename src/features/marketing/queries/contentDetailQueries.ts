@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/features/authentication/store/auth.store';
+import { useInfinitePageQuery } from '@/infrastructure/query/useInfinitePageQuery';
 import { marketingApi } from '../api/marketing.api';
 import { mapContentDtoToItem } from '../api/marketing.mapper';
 import { manualSyncDeadline, type ManualSyncResult } from '../domain/manualSync';
@@ -48,6 +49,29 @@ export function useMarketingContentDetail(id: string) {
     deadline: detail.data ? manualSyncDeadline(dto?.nextManualSyncAt, dto?.serverTime, detail.data.receivedAt) : null,
     refresh: () => { polling.current.since = Date.now(); return Promise.all([detail.refetch(), history.refetch()]); },
   };
+}
+
+export function useContentMetricHistoryInfinite(id: string, enabled = true) {
+  const tenant = useAuthStore((s) => s.activeTenant?.tenantId);
+  const actor = useAuthStore((s) => s.user?.userId);
+  const queryKey = useMemo(
+    () => ['marketing-content-history-paged', tenant, actor, id],
+    [tenant, actor, id],
+  );
+  const fetchPage = useCallback(
+    ({ page, size, signal }: { page: number; size: number; signal: AbortSignal }) =>
+      marketingApi.getContentHistory(id, signal, { page, size }),
+    [id],
+  );
+  const query = useInfinitePageQuery({
+    queryKey,
+    fetchPage,
+    getItemId: (item) => item.capturedAt,
+    pageSize: 20,
+    enabled: enabled && !!tenant && !!id,
+  });
+  const totalElements = query.data?.pages[0]?.totalElements ?? query.items.length;
+  return { ...query, totalElements };
 }
 
 export function useSyncMarketingContent() {

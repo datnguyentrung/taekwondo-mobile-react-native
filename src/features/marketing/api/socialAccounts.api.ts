@@ -23,6 +23,7 @@ export interface InspectTokenResult {
  permissions: string[];
 }
 export interface MarketingTeamOption { marketingTeamId: string; name: string; }
+export interface ChannelTrendPoint { date: string; views: number; }
 export interface ResolvedPost { externalPostId: string; canonicalUrl: string; title: string | null; publishedAt: string; thumbnailUrl: string | null; }
 export interface ContentCreateInput {
  canonicalUrl: string; externalPostId?: string; contentType: MarketingContentType; title?: string; publishedAt?: string;
@@ -56,4 +57,7 @@ export const socialAccountsApi = {
   return (await javaApi.post<ResolvedPost>(`/marketing/social-accounts/${id}/posts/resolve`,{canonicalUrl,externalPostId})).data;
  },
  async createContent(input: ContentCreateInput) {return (await javaApi.post("/marketing/contents",input)).data;},
+ async viewsTrend(id: string, params?: { fromDate?: string; toDate?: string }, signal?: AbortSignal) {
+  return (await javaApi.get<ChannelTrendPoint[]>(`/marketing/social-accounts/${id}/metrics/trend`, { params, signal })).data;
+ },
 };

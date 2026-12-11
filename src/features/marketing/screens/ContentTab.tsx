@@ -24,6 +24,7 @@ import type {
   ContentPlatform,
   MarketingTimePeriod,
 } from "../domain/marketing.types";
+import { useMarketingOverview } from "../queries/marketingOverviewQueries";
 import { useSocialAccounts } from "../queries/socialAccountQueries";
 import { useMarketingStore } from "../store/marketing.store";
 import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
@@ -47,8 +48,15 @@ export function ContentTab({
 }) {
   const router = useRouter();
   const contents = useMarketingStore((s) => s.contents);
-  const weeklyContentDone = useMarketingStore((s) => s.weeklyContentDone);
-  const weeklyContentTarget = useMarketingStore((s) => s.weeklyContentTarget);
+  const dashboard = useMarketingOverview({ period: "this_month" });
+  const weeklyData = dashboard.weekly.data;
+  const weeklyGoal = weeklyData?.kpi.find(
+    (p) =>
+      p.target.targetType === "CONTENT_PUBLISHED" &&
+      p.target.periodType === "WEEKLY",
+  );
+  const weeklyContentDone = weeklyData?.content.contentCount ?? 0;
+  const weeklyContentTarget = weeklyGoal?.target.targetValue ?? 0;
   const readableChannels = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
   const roleAdmin = useAuthStore(
     (s) => s.user?.roles.some((r) => r === "SUPER_ADMIN" || r === "SYSTEM_ADMIN") ?? false,
@@ -187,9 +195,11 @@ export function ContentTab({
           height={8}
         />
         <ThemedText type="caption" style={styles.mutedText}>
-          {remainingContent > 0
-            ? `Còn thiếu ${remainingContent} nội dung so với mục tiêu tuần`
-            : "Đã hoàn thành mục tiêu nội dung tuần"}
+          {weeklyContentTarget === 0
+            ? "Chưa cấu hình KPI nội dung tuần"
+            : remainingContent > 0
+              ? `Còn thiếu ${remainingContent} nội dung so với mục tiêu tuần`
+              : "Đã hoàn thành mục tiêu nội dung tuần"}
         </ThemedText>
       </View>
 
