@@ -806,6 +806,12 @@ export const NotificationTypeContract = createEnumContract([
   { code: "ANNOUNCEMENT", label: "ANNOUNCEMENT" },
   { code: "CLASS_SESSION_REPORT", label: "CLASS_SESSION_REPORT" },
   { code: "DEVICE_ALERT", label: "DEVICE_ALERT" },
+  { code: "FINANCE", label: "FINANCE" },
+  { code: "CRM", label: "CRM" },
+  { code: "MARKETING", label: "MARKETING" },
+  { code: "STAFF_ASSIGNMENT", label: "STAFF_ASSIGNMENT" },
+  { code: "BELT_EXAM", label: "BELT_EXAM" },
+  { code: "SECURITY", label: "SECURITY" },
 ] as const);
 export type NotificationType = (typeof NotificationTypeContract.codes)[number];
 

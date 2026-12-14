@@ -7,8 +7,8 @@ import { Colors, effects, radii } from "@/theme";
 
 import type { NotificationRecipientMine } from "../api/notification.dto";
 import {
+  getNotificationTypeLabel,
   NotificationRecipientStatusLabel,
-  NotificationTypeLabel,
 } from "../constants/notification.constants";
 import { formatNotificationDate } from "../utils/formatNotificationDate";
 import { NotificationPill } from "./NotificationPill";
@@ -17,6 +17,7 @@ import { NotificationTypeIcon } from "./NotificationTypeIcon";
 export type NotificationDetailInfoPanelProps = {
   detail: NotificationRecipientMine;
   onBackToList: () => void;
+  onOpenTarget?: () => void;
 };
 
 const detailDateOptions: Intl.DateTimeFormatOptions = {
@@ -30,6 +31,7 @@ const detailDateOptions: Intl.DateTimeFormatOptions = {
 export function NotificationDetailInfoPanel({
   detail,
   onBackToList,
+  onOpenTarget,
 }: NotificationDetailInfoPanelProps) {
   return (
     <>
@@ -44,7 +46,7 @@ export function NotificationDetailInfoPanel({
             </ThemedText>
             <View style={styles.meta}>
               <NotificationPill>
-                {NotificationTypeLabel[detail.notificationType]}
+                {getNotificationTypeLabel(detail.notificationType)}
               </NotificationPill>
               <NotificationPill tone={detail.read ? "neutral" : "primary"}>
                 {detail.read ? "Đã đọc" : "Chưa đọc"}
@@ -89,6 +91,22 @@ export function NotificationDetailInfoPanel({
             <ReferenceItem label="Mã liên kết" value={detail.referenceId} />
           ) : null}
         </View>
+
+        {onOpenTarget ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Mở màn hình liên quan"
+            onPress={onOpenTarget}
+            style={({ pressed }) => [
+              styles.backButton,
+              pressed ? styles.pressed : null,
+            ]}
+          >
+            <ThemedText type="action" style={styles.backText}>
+              Mở màn hình liên quan
+            </ThemedText>
+          </Pressable>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"

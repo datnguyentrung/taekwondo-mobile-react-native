@@ -15,10 +15,16 @@ const notificationTypeIcon: Record<NotificationType, AppIconElement> = {
   ANNOUNCEMENT: <NoteText />,
   CLASS_SESSION_REPORT: <DocText />,
   DEVICE_ALERT: <WifiOff />,
+  FINANCE: <Wallet />,
+  CRM: <NoteText />,
+  MARKETING: <DocText />,
+  STAFF_ASSIGNMENT: <Calendar />,
+  BELT_EXAM: <Check />,
+  SECURITY: <Bell />,
 };
 
 export type NotificationTypeIconProps = {
-  type: NotificationType;
+  type: NotificationType | string;
   size?: number;
   color?: string;
 };
@@ -28,5 +34,6 @@ export function NotificationTypeIcon({
   size = 22,
   color = Colors.light.primary,
 }: NotificationTypeIconProps) {
-  return <AppIcon icon={notificationTypeIcon[type]} size={size} color={color} />;
+  const icon = notificationTypeIcon[type as NotificationType] ?? <Bell />;
+  return <AppIcon icon={icon} size={size} color={color} />;
 }

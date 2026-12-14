@@ -29,4 +29,12 @@ export const beltExamApi = {
   async remove(beltExamId: string): Promise<void> {
     await javaApi.delete(`/belt-exams/${beltExamId}`);
   },
+  async publish(beltExamId: string): Promise<BeltExamResponse> {
+    const response = await javaApi.post<BeltExamResponse>(`/belt-exams/${beltExamId}/publish`);
+    return response.data;
+  },
+  async publishBatch(beltExamIds: string[]): Promise<BeltExamResponse[]> {
+    const response = await javaApi.post<BeltExamResponse[]>('/belt-exams/publish-batch', { beltExamIds });
+    return response.data;
+  },
 };

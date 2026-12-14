@@ -121,11 +121,16 @@ export function AccountDrawer({
       items.splice(1, 0, {
         label: "Thông báo",
         icon: <Bell />,
-        onPress: () => showComingSoon(toast),
+        onPress: () => router.push("/account/notification-preferences" as Href),
       });
     }
     if (user?.roles?.includes("SYSTEM_ADMIN")) {
-      items.push({ label: "Tính năng phát triển", icon: <Setting />, onPress: () => router.push("/account/development-features" as Href) });
+      items.push(
+        { label: "Cấu hình thông báo", icon: <Bell />, onPress: () => router.push("/admin/notification-policies" as Href) },
+        { label: "Gửi thông báo thủ công", icon: <Bell />, onPress: () => router.push("/admin/announcements" as Href) },
+        { label: "Công bố kết quả thi đai", icon: <Verified />, onPress: () => router.push("/admin/belt-exams" as Href) },
+        { label: "Tính năng phát triển", icon: <Setting />, onPress: () => router.push("/account/development-features" as Href) },
+      );
     }
     return items;
   }, [canOpenNotifications, router, toast, user?.roles]);

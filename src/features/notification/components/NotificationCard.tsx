@@ -7,7 +7,7 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, effects, hexToRgba, radii, typography } from "@/theme";
 
 import type { NotificationRecipientMine } from "../api/notification.dto";
-import { NotificationTypeLabel } from "../constants/notification.constants";
+import { getNotificationTypeLabel } from "../constants/notification.constants";
 import { formatNotificationDate } from "../utils/formatNotificationDate";
 import { NotificationPill } from "./NotificationPill";
 import { NotificationTypeIcon } from "./NotificationTypeIcon";
@@ -46,7 +46,7 @@ function NotificationCardComponent({
 
         <View style={styles.meta}>
           <NotificationPill>
-            {NotificationTypeLabel[notification.notificationType]}
+            {getNotificationTypeLabel(notification.notificationType)}
           </NotificationPill>
           <NotificationPill>
             {formatNotificationDate(notification.createdAt)}

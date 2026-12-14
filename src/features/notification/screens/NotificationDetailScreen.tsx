@@ -8,6 +8,7 @@ import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { Colors } from "@/theme";
 
 import { NotificationDetailInfoPanel } from "../components/NotificationDetailInfoPanel";
+import { resolveNotificationHref } from "../navigation/notificationNavigationRegistry";
 import {
   isNotificationMarkReadPending,
   useMarkNotificationRead,
@@ -36,9 +37,17 @@ export default function NotificationDetailScreen() {
     markRead(detail.notificationRecipientId);
   }, [detail, isMarkReadPending, markRead]);
 
+  const targetHref = detail ? resolveNotificationHref(detail) : null;
+
   const backToList = () => {
     router.replace(notificationListHref);
   };
+
+  const openTarget = targetHref
+    ? () => {
+        router.push(targetHref);
+      }
+    : undefined;
 
   return (
     <StackScreenLayout
@@ -57,7 +66,11 @@ export default function NotificationDetailScreen() {
             onActionPress={() => void detailQuery.refetch()}
           />
         ) : (
-          <NotificationDetailInfoPanel detail={detail} onBackToList={backToList} />
+          <NotificationDetailInfoPanel
+            detail={detail}
+            onBackToList={backToList}
+            onOpenTarget={openTarget}
+          />
         )}
       </View>
     </StackScreenLayout>

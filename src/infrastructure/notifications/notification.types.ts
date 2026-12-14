@@ -11,6 +11,9 @@ export type NotificationService = {
   getToken: (options: { requestPermission: boolean }) => Promise<string | null>;
   subscribeToTokenRefresh: (listener: (token: string) => void) => () => void;
   subscribeToForegroundMessages: (listener: (message: ForegroundNotification) => void) => () => void;
+  subscribeToNotificationTap?: (
+    listener: (data: Record<string, string>) => void,
+  ) => () => void;
   presentForegroundNotification: (message: ForegroundNotification) => Promise<void>;
   cleanup: () => Promise<void>;
 };

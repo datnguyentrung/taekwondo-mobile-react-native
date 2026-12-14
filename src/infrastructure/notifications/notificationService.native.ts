@@ -140,6 +140,31 @@ export const notificationService: NotificationService = {
     );
   },
 
+  subscribeToNotificationTap(listener): () => void {
+    const cleanups: (() => void)[] = [];
+    const messaging = getFirebaseMessaging();
+    if (messaging) {
+      cleanups.push(
+        messaging.api.onNotificationOpenedApp(messaging.instance, (msg) => {
+          if (msg.data) listener(msg.data as Record<string, string>);
+        }),
+      );
+      void messaging.api.getInitialNotification(messaging.instance).then((msg) => {
+        if (msg?.data) listener(msg.data as Record<string, string>);
+      });
+    }
+    if (notifications) {
+      const sub = notifications.addNotificationResponseReceivedListener((res) => {
+        const data = res.notification.request.content.data;
+        if (data && typeof data === 'object') {
+          listener(data as Record<string, string>);
+        }
+      });
+      cleanups.push(() => sub.remove());
+    }
+    return () => cleanups.forEach((fn) => fn());
+  },
+
   async presentForegroundNotification(message): Promise<void> {
     if ((!message.title && !message.body) || !notifications) return;
     await ensureAndroidNotificationChannel();
