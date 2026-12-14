@@ -4,6 +4,17 @@ import type {
   PracticeTicket,
 } from "../domain/practice.types";
 
+export function resolvePracticeVideoUrl(
+  videoUrl: string | null | undefined,
+): string | null {
+  if (!videoUrl) return null;
+  if (/^(https?:|file:|content:)/i.test(videoUrl)) return videoUrl;
+  const baseUrl = javaApi.defaults.baseURL ?? "";
+  const match = /^(https?:\/\/[^/]+)/i.exec(baseUrl);
+  if (!match) return videoUrl;
+  return `${match[1]}${videoUrl.startsWith("/") ? "" : "/"}${videoUrl}`;
+}
+
 export const practiceApi = {
   create: async (
     maximumJudges: number,

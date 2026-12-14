@@ -26,6 +26,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
     infoPlist: {
       UIBackgroundModes: ["remote-notification"],
+      NSAppTransportSecurity: {
+        NSAllowsArbitraryLoads: true,
+        NSAllowsLocalNetworking: true,
+      },
     },
   },
 
