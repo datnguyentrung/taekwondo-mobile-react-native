@@ -25,17 +25,22 @@ export class PracticeSocketClient {
   /** Timer gửi tín hiệu heartbeat định kỳ để giữ kết nối luôn sống. */
   private heartbeat: ReturnType<typeof setInterval> | null = null;
 
+  /** Cờ phân biệt chủ động disconnect với rớt mạng ngoài ý muốn. */
+  private manualClose = false;
+
   /**
    * Mở kết nối WebSocket mới bằng `ticket` xác thực.
    * Tự động đóng kết nối cũ (nếu có) trước khi tạo kết nối mới.
    */
-  connect(ticket: string) {
+  connect(ticket: string, onUnexpectedClose?: () => void) {
     // Đảm bảo dọn dẹp kết nối và timer cũ trước khi mở kết nối mới
     this.disconnect();
-    this.socket = new WebSocket(urlFor(ticket));
+    this.manualClose = false;
+    const socket = new WebSocket(urlFor(ticket));
+    this.socket = socket;
 
     // Lắng nghe dữ liệu từ server, parse JSON thành PracticeEvent và phát tới các subscriber
-    this.socket.onmessage = ({ data }) => {
+    socket.onmessage = ({ data }) => {
       try {
         this.handlers.forEach((h) =>
           h(JSON.parse(String(data)) as PracticeEvent),
@@ -46,14 +51,25 @@ export class PracticeSocketClient {
     };
 
     // Báo lỗi về cho các subscriber khi kết nối gặp sự cố
-    this.socket.onerror = () => this.error("Mất kết nối phòng luyện tập");
+    socket.onerror = () => this.error("Mất kết nối phòng luyện tập");
 
-    // Khi kết nối mở thành công: gửi heartbeat ngay lập tức và lặp lại mỗi 5 giây
-    this.socket.onopen = () => {
+    socket.onclose = () => {
+      if (this.heartbeat) {
+        clearInterval(this.heartbeat);
+        this.heartbeat = null;
+      }
+      if (!this.manualClose && this.socket === socket) {
+        this.socket = null;
+        onUnexpectedClose?.();
+      }
+    };
+
+    // Khi kết nối mở thành công: gửi heartbeat ngay lập tức và lặp lại mỗi 3 giây
+    socket.onopen = () => {
       this.send({ type: "heartbeat" });
       this.heartbeat = setInterval(
         () => this.send({ type: "heartbeat" }),
-        5_000,
+        3_000,
       );
     };
   }
@@ -80,6 +96,7 @@ export class PracticeSocketClient {
    * Ngắt kết nối WebSocket và dừng timer heartbeat.
    */
   disconnect() {
+    this.manualClose = true;
     if (this.heartbeat) clearInterval(this.heartbeat);
     this.heartbeat = null;
     this.socket?.close();

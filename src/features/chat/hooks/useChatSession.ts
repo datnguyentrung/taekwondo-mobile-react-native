@@ -149,6 +149,7 @@ export function useChatSession(peerId?: string, peerName?: string) {
     return () => subscription.remove();
   }, []);
 
+  // Khởi tạo transport: dùng `createAdkAgentTransport` (SSE) cho TBot kèm header định danh tenant/user/JWT.
   const createTransport = useCallback((): ChatTransport => {
     if (peer.isBot) {
       return createAdkAgentTransport({
@@ -176,6 +177,7 @@ export function useChatSession(peerId?: string, peerName?: string) {
     };
   }, [createTransport]);
 
+  // Cầu nối chuyển các callback từ SSE stream (ACK, status typing, final message, error) sang React state để UI cập nhật realtime.
   const buildTransportCallbacks = useCallback(
     (): ChatTransportCallbacks => ({
       onAcknowledged: (ack) => {
@@ -352,6 +354,7 @@ export function useChatSession(peerId?: string, peerName?: string) {
       const imageUri = overrideText ? undefined : (pendingImageUri ?? undefined);
       if (!text && !imageUri) return;
 
+      // Optimistic UI: chèn ngay tin nhắn user với `status: "SENDING"` và `clientMessageId` trước khi mở stream SSE.
       const now = Date.now();
       const clientMessageId = createClientMessageId();
       const optimisticMessage: ChatMessage = {
@@ -565,6 +568,7 @@ export function useChatSession(peerId?: string, peerName?: string) {
     });
   }, [conversationId, createTransport, draftStore, peer, toast]);
 
+  // Điều phối tương tác A2UI từ bubble/sheet: `UI_LOCAL` mở TemplateSurfaceSheet; `BUSINESS_ACTION`/`AGENT_EVENT` gọi `sendAction`.
   const handleInteraction = useCallback(
     async (event: InteractionEvent) => {
       if (classifyAction(event) === "UI_LOCAL") {

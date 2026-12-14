@@ -4,11 +4,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import * as Haptics from 'expo-haptics';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { HelpCircle, LogOut } from 'lucide-react-native';
+import { ChevronLeft, HelpCircle, X } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { resolvePracticeVideoUrl } from '../data/practiceApi';
+import { useCachedPracticeVideo } from '../hooks/useCachedPracticeVideo';
 import { usePracticeCountdown } from '../hooks/usePracticeCountdown';
 import { usePracticeRoom } from '../hooks/usePracticeRoom';
 import type { PracticeSide, PracticeStatus } from '../domain/practice.types';
@@ -20,10 +21,14 @@ function formatPracticeStatusLabel(
   status: PracticeStatus,
   countdownSeconds: number | null,
   connecting = false,
+  isReady = false,
+  canStart = false,
 ): string {
   if (connecting) return 'ĐANG KẾT NỐI';
   switch (status) {
     case 'WAITING':
+      if (canStart) return 'CHỜ BẮT ĐẦU';
+      if (isReady) return 'ĐÃ SẴN SÀNG';
       return 'CHỜ SẴN SÀNG';
     case 'COUNTDOWN':
       return countdownSeconds ? `ĐẾM NGƯỢC ${countdownSeconds}` : 'CHUẨN BỊ';
@@ -56,6 +61,22 @@ function SideScoreButton({
   onScore: (side: PracticeSide, point: ScorePoint) => void;
 }) {
   const isRed = side === 'red';
+  const [flashing, setFlashing] = useState(false);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    };
+  }, []);
+
+  const handlePress = () => {
+    if (!enabled) return;
+    setFlashing(true);
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => setFlashing(false), 160);
+    onScore(side, point);
+  };
 
   return (
     <Pressable
@@ -63,13 +84,17 @@ function SideScoreButton({
       accessibilityLabel={`${isRed ? 'Đỏ' : 'Xanh'} cộng ${point} điểm`}
       accessibilityState={{ disabled: !enabled }}
       disabled={!enabled}
-      onPress={() => onScore(side, point)}
-      style={({ pressed }) => [
-        styles.sideButton,
-        isRed ? styles.redSideButton : styles.blueSideButton,
-        !enabled && styles.sideButtonDisabled,
-        pressed && enabled && styles.sideButtonPressed,
-      ]}
+      onPress={handlePress}
+      style={({ pressed }) => {
+        const isActive = enabled && (pressed || flashing);
+        return [
+          styles.sideButton,
+          isRed ? styles.redSideButton : styles.blueSideButton,
+          !enabled && styles.sideButtonDisabled,
+          isActive && (isRed ? styles.redSideButtonActive : styles.blueSideButtonActive),
+          pressed && enabled && styles.sideButtonPressed,
+        ];
+      }}
     >
       <ThemedText style={styles.sideButtonText}>+{point}</ThemedText>
     </Pressable>
@@ -86,25 +111,48 @@ export function PracticeRoomScreen() {
     () => resolvePracticeVideoUrl(snapshot.videoUrl),
     [snapshot.videoUrl],
   );
-  const player = useVideoPlayer(resolvedVideoUrl, (videoPlayer) => { videoPlayer.loop = false; });
+  const {
+    localUri: cachedVideoUri,
+    downloading: downloadingVideo,
+    progress: downloadProgress,
+    error: downloadError,
+  } = useCachedPracticeVideo(resolvedVideoUrl);
+  const player = useVideoPlayer(cachedVideoUri, (videoPlayer) => { videoPlayer.loop = false; });
   const enabled = snapshot.status === 'RUNNING';
   const isCountdown = snapshot.status === 'COUNTDOWN';
   const isFinished = snapshot.status === 'FINISHED' || snapshot.status === 'CLOSED';
   const isWaitingOrPaused = snapshot.status === 'WAITING' || snapshot.status === 'PAUSED';
   const countdownSeconds = usePracticeCountdown(snapshot.status, snapshot.countdownEndsAtEpochMs);
   const [isReady, setIsReady] = useState(false);
+  const [readyPopupDismissed, setReadyPopupDismissed] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const syncVideo = useMemo(() => createPracticeVideoSync(player), [player]);
-  const latestRef = useRef({ status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, timelineVersion: snapshot.timelineVersion, source: resolvedVideoUrl });
+  const latestRef = useRef({ status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, timelineVersion: snapshot.timelineVersion, source: cachedVideoUri });
+
+  useEffect(() => {
+    setReadyPopupDismissed(false);
+  }, [snapshot.status, cachedVideoUri]);
+
+  useEffect(() => {
+    if (
+      !snapshot.videoUploaded ||
+      ((snapshot.status === 'WAITING' || snapshot.status === 'PAUSED') &&
+        snapshot.judges.length > 0 &&
+        snapshot.judges.every((judge) => !judge.ready))
+    ) {
+      setIsReady(false);
+    }
+  }, [snapshot.judges, snapshot.status, snapshot.videoUploaded]);
 
   useEffect(() => {
     setVideoError(null);
-  }, [resolvedVideoUrl]);
+  }, [cachedVideoUri]);
 
   useEffect(() => {
-    latestRef.current = { status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, timelineVersion: snapshot.timelineVersion, source: resolvedVideoUrl };
+    latestRef.current = { status: snapshot.status, mediaOffsetMs: snapshot.mediaOffsetMs, receivedAt, timelineVersion: snapshot.timelineVersion, source: cachedVideoUri };
     syncVideo(latestRef.current);
-  }, [snapshot.status, snapshot.mediaOffsetMs, resolvedVideoUrl, snapshot.timelineVersion, receivedAt, syncVideo]);
+  }, [snapshot.status, snapshot.mediaOffsetMs, cachedVideoUri, snapshot.timelineVersion, receivedAt, syncVideo]);
 
   useEffect(() => {
     void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -115,19 +163,7 @@ export function PracticeRoomScreen() {
     const sync = () => syncVideo(latestRef.current);
     const subscription = player.addListener('statusChange', (payload) => {
       if (payload.status === 'error') {
-        const baseMsg = payload.error?.message || 'Không thể phát video trên thiết bị này.';
-        setVideoError(baseMsg);
-        if (latestRef.current.source) {
-          const url = latestRef.current.source;
-          void fetch(url, { method: 'HEAD' })
-            .then((res) => {
-              setVideoError(`${baseMsg} [HTTP ${res.status} | ${res.headers.get('content-type') ?? 'no-ct'} | ${url.split('?')[0]}]`);
-            })
-            .catch((err: unknown) => {
-              const netMsg = err instanceof Error ? err.message : String(err);
-              setVideoError(`${baseMsg} [NET: ${netMsg} | ${url.split('?')[0]}]`);
-            });
-        }
+        setVideoError(payload.error?.message || 'Không thể phát video trên thiết bị này.');
       } else if (payload.status === 'readyToPlay') {
         setVideoError(null);
       }
@@ -148,7 +184,7 @@ export function PracticeRoomScreen() {
   };
 
   const toggleReady = () => {
-    if (!snapshot.videoUploaded) return;
+    if (!snapshot.videoUploaded || !cachedVideoUri || connecting) return;
     const nextReady = !isReady;
     setIsReady(nextReady);
     send({ type: nextReady ? 'ready' : 'notReady' });
@@ -158,8 +194,14 @@ export function PracticeRoomScreen() {
     snapshot.status,
     countdownSeconds,
     connecting,
+    isReady,
+    snapshot.canStart,
   );
   const winnerLabel = getPracticeWinnerLabel(snapshot.redScore, snapshot.blueScore);
+  const allJudgesReady =
+    snapshot.canStart ||
+    (snapshot.judges.length > 0 && snapshot.judges.every((judge) => judge.ready));
+  const showReadyPopup = isWaitingOrPaused && !readyPopupDismissed && !allJudgesReady;
 
   return (
     <View style={styles.container}>
@@ -169,33 +211,78 @@ export function PracticeRoomScreen() {
         style={[
           styles.topBar,
           {
-            paddingLeft: Math.max(16, insets.left),
-            paddingRight: Math.max(16, insets.right),
+            paddingLeft: Math.max(10, insets.left),
+            paddingRight: Math.max(10, insets.right),
           },
         ]}
       >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Rời phòng tập"
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.topIconButton, pressed && styles.iconPressed]}
-        >
-          <LogOut size={22} color="#FFFFFF" />
-        </Pressable>
-        <View style={styles.codeBadge}>
-          <ThemedText style={styles.codeText}>{roomCode}</ThemedText>
+        <View style={styles.topBarLeft}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Rời phòng tập"
+            onPress={() => router.back()}
+            style={({ pressed }) => [styles.topIconButton, pressed && styles.iconPressed]}
+          >
+            <ChevronLeft size={22} color="#FFFFFF" />
+          </Pressable>
+          <View style={styles.roomChip}>
+            <ThemedText selectable style={styles.roomChipText}>
+              Phòng {roomCode}
+            </ThemedText>
+          </View>
         </View>
-        <View style={styles.statusBadge}>
-          <View
-            style={[
-              styles.statusDot,
-              snapshot.status === 'RUNNING' && styles.statusDotRunning,
-              isCountdown && styles.statusDotCountdown,
-              isFinished && styles.statusDotFinished,
-            ]}
-          />
-          <ThemedText style={styles.statusText}>{statusLabel}</ThemedText>
-          <HelpCircle size={18} color="#FFFFFF" />
+
+        {!isFinished ? (
+          <View style={styles.topBarCenter}>
+            <ThemedText style={[styles.topScore, styles.topScoreRed]}>
+              ĐỎ {snapshot.redScore}
+            </ThemedText>
+            <ThemedText style={styles.topScoreDash}>—</ThemedText>
+            <ThemedText style={[styles.topScore, styles.topScoreBlue]}>
+              {snapshot.blueScore} XANH
+            </ThemedText>
+          </View>
+        ) : (
+          <View style={styles.topBarCenter} />
+        )}
+
+        <View style={styles.topBarRight}>
+          {isFinished ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Rời phòng tập"
+              onPress={() => router.back()}
+              style={({ pressed }) => [
+                styles.topLeaveButton,
+                pressed && styles.iconPressed,
+              ]}
+            >
+              <ThemedText style={styles.topLeaveButtonText}>Rời phòng</ThemedText>
+            </Pressable>
+          ) : (
+            <View style={styles.statusBadge}>
+              <View
+                style={[
+                  styles.statusDot,
+                  snapshot.status === 'RUNNING' && styles.statusDotRunning,
+                  snapshot.status === 'WAITING' && snapshot.canStart && styles.statusDotCountdown,
+                  snapshot.status === 'WAITING' && !snapshot.canStart && isReady && styles.statusDotRunning,
+                  isCountdown && styles.statusDotCountdown,
+                ]}
+              />
+              <ThemedText numberOfLines={1} style={styles.statusText}>
+                {statusLabel}
+              </ThemedText>
+            </View>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hướng dẫn chấm điểm"
+            onPress={() => setShowHelp((prev) => !prev)}
+            style={({ pressed }) => [styles.topIconButton, pressed && styles.iconPressed]}
+          >
+            <HelpCircle size={18} color="#FFFFFF" />
+          </Pressable>
         </View>
       </View>
 
@@ -204,7 +291,10 @@ export function PracticeRoomScreen() {
         <View
           style={[
             styles.sideRail,
-            { paddingLeft: Math.max(8, insets.left) },
+            {
+              paddingLeft: Math.max(6, insets.left),
+              paddingBottom: Math.max(6, insets.bottom),
+            },
           ]}
         >
           <View style={[styles.sideHeader, styles.redSideHeader]}>
@@ -217,11 +307,11 @@ export function PracticeRoomScreen() {
           </View>
         </View>
 
-        {/* Center stage: Unobstructed video + clean state overlays */}
+        {/* Center stage: Expanded video + compact overlays */}
         <View style={styles.videoViewport}>
-          {resolvedVideoUrl ? (
+          {cachedVideoUri ? (
             <VideoView
-              key={resolvedVideoUrl}
+              key={cachedVideoUri}
               player={player}
               style={styles.videoPlayer}
               nativeControls={false}
@@ -230,50 +320,86 @@ export function PracticeRoomScreen() {
           ) : (
             <View style={styles.emptyVideo}>
               <ThemedText style={styles.emptyVideoText}>
-                Đang chờ video từ web…
+                {downloadingVideo
+                  ? `Đang tải video về máy… ${downloadProgress ?? 0}%`
+                  : 'Đang chờ video từ web…'}
               </ThemedText>
             </View>
           )}
-          {videoError ? (
+          {downloadError || videoError ? (
             <View style={styles.videoErrorBanner}>
-              <ThemedText style={styles.videoErrorText}>
-                Lỗi phát video: {videoError}
+              <ThemedText selectable style={styles.videoErrorText}>
+                Lỗi phát video: {downloadError ?? videoError}
               </ThemedText>
             </View>
           ) : null}
 
-          {isWaitingOrPaused ? (
-            <View style={styles.overlayBackdrop}>
+          {showReadyPopup ? (
+            <View style={styles.overlayBackdrop} pointerEvents="box-none">
               <View style={styles.overlayCard}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đóng hộp thoại sẵn sàng"
+                  onPress={() => setReadyPopupDismissed(true)}
+                  style={({ pressed }) => [
+                    styles.popupCloseButton,
+                    pressed && styles.iconPressed,
+                  ]}
+                >
+                  <X size={16} color="#D4D4D8" />
+                </Pressable>
                 <ThemedText style={styles.waitingText}>
                   {snapshot.status === 'PAUSED'
                     ? 'Đã tạm dừng — chờ đủ trọng tài sẵn sàng'
-                    : snapshot.videoUploaded
-                      ? 'Video đã sẵn sàng — nhấn Sẵn sàng để bắt đầu'
-                      : 'Chờ tải video từ màn hình điều hành'}
+                    : downloadingVideo
+                      ? `Đang tải video về máy… ${downloadProgress ?? 0}%`
+                      : cachedVideoUri
+                        ? 'Video đã sẵn sàng — nhấn Sẵn sàng để bắt đầu'
+                        : 'Chờ tải video từ màn hình điều hành'}
                 </ThemedText>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={isReady ? 'Hủy sẵn sàng' : 'Sẵn sàng'}
                   accessibilityState={{
-                    disabled: !snapshot.videoUploaded,
+                    disabled: !cachedVideoUri || connecting,
                     selected: isReady,
                   }}
-                  disabled={!snapshot.videoUploaded}
+                  disabled={!cachedVideoUri || connecting}
                   onPress={toggleReady}
                   style={({ pressed }) => [
                     styles.readyButton,
                     isReady && styles.readyButtonActive,
-                    !snapshot.videoUploaded && styles.readyButtonDisabled,
-                    pressed && snapshot.videoUploaded && styles.sideButtonPressed,
+                    (!cachedVideoUri || connecting) && styles.readyButtonDisabled,
+                    pressed && cachedVideoUri && !connecting && styles.sideButtonPressed,
                   ]}
                 >
                   <ThemedText style={styles.readyButtonText}>
-                    {isReady ? 'ĐÃ SẴN SÀNG — NHẤN ĐỂ HỦY' : 'SẴN SÀNG'}
+                    {downloadingVideo
+                      ? `ĐANG TẢI ${downloadProgress ?? 0}%`
+                      : isReady
+                        ? 'ĐÃ SẴN SÀNG — HỦY'
+                        : 'SẴN SÀNG'}
                   </ThemedText>
                 </Pressable>
               </View>
             </View>
+          ) : null}
+
+          {isWaitingOrPaused && !showReadyPopup && !allJudgesReady ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mở lại hộp thoại sẵn sàng"
+              onPress={() => setReadyPopupDismissed(false)}
+              style={({ pressed }) => [
+                styles.reopenReadyPill,
+                isReady && styles.reopenReadyPillActive,
+                pressed && styles.iconPressed,
+              ]}
+            >
+              <ThemedText style={styles.reopenReadyPillText}>
+                {isReady ? 'Đã sẵn sàng • Mở lại' : 'Mở Sẵn sàng'}
+              </ThemedText>
+            </Pressable>
           ) : null}
 
           {isCountdown ? (
@@ -322,13 +448,46 @@ export function PracticeRoomScreen() {
               </View>
             </View>
           ) : null}
+
+          {showHelp ? (
+            <View style={styles.helpBackdrop} pointerEvents="box-none">
+              <View style={styles.helpCard}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Đóng hướng dẫn"
+                  onPress={() => setShowHelp(false)}
+                  style={({ pressed }) => [
+                    styles.popupCloseButton,
+                    pressed && styles.iconPressed,
+                  ]}
+                >
+                  <X size={16} color="#D4D4D8" />
+                </Pressable>
+                <ThemedText style={styles.helpTitle}>Cách chấm điểm</ThemedText>
+                <ThemedText style={styles.helpItem}>• +1: Đòn đấm / đá giáp hợp lệ</ThemedText>
+                <ThemedText style={styles.helpItem}>• +2: Đòn xoay đá giáp</ThemedText>
+                <ThemedText style={styles.helpItem}>• +3: Đòn đá đầu</ThemedText>
+              </View>
+            </View>
+          ) : null}
+
+          {error ? (
+            <View style={styles.floatingErrorBanner} pointerEvents="none">
+              <ThemedText selectable style={styles.errorText}>
+                {error}
+              </ThemedText>
+            </View>
+          ) : null}
         </View>
 
         {/* Right black rail: Blue scoring buttons (+1, +2, +3) */}
         <View
           style={[
             styles.sideRail,
-            { paddingRight: Math.max(8, insets.right) },
+            {
+              paddingRight: Math.max(6, insets.right),
+              paddingBottom: Math.max(6, insets.bottom),
+            },
           ]}
         >
           <View style={[styles.sideHeader, styles.blueSideHeader]}>
@@ -341,30 +500,12 @@ export function PracticeRoomScreen() {
           </View>
         </View>
       </View>
-
-      <View style={styles.footer} pointerEvents="none">
-        <View style={styles.footerRow}>
-          <ThemedText style={[styles.footerScore, styles.footerRed]}>
-            ĐỎ {snapshot.redScore}
-          </ThemedText>
-          <ThemedText style={styles.footerDash}>—</ThemedText>
-          <ThemedText style={[styles.footerScore, styles.footerBlue]}>
-            {snapshot.blueScore} XANH
-          </ThemedText>
-          {isFinished ? (
-            <View style={styles.footerFinishedPill}>
-              <ThemedText style={styles.footerFinishedText}>KẾT THÚC</ThemedText>
-            </View>
-          ) : null}
-        </View>
-        {error ? <ThemedText style={styles.errorText}>{error}</ThemedText> : null}
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0B0B0B' },
+  container: { flex: 1, backgroundColor: '#000000' },
   topBar: {
     height: 44,
     backgroundColor: '#161618',
@@ -373,6 +514,26 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  topBarLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  topBarCenter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  topBarRight: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
   },
   topIconButton: {
     minWidth: 44,
@@ -380,25 +541,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
+    borderCurve: 'continuous',
   },
   iconPressed: { opacity: 0.6 },
-  codeBadge: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 18,
-    paddingVertical: 2,
-    borderRadius: 6,
+  roomChip: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
     borderCurve: 'continuous',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  codeText: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: '#18181B',
+  roomChipText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#F4F4F5',
     fontVariant: ['tabular-nums'],
-    letterSpacing: 2,
+    letterSpacing: 0.4,
   },
-  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  topScore: {
+    fontSize: 17,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+  },
+  topScoreRed: { color: '#F87171' },
+  topScoreBlue: { color: '#60A5FA' },
+  topScoreDash: { color: '#A1A1AA', fontSize: 15, fontWeight: '800' },
+  topLeaveButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#A21D22',
+  },
+  topLeaveButtonText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  statusBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   statusDot: {
     width: 8,
     height: 8,
@@ -408,23 +589,24 @@ const styles = StyleSheet.create({
   statusDotRunning: { backgroundColor: '#22C55E' },
   statusDotCountdown: { backgroundColor: '#F59E0B' },
   statusDotFinished: { backgroundColor: '#EF4444' },
-  statusText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', letterSpacing: 0.5 },
+  statusText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
 
   mainStage: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: '#0B0B0B',
+    backgroundColor: '#000000',
   },
   sideRail: {
-    width: 112,
+    width: 132,
     backgroundColor: '#0B0B0B',
-    paddingHorizontal: 8,
-    paddingVertical: 8,
-    gap: 8,
+    paddingHorizontal: 6,
+    paddingTop: 6,
+    gap: 6,
   },
   sideHeader: {
-    height: 26,
+    height: 22,
     borderRadius: 6,
+    borderCurve: 'continuous',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -440,7 +622,7 @@ const styles = StyleSheet.create({
   },
   sideHeaderText: {
     color: '#FFFFFF',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '900',
     letterSpacing: 1.2,
   },
@@ -450,7 +632,7 @@ const styles = StyleSheet.create({
   },
   sideButton: {
     flex: 1,
-    borderRadius: 12,
+    borderRadius: 16,
     borderCurve: 'continuous',
     justifyContent: 'center',
     alignItems: 'center',
@@ -464,18 +646,27 @@ const styles = StyleSheet.create({
     backgroundColor: '#2563EB',
     borderColor: '#60A5FA',
   },
+  redSideButtonActive: {
+    backgroundColor: '#EF4444',
+    borderColor: '#FECACA',
+    boxShadow: '0 0 18px rgba(248, 113, 113, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+  },
+  blueSideButtonActive: {
+    backgroundColor: '#3B82F6',
+    borderColor: '#BFDBFE',
+    boxShadow: '0 0 18px rgba(96, 165, 250, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+  },
   sideButtonPressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.96 }],
+    transform: [{ scale: 0.97 }],
   },
   sideButtonDisabled: {
     opacity: 0.35,
   },
   sideButtonText: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: '900',
     color: '#FFFFFF',
-    lineHeight: 38,
+    lineHeight: 40,
     fontVariant: ['tabular-nums'],
   },
 
@@ -500,12 +691,13 @@ const styles = StyleSheet.create({
   emptyVideoText: { color: '#D4D4D8', fontSize: 16, fontWeight: '700' },
   videoErrorBanner: {
     position: 'absolute',
-    top: 12,
-    left: 12,
-    right: 12,
+    top: 10,
+    left: 10,
+    right: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 8,
+    borderCurve: 'continuous',
     backgroundColor: 'rgba(185, 28, 28, 0.92)',
     zIndex: 20,
   },
@@ -513,35 +705,55 @@ const styles = StyleSheet.create({
 
   overlayBackdrop: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0, 0, 0, 0.64)',
+    backgroundColor: 'rgba(0, 0, 0, 0.36)',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 20,
+    padding: 12,
   },
   overlayCard: {
-    maxWidth: 420,
+    position: 'relative',
+    maxWidth: 296,
     width: '100%',
     backgroundColor: 'rgba(24, 24, 27, 0.92)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-    borderRadius: 16,
-    paddingHorizontal: 24,
-    paddingVertical: 20,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    paddingTop: 28,
     alignItems: 'center',
-    gap: 14,
+    gap: 10,
+    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+  },
+  popupCloseButton: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   waitingText: {
     color: '#FFFFFF',
-    fontSize: 17,
-    lineHeight: 24,
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: '700',
     textAlign: 'center',
   },
   readyButton: {
     backgroundColor: '#16A34A',
-    paddingHorizontal: 26,
-    paddingVertical: 14,
+    minHeight: 44,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
     borderRadius: 10,
+    borderCurve: 'continuous',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   readyButtonActive: {
     backgroundColor: '#0F766E',
@@ -549,7 +761,66 @@ const styles = StyleSheet.create({
     borderColor: '#6EE7B7',
   },
   readyButtonDisabled: { opacity: 0.4 },
-  readyButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  readyButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '900' },
+
+  reopenReadyPill: {
+    position: 'absolute',
+    bottom: 12,
+    backgroundColor: 'rgba(22, 163, 74, 0.92)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+    minHeight: 36,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
+  },
+  reopenReadyPillActive: {
+    backgroundColor: 'rgba(15, 118, 110, 0.92)',
+    borderColor: '#6EE7B7',
+  },
+  reopenReadyPillText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+
+  helpBackdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    zIndex: 25,
+  },
+  helpCard: {
+    position: 'relative',
+    maxWidth: 280,
+    width: '100%',
+    backgroundColor: 'rgba(24, 24, 27, 0.96)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 6,
+    boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+  },
+  helpTitle: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '900',
+    marginBottom: 2,
+  },
+  helpItem: {
+    color: '#E4E4E7',
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
 
   countdownBackdrop: {
     ...StyleSheet.absoluteFill,
@@ -574,11 +845,7 @@ const styles = StyleSheet.create({
     borderColor: '#FDE68A',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#F59E0B',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.6,
-    shadowRadius: 18,
-    elevation: 10,
+    boxShadow: '0 0 18px rgba(245, 158, 11, 0.6)',
   },
   countdownDigit: {
     color: '#FFFFFF',
@@ -607,6 +874,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#F59E0B',
     borderRadius: 18,
+    borderCurve: 'continuous',
     paddingHorizontal: 24,
     paddingVertical: 18,
     alignItems: 'center',
@@ -644,6 +912,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 14,
     borderRadius: 10,
+    borderCurve: 'continuous',
     alignItems: 'center',
   },
   finishedRedBox: {
@@ -677,48 +946,22 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 
-  footer: {
-    minHeight: 38,
-    backgroundColor: '#161618',
-    borderTopWidth: 1,
-    borderTopColor: '#27272A',
+  floatingErrorBanner: {
+    position: 'absolute',
+    bottom: 8,
+    left: 12,
+    right: 12,
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    paddingVertical: 4,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  footerScore: {
-    fontSize: 17,
-    fontWeight: '900',
-    fontVariant: ['tabular-nums'],
-  },
-  footerRed: { color: '#F87171' },
-  footerBlue: { color: '#60A5FA' },
-  footerDash: { color: '#A1A1AA', fontSize: 16, fontWeight: '800' },
-  footerFinishedPill: {
-    marginLeft: 6,
-    backgroundColor: '#A21D22',
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-    borderRadius: 999,
-  },
-  footerFinishedText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1,
+    zIndex: 20,
   },
   errorText: {
     color: '#FFFFFF',
     backgroundColor: '#B00020',
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     fontSize: 12,
     fontWeight: '700',
-    borderRadius: 4,
+    borderRadius: 6,
+    borderCurve: 'continuous',
   },
 });

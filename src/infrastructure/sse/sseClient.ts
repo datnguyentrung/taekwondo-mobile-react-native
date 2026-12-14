@@ -21,6 +21,7 @@ type SseResponse = {
   headers?: { get(name: string): string | null };
 };
 
+// Phân tách 1 SSE frame theo chuẩn text/event-stream (id:, event:, data:, retry:); bỏ qua dòng comment bắt đầu bằng `:`.
 function parseSseFrame(lines: string[]): SseEnvelope | null {
   const envelope: SseEnvelope = {};
   const data: string[] = [];
@@ -96,6 +97,7 @@ function createHeaders(
   };
 }
 
+// Đọc ReadableStream với TextDecoder({ stream: true }), ghép buffer `pending` và cắt frame tại dòng trống (\n\n) để chống vỡ gói TCP trên di động.
 async function* readResponse<T>(
   response: SseResponse,
   decode: (envelope: SseEnvelope) => T | null,
@@ -169,6 +171,8 @@ class SseDecodeError extends Error {
  * Opens an authenticated server-sent-event stream. The caller owns event
  * decoding; this module owns HTTP streaming, framing, reconnect and cleanup.
  */
+// Dùng `expo/fetch` (fetch mặc định của RN không hỗ trợ ReadableStream), kiểm tra Content-Type `text/event-stream`,
+// hỗ trợ hủy luồng qua AbortSignal và tự động reconnect bằng exponential backoff + jitter (tắt bằng `reconnect: false`).
 export async function* streamSse<T>(options: SseStreamOptions<T>): AsyncGenerator<T> {
   const reconnect = options.reconnect === false
     ? null

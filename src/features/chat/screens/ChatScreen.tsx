@@ -134,6 +134,7 @@ export function ChatScreen({
       contentContainerStyle={styles.screenContent}
     >
       <View style={styles.flex}>
+        {/* Danh sách tin nhắn realtime (`renderItems`), mỗi item render qua ChatMessageBubble (Markdown + A2UI). */}
         <FlatList
           ref={listRef}
           data={renderItems}
@@ -157,6 +158,7 @@ export function ChatScreen({
           ListHeaderComponent={
             <ChatHeroBanner peerName={peer.name} peerSubtitle={peer.subtitle} />
           }
+          // Typing indicator ở cuối danh sách, hiển thị `peerStatusMessage` cập nhật realtime từ SSE event `status`.
           ListFooterComponent={
             isPeerTyping ? (
               <ChatTypingIndicator
@@ -184,6 +186,7 @@ export function ChatScreen({
             visible={shouldShowQuickActions}
             onSelect={sendQuickAction}
           />
+          {/* Thanh nhập liệu văn bản và đính kèm ảnh gửi qua `/chat/stream` hoặc `/chat/upload/stream`. */}
           <ChatComposerBar
             peerName={peer.name}
             value={draftText}
@@ -220,6 +223,7 @@ export function ChatScreen({
         onClose={closeMessageInfo}
       />
 
+      {/* Sheet hiển thị biểu mẫu A2UI cục bộ (`UI_LOCAL` action) được tải từ TemplateCache hoặc API `/a2ui/templates`. */}
       <TemplateSurfaceSheet
         visible={Boolean(activeTemplate)}
         bundle={activeTemplate?.bundle ?? null}

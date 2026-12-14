@@ -26,6 +26,7 @@ export type ClientCapabilities = {
   supportedComponentTypes: string[];
 };
 
+// Khai báo năng lực A2UI của client (protocol version, catalogId, danh sách component hỗ trợ) gửi kèm mỗi request để backend điều chỉnh UI phù hợp.
 const CLIENT_CAPABILITIES: ClientCapabilities = {
   supportsA2ui: true,
   supportedProtocolVersions: ["1.0"],
@@ -78,6 +79,7 @@ function normalizeStatus(raw: unknown): TBotProcessingStatus {
   }
 }
 
+// Tầng chuyển đổi từ SseEnvelope thô sang union type AdkSseEvent (`session`, `status`, `final`, `error`, `done`, cùng fallback `message`/`tool_call`).
 export function decodeAdkSseEnvelope(envelope: SseEnvelope): AdkSseEvent | null {
   if (!envelope.event || !envelope.data) return null;
 
@@ -225,6 +227,7 @@ export function createAdkAgentTransport(
     const controller = new AbortController();
     activeControllers.add(controller);
 
+    // Chọn endpoint SSE: multipart/form-data (`/chat/upload/stream`) khi có ảnh đính kèm, hoặc JSON (`/chat/stream`) khi chỉ gửi text.
     const hasImage = Boolean(payload.imageUri);
     const url = hasImage
       ? `${apiRoot}/api/v1/agent/chat/upload/stream`
@@ -250,6 +253,7 @@ export function createAdkAgentTransport(
       } as unknown as Blob);
       body = formData;
     } else {
+      // Đặt `stream_tokens: false` để chờ event `final` hoàn chỉnh (tránh render JSON A2UI dở dang).
       body = JSON.stringify({
         message: payload.text,
         user_id: payload.senderId,
@@ -269,6 +273,7 @@ export function createAdkAgentTransport(
     let streamErrored = false;
     let acknowledged = false;
 
+    // Đẩy trạng thái tin nhắn user từ SENDING -> SENT -> DELIVERED -> READ ngay khi server nhận phiên SSE và bật typing indicator.
     const markAccepted = () => {
       if (acknowledged) return;
       acknowledged = true;
@@ -285,6 +290,7 @@ export function createAdkAgentTransport(
     };
 
     try {
+      // Tắt `reconnect: false` vì POST chat có side-effect (tạo turn mới); tránh tự động gửi trùng khi rớt mạng.
       const stream = streamSse<AdkSseEvent>({
         url,
         method: "POST",
@@ -299,6 +305,7 @@ export function createAdkAgentTransport(
         decode: decodeAdkSseEnvelope,
       });
 
+      // Vòng lặp tiêu thụ từng SSE event theo thời gian thực để cập nhật trạng thái xử lý và tin nhắn trả về.
       for await (const event of stream) {
         if (controller.signal.aborted) break;
 
@@ -402,6 +409,7 @@ export function createAdkAgentTransport(
     send(payload, peer, callbacks) {
       void runStream(payload, peer, callbacks);
     },
+    // API non-SSE bổ trợ A2UI (1/2): gửi tương tác nút bấm/submit form lên `POST /api/v1/agent/actions`.
     async sendAction(event, peer, callbacks): Promise<ActionDispatchResult> {
       const isBusinessSubmit =
         event.eventType === "submit" ||
@@ -522,6 +530,7 @@ export function createAdkAgentTransport(
       }
       return { completed: false };
     },
+    // API non-SSE bổ trợ A2UI (2/2): tải bundle template biểu mẫu cục bộ từ `GET /api/v1/agent/a2ui/templates/{templateId}`.
     async fetchTemplate(
       templateId: string,
       version?: string,

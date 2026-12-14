@@ -244,6 +244,7 @@ function AssistantMessage({
             {message.text}
           </ThemedText>
         ) : hasOrderedBlocks ? (
+          // Render tuần tự từng block từ SSE `final`: `markdown` dùng MarkdownText, `a2ui` dùng DynamicUiRenderer kèm `uiStateStore` chống mất draft khi cuộn FlatList.
           <View style={styles.blocksStack}>
             {message.contentBlocks!.map((block, idx) =>
               block.type === "markdown" ? (

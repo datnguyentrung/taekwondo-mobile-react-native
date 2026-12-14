@@ -15,7 +15,31 @@ export function usePracticeRoom(roomCode: string, role: 'judge' | 'operator' = '
 
   useEffect(() => {
     let mounted = true;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     const socketClient = client.current;
+
+    const scheduleReconnect = () => {
+      if (!mounted || reconnectTimer) return;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        void connectWithFreshTicket();
+      }, 1_500);
+    };
+
+    const connectWithFreshTicket = async () => {
+      try {
+        const ticket = await practiceApi.ticket(roomCode, role);
+        if (!mounted) return;
+        setOperator(ticket.operator);
+        socketClient.connect(ticket.ticket, scheduleReconnect);
+      } catch {
+        if (!mounted) return;
+        setError('Không thể vào phòng luyện tập');
+        setConnecting(false);
+        scheduleReconnect();
+      }
+    };
+
     const unsubscribe = socketClient.subscribe(event => {
       if (event.type === 'snapshot') {
         setSynced(previous => {
@@ -30,19 +54,11 @@ export function usePracticeRoom(roomCode: string, role: 'judge' | 'operator' = '
       }
     });
 
-    void practiceApi.ticket(roomCode, role).then(ticket => {
-      if (!mounted) return;
-      setOperator(ticket.operator);
-      socketClient.connect(ticket.ticket);
-    }).catch(() => {
-      if (mounted) {
-        setError('Không thể vào phòng luyện tập');
-        setConnecting(false);
-      }
-    });
+    void connectWithFreshTicket();
 
     return () => {
       mounted = false;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       unsubscribe();
       socketClient.disconnect();
     };
