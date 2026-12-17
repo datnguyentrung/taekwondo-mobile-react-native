@@ -31,6 +31,7 @@ import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
+import { UserAvatar } from "@/shared/ui/UserAvatar";
 import { activeEffect, Colors, effects, figmaColors, radii, typography } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
 
@@ -67,7 +68,8 @@ export default function GeneralInfoScreen() {
   const [processingStep, setProcessingStep] = useState<string | null>(null);
   const [optimisticAvatarUri, setOptimisticAvatarUri] = useState<string | null>(null);
 
-  const labelName = (person?.fullName || activeContext?.displayName || "Chưa cập nhật").toLocaleUpperCase("vi-VN");
+  const profileName = person?.fullName || activeContext?.displayName;
+  const labelName = (profileName || "Chưa cập nhật").toLocaleUpperCase("vi-VN");
 
   const infoItems: GeneralInfoItem[] = [
     {
@@ -232,19 +234,12 @@ export default function GeneralInfoScreen() {
           accessibilityLabel="Đổi ảnh đại diện"
         >
           <View style={styles.avatarContainer}>
-            {displayedAvatarUrl ? (
-              <Image
-                source={{ uri: displayedAvatarUrl }}
-                style={styles.avatarImage}
-                contentFit="cover"
-              />
-            ) : (
-              <AppIcon
-                icon={<UserCircle weight="Filled" />}
-                size={120}
-                color={figmaColors.color1}
-              />
-            )}
+            <UserAvatar
+              name={profileName}
+              imageUrl={displayedAvatarUrl}
+              gender={person?.gender}
+              size={110}
+            />
             {isProcessing ? (
               <View style={styles.avatarLoadingOverlay}>
                 <ActivityIndicator size="small" color={Colors.light.surface} />
@@ -375,13 +370,7 @@ export default function GeneralInfoScreen() {
               contentFit="contain"
             />
           ) : (
-            <View style={styles.previewPlaceholder}>
-              <AppIcon
-                icon={<UserCircle weight="Filled" />}
-                size={180}
-                color={figmaColors.color1}
-              />
-            </View>
+            <UserAvatar name={profileName} gender={person?.gender} size={280} />
           )}
         </View>
       </Modal>
@@ -468,11 +457,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
-  },
-  avatarImage: {
-    width: 110,
-    height: 110,
-    borderRadius: 55,
   },
   avatarLoadingOverlay: {
     ...StyleSheet.absoluteFill,
@@ -625,14 +609,6 @@ const styles = StyleSheet.create({
     borderRadius: 140,
     borderWidth: 3,
     borderColor: Colors.light.surface,
-  },
-  previewPlaceholder: {
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    backgroundColor: Colors.light.surface,
-    alignItems: "center",
-    justifyContent: "center",
   },
 });
 

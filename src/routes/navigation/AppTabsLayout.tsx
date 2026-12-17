@@ -17,12 +17,14 @@ import { Colors, effects, radii, typography } from "@/theme";
 
 import { ChatbotFab } from "./components/ChatbotFab";
 import { VISIBLE_APP_TABS, type AppTabConfig } from "./appTabs.config";
+import { useTabsPrefetch } from "./useTabsPrefetch";
 
 type TabButtonProps = TabTriggerSlotProps & {
   tab: AppTabConfig;
 };
 
 export default function AppTabsLayout() {
+  useTabsPrefetch();
   const router = useRouter();
   const permissions = usePermissions();
   const pathname = usePathname();

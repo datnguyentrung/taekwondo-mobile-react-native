@@ -29,6 +29,7 @@ export interface SessionResponse {
   startTime: string;
   endTime: string;
   note: string | null;
+  primaryCoach?: PersonSimpleResponse | null;
   learningProgress?: {
     scheduled: number;
     active: number;

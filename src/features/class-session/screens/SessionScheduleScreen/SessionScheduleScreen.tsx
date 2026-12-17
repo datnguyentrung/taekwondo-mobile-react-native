@@ -291,9 +291,7 @@ export default function SessionScheduleScreen() {
           )
         }
         onViewCourseDetail={(session) => {
-          if (session.courseId) {
-            router.push(asHref(`/courses/${session.courseId}`));
-          }
+          router.push(asHref(`/class-sessions/${session.classSessionId}`));
         }}
       />
     </>

@@ -1,3 +1,5 @@
+import { Colors } from "@/theme";
+
 export type SessionStatus =
   | "ACTIVE" // Đang diễn ra
   | "CANCELLED" // Đã hủy
@@ -13,6 +15,16 @@ export const SessionStatusLabel: Record<SessionStatus, string> = {
   SCHEDULED: "Đã lên lịch",
   POSTPONED: "Đã hoãn",
   TERMINATED: "Đã chấm dứt",
+};
+
+/** Status legend colors (Figma "Quy ước màu trạng thái"). */
+export const SessionStatusColor: Record<SessionStatus, string> = {
+  SCHEDULED: Colors.light.info,
+  ACTIVE: Colors.light.warning,
+  COMPLETED: Colors.light.success,
+  TERMINATED: "#64748B",
+  CANCELLED: Colors.light.error,
+  POSTPONED: "#9333EA",
 };
 
 export type BookingSource = "RECURRING" | "MAKEUP" | "ADMIN";

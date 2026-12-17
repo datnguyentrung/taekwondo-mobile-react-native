@@ -55,9 +55,6 @@ example
 
 .env
 
-# local tooling
-skills-lock.json
-
 # generated logs and temporary files
 *.log
 logs/
