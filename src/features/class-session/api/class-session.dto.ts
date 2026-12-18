@@ -5,11 +5,55 @@ import type { CourseLevel } from '@/features/course/constants/course.constants';
 
 export interface SessionCreateRequest {
   courseId: string;
+  courseScheduleId?: string | null;
   sessionDate: string;
   status: SessionStatus;
   startTime: string;
   endTime: string;
   note: string;
+  studentEnrollmentIds?: string[];
+  coachPersonIds?: string[];
+}
+
+export interface SessionScheduleOption {
+  courseScheduleId: string;
+  weekday: number | null;
+  startTime: string | null;
+  endTime: string | null;
+  branchName: string | null;
+}
+
+export interface SessionCoachOption {
+  personId: string;
+  fullName: string;
+  personCode: string | null;
+  assignmentType: string | null;
+}
+
+export interface SessionStudentOption {
+  studentEnrollmentId: string;
+  personId: string;
+  fullName: string;
+  personCode: string | null;
+  enrollmentStatus: string | null;
+  faceImagePath?: string | null;
+}
+
+export interface SessionCreationContextResponse {
+  courseId: string;
+  courseName: string;
+  courseSchedules: SessionScheduleOption[];
+  coaches: SessionCoachOption[];
+  activeStudentEnrollments: SessionStudentOption[];
+  summary: {
+    coachCount: number;
+    activeStudentCount: number;
+  };
+  permissions: {
+    canCreateSession: boolean;
+    canCustomizeCoaches: boolean;
+    canCustomizeStudents: boolean;
+  };
 }
 
 export type SessionUpdateRequest = SessionCreateRequest;

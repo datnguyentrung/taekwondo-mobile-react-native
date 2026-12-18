@@ -128,8 +128,8 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 
 - **Loại bỏ màn hình trống chỉ có `ActivityIndicator`**: Không render `ActivityIndicator` giữa màn hình trống khi chờ API danh sách hoặc chi tiết. Chỉ giữ spinner cho nút hành động, overlay có thể hủy (`CancellableLoadingOverlay`), hoặc footer phân trang (`InfiniteListFooter`).
 - **Bộ component Skeleton dùng chung (`@/shared/ui/skeleton`)**:
-  - Sử dụng `SkeletonBlock`, `SkeletonText`, `SkeletonAvatar`, `SkeletonCard`, `SkeletonList`, `SkeletonTable`.
-  - Mọi Skeleton phải dùng chung Shimmer Effect chạy trên UI thread (Reanimated) và **tôn trọng OS Reduce Motion** (`useSkeletonReducedMotion` / `useReducedMotion`).
+  - **Bắt buộc** sử dụng `SkeletonBlock`, `SkeletonText`, `SkeletonAvatar`, `SkeletonCard`, `SkeletonList`, `SkeletonTable` từ `@/shared/ui/skeleton` — **tuyệt đối không tự vẽ `<View />` màu xám tĩnh**.
+  - Mọi Skeleton phải dùng chung Shimmer Effect chạy trên UI thread (Reanimated `translateX` + `interpolate` `opacity` tạo vệt sáng rõ nét, độ tương phản `0.85` light / `0.14` dark, dải rộng `55%` tối thiểu `64px` trong `SkeletonBlock`) và **tôn trọng OS Reduce Motion** (`useSkeletonReducedMotion` / `useReducedMotion`).
 - **Skeleton khớp bố cục thực tế từng màn**:
   - Mỗi màn hình/feature tự ghép Skeleton riêng từ bộ primitive dùng chung (ví dụ `CourseListSkeletons.tsx`) sao cho khớp kích thước, `padding`, `margin`, `borderRadius`, `gap` của nội dung thật để tránh layout shift. Không dùng chung một mẫu Skeleton cho mọi màn.
 - **Giữ nguyên thành phần tĩnh**: Header, tab (`SegmentedControl`), thanh tìm kiếm (`AdminSearchField`), nút lọc và nút tạo mới phải luôn hiển thị và tương tác được trong suốt quá trình tải.
@@ -217,6 +217,7 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 
 ### Quy ước hàng điều hướng (`NavigationMenu` & `NavigationMenuItem`, tham chiếu `PersonDetailScreen.tsx`)
 - Mọi dòng chuyển hướng sang màn hình con (như `"Khóa học tham gia"`, `"Lịch sử tập luyện"`, `"Tài khoản người dùng"`, `"Danh sách ghi danh"`, `"Nội dung đã đăng"`) **bắt buộc tái sử dụng** `NavigationMenu` và `NavigationMenuItem` từ `@/shared/ui/NavigationMenu` (truyền `icon`, `title`, tùy chọn `count` / `subtitle`, `onPress`) thay vì tự viết `Pressable` card cục bộ.
+- Khi dùng `NavigationMenu` + `NavigationMenuItem` (kể cả khi bật `iconBox`), nền hộp icon giữ màu nhấn đỏ nhạt như hiện tại và **icon bên trong mặc định dùng màu đỏ chủ đạo `Colors.light.primary`** (`#D71113`) từ `@/theme`.
 
 ### Quy ước biểu đồ dữ liệu thực và trục tự động (tham chiếu “Tăng trưởng lượt xem” — `ContentGrowthLineChart`)
 

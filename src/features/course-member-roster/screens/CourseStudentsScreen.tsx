@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { RosterListSkeleton } from '../components/RosterSkeletons';
 import { Plus } from 'reicon-react-native';
 
 import {
@@ -142,7 +143,7 @@ export function CourseStudentsScreen({ courseId }: { courseId: string }) {
           )
         }
         ListEmptyComponent={students.isPending ? (
-          <View style={styles.state}><ActivityIndicator accessibilityLabel="Đang tải danh sách" color={Colors.light.primary} /></View>
+          <View style={styles.state}><RosterListSkeleton /></View>
         ) : students.isError ? (
           <View style={styles.state}>
             <ThemedText type="bodySmall" selectable>Không thể tải danh sách học viên.</ThemedText>

@@ -3,6 +3,12 @@ import React from "react";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { CourseMemberRosterScreen } from "./CourseMemberRosterScreen";
+jest.mock("../components/RosterSkeletons", () => ({
+  RosterListSkeleton: () => {
+    const { View } = require("react-native");
+    return <View accessibilityLabel="Đang tải danh sách" />;
+  },
+}));
 
 const mockPush = jest.fn();
 const mockFooter = jest.fn();

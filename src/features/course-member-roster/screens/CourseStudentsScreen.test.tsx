@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { fireEvent, render } from '@testing-library/react-native';
 import { CourseStudentsScreen } from './CourseStudentsScreen';
+jest.mock('../components/RosterSkeletons', () => ({ RosterListSkeleton: () => null }));
 const mockQuery = jest.fn();
 const mockRefresh = jest.fn();
 const mockPush = jest.fn();

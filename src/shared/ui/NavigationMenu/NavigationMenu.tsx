@@ -56,8 +56,7 @@ export function NavigationMenuItem({
   style,
 }: NavigationMenuItemProps) {
   const displayTitle = count !== undefined ? `${title} (${count})` : title;
-  const resolvedIconColor =
-    iconColor ?? (iconBox ? Colors.light.icon : Colors.light.primary);
+  const resolvedIconColor = iconColor ?? Colors.light.primary;
   const hasSubtitle = Boolean(subtitle);
 
   return (

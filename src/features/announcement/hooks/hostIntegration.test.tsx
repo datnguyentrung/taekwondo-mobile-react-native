@@ -18,8 +18,7 @@ let mockScopeKey = "t=tenant-1:u=user-1:p=person-1:perm=sig";
 let mockPermissions: string[] = [];
 const mockToastShow = jest.fn();
 
-jest.mock("@/infrastructure/query/sqliteQueryCache", () => ({
-  ...jest.requireActual("@/infrastructure/query/sqliteQueryCache"),
+jest.mock("@/features/authentication/hooks/useQueryCacheScope", () => ({
   useQueryCacheScope: () => ({
     isAuthenticated: true,
     tenantId: "tenant-1",

@@ -2,6 +2,12 @@ import { Clock } from "reicon-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
+import {
+  SkeletonBlock,
+  SkeletonCard,
+  SkeletonList,
+  SkeletonText,
+} from "@/shared/ui/skeleton";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, hexToRgba, radii } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
@@ -54,15 +60,37 @@ export function NotificationStateView({
 
 export function NotificationSkeletonList() {
   return (
-    <View style={styles.skeletonList} accessibilityState={{ busy: true }}>
-      {Array.from({ length: 5 }).map((_, index) => (
-        <View key={index} style={styles.skeletonCard} />
-      ))}
-    </View>
+    <SkeletonList
+      count={4}
+      gap={12}
+      accessibilityLabel="Đang tải thông báo"
+      renderItem={() => (
+        <SkeletonCard padding={16} borderRadius={radii.lg}>
+          <View style={styles.skeletonHeader}>
+            <SkeletonBlock width="62%" height={16} borderRadius={radii.sm} />
+            <SkeletonBlock width={64} height={20} borderRadius={radii.pill} />
+          </View>
+          <View style={styles.skeletonBody}>
+            <SkeletonText lines={2} lineHeight={14} gap={6} lastLineWidth="78%" />
+          </View>
+          <SkeletonBlock width={90} height={12} borderRadius={radii.sm} />
+        </SkeletonCard>
+      )}
+    />
   );
 }
 
 const styles = StyleSheet.create({
+  skeletonHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  skeletonBody: {
+    marginTop: 10,
+    marginBottom: 10,
+  },
   container: {
     minHeight: 220,
     alignItems: "center",

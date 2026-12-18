@@ -1,4 +1,5 @@
 export { useAuthSession } from './hooks/useAuthSession';
+export { useQueryCacheScope } from './hooks/useQueryCacheScope';
 export { useLogout } from './hooks/useAuthentication';
 export { useAuthStatus } from './hooks/useAuthStatus';
 export { useAuthenticationRuntime } from './hooks/useAuthenticationRuntime';

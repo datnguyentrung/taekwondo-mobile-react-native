@@ -3,7 +3,6 @@ import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   ImageBackground,
   Modal,
   Pressable,
@@ -61,6 +60,7 @@ import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
+import { PersonDetailSkeleton } from "../components/PersonSkeletons";
 import { useToast } from "@/shared/ui/Toast";
 import {
   activeEffect,
@@ -257,7 +257,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
         onRefresh={onRefresh}
       >
         <View style={[styles.content, styles.center]}>
-          <ActivityIndicator size="large" color={Colors.light.primary} />
+          <PersonDetailSkeleton />
         </View>
       </StackScreenLayout>
     );

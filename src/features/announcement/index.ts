@@ -1,6 +1,5 @@
 // Public surface of the announcement feature. Other features must import from here only.
 export * from "./api/announcement.dto";
-export { announcementApi } from "./api/announcementApi";
 
 export type {
   AnnouncementComposerContext,

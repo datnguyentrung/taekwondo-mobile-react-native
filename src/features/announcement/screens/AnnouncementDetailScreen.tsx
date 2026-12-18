@@ -1,12 +1,14 @@
 import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { Bullhorn, Trash6, Users } from "reicon-react-native";
 
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
-import { classifyAnnouncementError } from "../domain/announcementErrors";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
+import { AppIcon } from "@/shared/ui/AppIcon";
+import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
@@ -14,15 +16,15 @@ import {
   AdminCard,
   AdminChip,
   AdminInfoBanner,
-  AdminListRow,
   adminStyles,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import { Colors } from "@/theme";
+import { Colors, radii } from "@/theme";
+import { classifyAnnouncementError } from "../domain/announcementErrors";
 
 import { AnnouncementDetailSkeleton } from "../components/AnnouncementSkeletons";
-import { RevokeAnnouncementSheet } from "../components/RevokeAnnouncementSheet";
 import { PushDeliveryTiles } from "../components/PushDeliveryTiles";
 import { ReadDonut } from "../components/ReadDonut";
+import { RevokeAnnouncementSheet } from "../components/RevokeAnnouncementSheet";
 import {
   PUBLISH_STATUS_LABELS,
   formatAudiences,
@@ -45,7 +47,9 @@ type AnnouncementDetailScreenProps = {
   announcementId?: string;
 };
 
-function badgeTone(status: string): "success" | "warning" | "primary" | "neutral" {
+function badgeTone(
+  status: string,
+): "success" | "warning" | "primary" | "neutral" {
   if (status === "COMPLETED") return "success";
   if (status === "PARTIALLY_FAILED") return "warning";
   if (status === "FAILED") return "primary";
@@ -86,7 +90,10 @@ export default function AnnouncementDetailScreen({
     const classified = classifyAnnouncementError(error, fallback);
     toast.show({ message: classified.message, variant: "error" });
     // Cooldown, limit, "nothing to send", revoked...: the server state moved on.
-    if (classified.action === "REFETCH_DETAIL" || classified.action === "REVOKED") {
+    if (
+      classified.action === "REFETCH_DETAIL" ||
+      classified.action === "REVOKED"
+    ) {
       void detailQuery.refetch();
     }
   };
@@ -99,7 +106,8 @@ export default function AnnouncementDetailScreen({
           message: `Đã xếp hàng nhắc ${response.targetedAccountCount} tài khoản chưa đọc.`,
           variant: "success",
         }),
-      onError: (error) => handleServerError(error, "Không thể nhắc người chưa đọc."),
+      onError: (error) =>
+        handleServerError(error, "Không thể nhắc người chưa đọc."),
     });
   };
 
@@ -148,16 +156,18 @@ export default function AnnouncementDetailScreen({
       floatingContent={
         hasBar ? (
           <FloatingActionBar
-            direction="column"
             actions={[
               ...(canRemind
                 ? [
                     {
                       key: "remind",
-                      label: "Nhắc người chưa đọc",
+                      label: "Nhắc lại",
                       variant: "outline" as const,
+                      flex: 1,
                       loading: remind.isPending,
-                      disabled: remind.isPending || Boolean(actionState.coolingDownUntil),
+                      disabled:
+                        remind.isPending ||
+                        Boolean(actionState.coolingDownUntil),
                       onPress: () => setConfirmRemind(true),
                       testID: "announcement-remind-button",
                     },
@@ -167,8 +177,9 @@ export default function AnnouncementDetailScreen({
                 ? [
                     {
                       key: "retry",
-                      label: "Gửi lại push thất bại",
+                      label: "Gửi lại push",
                       variant: "primary" as const,
+                      flex: 1.2,
                       loading: retry.isPending,
                       disabled: retry.isPending,
                       onPress: () => setConfirmRetry(true),
@@ -180,8 +191,18 @@ export default function AnnouncementDetailScreen({
                 ? [
                     {
                       key: "revoke",
-                      label: "Thu hồi",
-                      variant: "danger" as const,
+                      label: "",
+                      accessibilityLabel: "Thu hồi thông báo",
+                      variant: "ghost" as const,
+                      flex: 0,
+                      style: styles.revokeIconButton,
+                      icon: (
+                        <AppIcon
+                          icon={<Trash6 />}
+                          size={28}
+                          color={Colors.light.error}
+                        />
+                      ),
                       disabled: revoke.isPending,
                       onPress: () => setRevokeOpen(true),
                       testID: "announcement-revoke-button",
@@ -199,7 +220,9 @@ export default function AnnouncementDetailScreen({
         <AnnouncementDetailSkeleton />
       ) : detailQuery.isError || !detail || !stats ? (
         <AdminCard style={styles.card}>
-          <ThemedText type="body">Không tải được chi tiết thông báo.</ThemedText>
+          <ThemedText type="body">
+            Không tải được chi tiết thông báo.
+          </ThemedText>
           <ThemedText type="bodySmall" themeColor="textSecondary">
             Thông báo không tồn tại hoặc bạn không có quyền xem.
           </ThemedText>
@@ -227,9 +250,13 @@ export default function AnnouncementDetailScreen({
             {revoked ? (
               <AdminInfoBanner tone="warning">
                 Đã thu hồi lúc {formatServerDateTime(lifecycle?.revokedAt)}
-                {lifecycle?.revokedByName ? ` bởi ${lifecycle.revokedByName}` : ""}
-                {lifecycle?.revokeReason ? `. Lý do: ${lifecycle.revokeReason}` : "."}
-                {" "}Push đã gửi trước đó không thể thu hồi.
+                {lifecycle?.revokedByName
+                  ? ` bởi ${lifecycle.revokedByName}`
+                  : ""}
+                {lifecycle?.revokeReason
+                  ? `. Lý do: ${lifecycle.revokeReason}`
+                  : "."}{" "}
+                Push đã gửi trước đó không thể thu hồi.
               </AdminInfoBanner>
             ) : null}
             <ThemedText type="title">{detail.title}</ThemedText>
@@ -297,7 +324,11 @@ export default function AnnouncementDetailScreen({
           {canRemind && actions ? (
             <AdminCard style={styles.card}>
               <ThemedText type="featureLabel">Nhắc người chưa đọc</ThemedText>
-              <ThemedText type="bodySmall" themeColor="textSecondary" testID="announcement-remind-hint">
+              <ThemedText
+                type="bodySmall"
+                themeColor="textSecondary"
+                testID="announcement-remind-hint"
+              >
                 Đã nhắc {actions.remindCount}/{actions.remindMax} lần
                 {actionState.remindsLeft !== null
                   ? ` · còn ${actionState.remindsLeft} lần`
@@ -309,22 +340,27 @@ export default function AnnouncementDetailScreen({
             </AdminCard>
           ) : null}
 
-          <View style={styles.rows}>
-            <AdminListRow
+          <NavigationMenu>
+            <NavigationMenuItem
+              icon={<Users />}
+              iconBox
               title="Danh sách người nhận"
               onPress={() =>
                 router.push(announcementRecipientsHref(detail.announcementId))
               }
             />
-            <AdminListRow
-              title={`Xem người chưa đọc (${stats.unreadRecipientCount})`}
+            <NavigationMenuItem
+              icon={<Bullhorn />}
+              iconBox
+              title="Xem người chưa đọc"
+              count={stats.unreadRecipientCount}
               onPress={() =>
                 router.push(
                   `${announcementRecipientsHref(detail.announcementId) as string}?read=false` as unknown as Href,
                 )
               }
             />
-          </View>
+          </NavigationMenu>
         </>
       )}
 
@@ -371,19 +407,37 @@ function LegendRow({
       <ThemedText type="bodySmall" style={styles.legendLabel}>
         {label}
       </ThemedText>
-      <ThemedText type="featureLabel">{value.toLocaleString("vi-VN")}</ThemedText>
+      <ThemedText type="featureLabel">
+        {value.toLocaleString("vi-VN")}
+      </ThemedText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 12, paddingBottom: 32, gap: 14 },
-  contentWithBar: { paddingTop: 12, paddingBottom: 140, gap: 14 },
+  content: {
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+    gap: 16,
+  },
+  contentWithBar: {
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 140,
+    gap: 16,
+  },
   card: { gap: 10 },
   donutRow: { flexDirection: "row", alignItems: "center", gap: 16 },
   legend: { flex: 1, gap: 10 },
   legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   legendLabel: { flex: 1 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  rows: { borderRadius: 10, overflow: "hidden" },
+  dot: { width: 10, height: 10, borderRadius: radii.pill },
+  revokeIconButton: {
+    width: 44,
+    minWidth: 44,
+    paddingHorizontal: 0,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+  },
 });

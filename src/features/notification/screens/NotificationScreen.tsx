@@ -64,11 +64,6 @@ const BOX_TABS: readonly { value: NotificationBox; label: string }[] = [
   { value: "sent", label: "Đã gửi" },
 ];
 
-const READ_TABS: readonly { value: NotificationReadTab; label: string }[] = [
-  { value: "all", label: "Tất cả" },
-  { value: "unread", label: "Chưa đọc" },
-];
-
 export default function NotificationScreen() {
   const router = useRouter();
   const announcementAccess = useAnnouncementAccess();
@@ -273,11 +268,6 @@ export default function NotificationScreen() {
                 onChange={setBox}
               />
             ) : null}
-            <SegmentedControl
-              value={tab}
-              options={READ_TABS}
-              onChange={setTab}
-            />
             <View style={styles.searchRow}>
               <View style={styles.searchFieldWrap}>
                 <AdminSearchField

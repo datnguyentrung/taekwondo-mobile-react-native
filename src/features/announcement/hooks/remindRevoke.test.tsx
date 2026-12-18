@@ -9,8 +9,7 @@ import {
   useRevokeAnnouncement,
 } from "../queries/announcementQueries";
 
-jest.mock("@/infrastructure/query/sqliteQueryCache", () => ({
-  ...jest.requireActual("@/infrastructure/query/sqliteQueryCache"),
+jest.mock("@/features/authentication/hooks/useQueryCacheScope", () => ({
   useQueryCacheScope: () => ({
     isAuthenticated: true,
     tenantId: "t",

@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 
 import { HomeHeaderButton } from "@/routes/navigation/components/HomeHeaderButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
+import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { Colors } from "@/theme";
 
 import { NotificationDetailInfoPanel } from "../components/NotificationDetailInfoPanel";
@@ -63,6 +64,20 @@ export default function NotificationDetailScreen() {
     <StackScreenLayout
       title="Chi tiết thông báo"
       rightActions={<HomeHeaderButton color={Colors.light.text} />}
+      floatingContent={
+        openTarget ? (
+          <FloatingActionBar
+            actions={[
+              {
+                key: "open-target",
+                label: "Mở màn hình liên quan",
+                variant: "primary",
+                onPress: openTarget,
+              },
+            ]}
+          />
+        ) : undefined
+      }
     >
       <View style={styles.content}>
         {detailQuery.isLoading || detailQuery.isPending ? (

@@ -7,7 +7,7 @@ import * as Crypto from "expo-crypto";
 import { useCallback, useMemo, useRef } from "react";
 
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
-import { useQueryCacheScope } from "@/infrastructure/query/sqliteQueryCache";
+import { useQueryCacheScope } from "@/features/authentication/hooks/useQueryCacheScope";
 
 import type {
   AnnouncementHistoryItem,
@@ -387,6 +387,14 @@ export function useCancelScheduledAnnouncement() {
   const invalidate = useInvalidateScheduled();
   return useMutation({
     mutationFn: (scheduleId: string) => announcementApi.cancelScheduled(scheduleId),
+    onSettled: invalidate,
+  });
+}
+
+export function useDeleteScheduledAnnouncement() {
+  const invalidate = useInvalidateScheduled();
+  return useMutation({
+    mutationFn: (scheduleId: string) => announcementApi.deleteScheduled(scheduleId),
     onSettled: invalidate,
   });
 }

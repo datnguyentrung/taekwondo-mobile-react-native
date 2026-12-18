@@ -5,7 +5,7 @@ import { AnnouncementComposerHost } from "./AnnouncementComposerHost";
 
 let mockScopeKey: string | null = "t1";
 
-jest.mock("@/infrastructure/query/sqliteQueryCache", () => ({
+jest.mock("@/features/authentication/hooks/useQueryCacheScope", () => ({
   useQueryCacheScope: () => ({ scopeKey: mockScopeKey }),
 }));
 jest.mock("./AnnouncementComposerSheet", () => ({ AnnouncementComposerSheet: () => null }));

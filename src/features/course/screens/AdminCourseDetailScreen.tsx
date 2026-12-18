@@ -11,6 +11,7 @@ import {
   usePostUpdateSuggestion,
   useCourseAnnouncementScopes,
 } from "@/features/announcement";
+import { CourseDetailSkeleton } from "../components/CourseSkeletons";
 import type { CourseResponse } from "@/features/course/api/course.dto";
 import { CourseLevelLabel, CourseStatusLabel } from "@/features/course/constants/course.constants";
 import { CourseAnnouncementScopeSheet } from "@/features/course/components/CourseAnnouncementScopeSheet";
@@ -331,9 +332,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
               scheduleActionPending={updateSchedule.isPending}
             />
           ) : (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={Colors.light.primary} />
-            </View>
+            <CourseDetailSkeleton />
           )}
           {course ? (
             <AnnouncementHistoryMenuItem

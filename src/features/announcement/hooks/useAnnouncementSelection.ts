@@ -1,6 +1,6 @@
 import { useCallback, useState, useMemo } from "react";
 
-import { useQueryCacheScope } from "@/infrastructure/query/sqliteQueryCache";
+import { useQueryCacheScope } from "@/features/authentication/hooks/useQueryCacheScope";
 
 import {
   pruneSelection,

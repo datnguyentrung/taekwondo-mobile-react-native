@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import { useQueryCacheScope } from "@/infrastructure/query/sqliteQueryCache";
+import { useQueryCacheScope } from "@/features/authentication/hooks/useQueryCacheScope";
 
 import { useAnnouncementComposerStore } from "../store/announcementComposer.store";
 import { AnnouncementComposerSheet } from "./AnnouncementComposerSheet";

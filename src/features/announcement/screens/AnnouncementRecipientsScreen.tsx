@@ -175,7 +175,7 @@ function Separator() {
 
 const styles = StyleSheet.create({
   content: { flex: 1, paddingTop: 0, paddingBottom: 0 },
-  list: { flexGrow: 1, paddingTop: 12, paddingBottom: 32 },
+  list: { flexGrow: 1, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 32 },
   filters: { gap: 12, marginBottom: 12 },
   separator: { height: 10 },
 });

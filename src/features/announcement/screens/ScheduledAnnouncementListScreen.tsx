@@ -9,6 +9,8 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { AdminChip, AdminEmptyState } from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors } from "@/theme";
 
+import { ScheduledAnnouncementListSkeleton } from "../components/AnnouncementSkeletons";
+
 import type {
   ScheduledAnnouncement,
   ScheduledAnnouncementStatus,
@@ -77,7 +79,7 @@ export default function ScheduledAnnouncementListScreen() {
                 Thử lại
               </ThemedText>
             </View>
-          ) : query.isInitialLoading ? <View /> : (
+          ) : query.isInitialLoading ? <ScheduledAnnouncementListSkeleton /> : (
             <AdminEmptyState message="Chưa có thông báo hẹn giờ nào." />
           )
         }

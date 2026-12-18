@@ -54,6 +54,7 @@ export type FloatingActionButtonProps = {
   closeAccessibilityLabel?: string;
   /** Allow touch-and-drag repositioning. Defaults to fixed placement. */
   draggable?: boolean;
+  bottomOffset?: number;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -98,6 +99,7 @@ function SingleFloatingActionButton({
   accessibilityLabel,
   onPress,
   draggable = false,
+  bottomOffset = 24,
   testID,
   style,
 }: FloatingActionButtonProps) {
@@ -122,6 +124,7 @@ function SingleFloatingActionButton({
       onPressOut={() => setPressed(false)}
       style={[
         styles.button,
+        { bottom: bottomOffset },
         isIconOnly ? styles.iconOnly : null,
         activeEffect(pressed, draggable ? "pressed" : "pressedScale"),
         style,
@@ -160,6 +163,7 @@ function SpeedDialFloatingActionButton({
   accessibilityLabel,
   closeAccessibilityLabel = "Đóng menu thao tác",
   actions,
+  bottomOffset = 24,
   testID,
   style,
 }: FloatingActionButtonProps & { actions: readonly FloatingActionMenuItem[] }) {
@@ -322,7 +326,7 @@ function SpeedDialFloatingActionButton({
         statusBarTranslucent
         onRequestClose={closeMenu}
       >
-        <GestureHandlerRootView style={styles.modalRoot}>
+        <GestureHandlerRootView style={[styles.modalRoot, { paddingBottom: bottomOffset + 68 }]}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={closeAccessibilityLabel}
@@ -354,7 +358,7 @@ function SpeedDialFloatingActionButton({
 
       <GestureDetector gesture={gesture}>
         <Animated.View
-          style={[styles.fabSlot, fabAnimatedStyle]}
+          style={[styles.fabSlot, { bottom: bottomOffset }, fabAnimatedStyle]}
           pointerEvents="box-only"
         >
           <View

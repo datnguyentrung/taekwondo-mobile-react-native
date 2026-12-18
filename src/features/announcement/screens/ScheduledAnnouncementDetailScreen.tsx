@@ -1,15 +1,19 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { Trash6 } from "reicon-react-native";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
+import { AppIcon } from "@/shared/ui/AppIcon";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { DatePickerSheet } from "@/shared/ui/DatePickerSheet";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { ThemedText } from "@/shared/ui/ThemedText";
+import { Colors } from "@/theme";
 import { TimePickerSheet } from "@/shared/ui/TimePickerSheet";
 import { useToast } from "@/shared/ui/Toast";
+
 import {
   AdminCard,
   AdminChip,
@@ -17,6 +21,7 @@ import {
   AdminInfoBanner,
   adminStyles,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { ScheduledAnnouncementDetailSkeleton } from "../components/AnnouncementSkeletons";
 
 import { classifyAnnouncementError } from "../domain/announcementErrors";
 import {
@@ -36,6 +41,7 @@ import {
 import { announcementDetailHref } from "../navigation/openAnnouncementComposer";
 import {
   useCancelScheduledAnnouncement,
+  useDeleteScheduledAnnouncement,
   useScheduledAnnouncement,
   useUpdateScheduledAnnouncement,
 } from "../queries/announcementQueries";
@@ -43,12 +49,15 @@ import {
 type Props = { scheduleId?: string };
 
 /** View / edit (PUT) / cancel one scheduled announcement. */
-export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props) {
+export default function ScheduledAnnouncementDetailScreen({
+  scheduleId,
+}: Props) {
   const router = useRouter();
   const toast = useToast();
   const query = useScheduledAnnouncement(scheduleId);
   const update = useUpdateScheduledAnnouncement(scheduleId);
   const cancel = useCancelScheduledAnnouncement();
+  const remove = useDeleteScheduledAnnouncement();
   const item = query.data;
 
   const [editing, setEditing] = useState(false);
@@ -59,6 +68,7 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
   const [picker, setPicker] = useState<"date" | "time" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const startEdit = () => {
     if (!item) return;
@@ -115,8 +125,21 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
     setConfirmCancel(false);
     if (!scheduleId) return;
     cancel.mutate(scheduleId, {
-      onSuccess: () => toast.show({ message: "Đã hủy lịch gửi.", variant: "success" }),
+      onSuccess: () =>
+        toast.show({ message: "Đã hủy lịch gửi.", variant: "success" }),
       onError: (e) => fail(e, "Không thể hủy lịch gửi."),
+    });
+  };
+
+  const doDelete = () => {
+    setConfirmDelete(false);
+    if (!scheduleId) return;
+    remove.mutate(scheduleId, {
+      onSuccess: () => {
+        toast.show({ message: "Đã xóa lịch gửi.", variant: "success" });
+        router.back();
+      },
+      onError: (e) => fail(e, "Không thể xóa lịch gửi."),
     });
   };
 
@@ -153,12 +176,23 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
                     },
                   ]
                 : [
+                    ...(item.canEdit
+                      ? [
+                          {
+                            key: "edit",
+                            label: "Chỉnh sửa",
+                            variant: "outline" as const,
+                            onPress: startEdit,
+                            testID: "schedule-edit-button",
+                          },
+                        ]
+                      : []),
                     ...(item.canCancel
                       ? [
                           {
                             key: "cancel",
                             label: "Hủy lịch gửi",
-                            variant: "danger" as const,
+                            variant: "primary" as const,
                             loading: cancel.isPending,
                             disabled: cancel.isPending,
                             onPress: () => setConfirmCancel(true),
@@ -166,17 +200,24 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
                           },
                         ]
                       : []),
-                    ...(item.canEdit
-                      ? [
-                          {
-                            key: "edit",
-                            label: "Chỉnh sửa",
-                            variant: "primary" as const,
-                            onPress: startEdit,
-                            testID: "schedule-edit-button",
-                          },
-                        ]
-                      : []),
+                    {
+                      key: "delete",
+                      label: "",
+                      accessibilityLabel: "Xóa lịch gửi",
+                      variant: "ghost" as const,
+                      flex: 0,
+                      style: styles.deleteIconButton,
+                      icon: (
+                        <AppIcon
+                          icon={<Trash6 />}
+                          size={28}
+                          color={Colors.light.error}
+                        />
+                      ),
+                      disabled: remove.isPending,
+                      onPress: () => setConfirmDelete(true),
+                      testID: "schedule-delete-button",
+                    },
                   ]
             }
           />
@@ -185,8 +226,11 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
     >
       {!scheduleId || query.isError || (!query.isLoading && !item) ? (
         <AdminInfoBanner tone="warning">
-          Không tải được thông báo hẹn giờ (có thể không tồn tại hoặc bạn không có quyền xem).
+          Không tải được thông báo hẹn giờ (có thể không tồn tại hoặc bạn không
+          có quyền xem).
         </AdminInfoBanner>
+      ) : query.isLoading && !item ? (
+        <ScheduledAnnouncementDetailSkeleton />
       ) : item ? (
         <>
           <AdminCard style={styles.card}>
@@ -199,19 +243,37 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
             </View>
             {editing ? (
               <>
-                <AdminField label="Tiêu đề" value={title} onChangeText={setTitle} />
-                <AdminField label="Nội dung" value={body} onChangeText={setBody} multiline />
+                <AdminField
+                  label="Tiêu đề"
+                  value={title}
+                  onChangeText={setTitle}
+                />
+                <AdminField
+                  label="Nội dung"
+                  value={body}
+                  onChangeText={setBody}
+                  multiline
+                />
                 <View style={adminStyles.chips}>
                   <AdminChip
-                    label={dateYmd ? dateYmd.split("-").reverse().join("/") : "Chọn ngày"}
+                    label={
+                      dateYmd
+                        ? dateYmd.split("-").reverse().join("/")
+                        : "Chọn ngày"
+                    }
                     onPress={() => setPicker("date")}
                   />
-                  <AdminChip label={timeHm || "Chọn giờ"} onPress={() => setPicker("time")} />
+                  <AdminChip
+                    label={timeHm || "Chọn giờ"}
+                    onPress={() => setPicker("time")}
+                  />
                 </View>
                 <ThemedText type="caption" themeColor="textSecondary">
                   Thời gian theo {SCHEDULE_TIMEZONE_LABEL}.
                 </ThemedText>
-                {error ? <AdminInfoBanner tone="warning">{error}</AdminInfoBanner> : null}
+                {error ? (
+                  <AdminInfoBanner tone="warning">{error}</AdminInfoBanner>
+                ) : null}
               </>
             ) : (
               <>
@@ -223,7 +285,8 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
               </>
             )}
             <ThemedText type="bodySmall" themeColor="textSecondary">
-              Nhóm nhận: {formatAudiences(item.audiences)} · {item.targets.length} phạm vi
+              Nhóm nhận: {formatAudiences(item.audiences)} ·{" "}
+              {item.targets.length} phạm vi
             </ThemedText>
             {item.executedAt ? (
               <ThemedText type="bodySmall" themeColor="textSecondary">
@@ -250,7 +313,11 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
               <ThemedText
                 type="linkPrimary"
                 accessibilityRole="button"
-                onPress={() => router.push(announcementDetailHref(item.announcementId as string))}
+                onPress={() =>
+                  router.push(
+                    announcementDetailHref(item.announcementId as string),
+                  )
+                }
               >
                 Xem thông báo đã gửi
               </ThemedText>
@@ -267,6 +334,15 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
         pending={cancel.isPending}
         onCancel={() => setConfirmCancel(false)}
         onConfirm={doCancel}
+      />
+      <ConfirmationDialog
+        visible={confirmDelete}
+        title="Xóa lịch gửi"
+        description="Lịch gửi sẽ bị xóa vĩnh viễn và không thể khôi phục."
+        confirmLabel="Xóa"
+        pending={remove.isPending}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={doDelete}
       />
       <DatePickerSheet
         visible={picker === "date"}
@@ -294,6 +370,18 @@ export default function ScheduledAnnouncementDetailScreen({ scheduleId }: Props)
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 12, paddingBottom: 140, gap: 14 },
+  deleteIconButton: {
+    width: 44,
+    minWidth: 44,
+    paddingHorizontal: 0,
+    backgroundColor: "transparent",
+    borderWidth: 0,
+  },
+  content: {
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 140,
+    gap: 16,
+  },
   card: { gap: 10 },
 });

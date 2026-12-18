@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -8,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { Plus } from "reicon-react-native";
+import { RosterListSkeleton } from "../components/RosterSkeletons";
 
 import { Permission, useCan } from "@/features/authorization";
 import { useCourseDetail } from "@/features/course/queries/courseCatalogQueries";
@@ -183,10 +183,7 @@ function CourseStaffRosterScreen({ courseId, memberKind }: { courseId: string; m
         ListEmptyComponent={
           isInitialLoading ? (
             <View style={styles.state}>
-              <ActivityIndicator
-                accessibilityLabel="Đang tải danh sách"
-                color={Colors.light.primary}
-              />
+            <RosterListSkeleton />
             </View>
           ) : roster.isError ? (
             <View style={styles.state}>

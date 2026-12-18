@@ -69,6 +69,10 @@ export function SessionDetailSheet({
   const isLeaveExpired = isLeaveRequestExpired(session.sessionDate);
   const classCode = session.courseId || session.classSessionId;
 
+  const closeAfterNavigation = () => {
+    setTimeout(onClose, 180);
+  };
+
   const actions = [
     {
       key: "view-course",
@@ -78,7 +82,7 @@ export function SessionDetailSheet({
       style: { minWidth: 100 },
       onPress: () => {
         onViewCourseDetail?.(session);
-        onClose();
+        closeAfterNavigation();
       },
     },
     ...(canEvaluate
@@ -91,7 +95,7 @@ export function SessionDetailSheet({
             style: { minWidth: 100 },
             onPress: () => {
               (onEvaluate ?? onViewDetail)?.(session);
-              onClose();
+              closeAfterNavigation();
             },
           },
         ]
@@ -117,7 +121,7 @@ export function SessionDetailSheet({
                 return;
               }
               onRequestLeave?.(session);
-              onClose();
+              closeAfterNavigation();
             },
           },
         ]
@@ -138,7 +142,10 @@ export function SessionDetailSheet({
               backgroundColor: "transparent",
               borderWidth: 0,
             },
-            onPress: () => onNotify(session),
+            onPress: () => {
+              onNotify(session);
+              closeAfterNavigation();
+            },
           },
         ]
       : []),

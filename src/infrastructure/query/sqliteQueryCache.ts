@@ -1,7 +1,6 @@
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { useAuthStore } from "@/features/authentication/store/auth.store";
 import { initializeDatabase } from "@/infrastructure/database/database";
 import { appMetadataRepository } from "@/infrastructure/database/repositories/appMetadataRepository";
 
@@ -42,36 +41,6 @@ export function buildPermissionSignature(
     hash = Math.imul(hash, 16777619);
   }
   return (hash >>> 0).toString(36);
-}
-
-/**
- * Returns the active tenant, user, person context, and permission signature
- * used to isolate both TanStack Query keys and SQLite cache snapshots.
- */
-export function useQueryCacheScope(): QueryCacheScope {
-  const tenantId = useAuthStore((state) => state.activeTenant?.tenantId ?? null);
-  const userId = useAuthStore((state) => state.user?.userId ?? null);
-  const personId = useAuthStore((state) => state.activeContext?.personId ?? null);
-  const permissions = useAuthStore((state) => state.user?.permissions);
-
-  const permissionSignature = useMemo(
-    () => buildPermissionSignature(permissions),
-    [permissions],
-  );
-
-  const scopeKey = useMemo(() => {
-    if (!tenantId || !userId) return null;
-    return `t=${tenantId}:u=${userId}:p=${personId ?? "none"}:perm=${permissionSignature}`;
-  }, [tenantId, userId, personId, permissionSignature]);
-
-  return {
-    isAuthenticated: Boolean(scopeKey),
-    tenantId,
-    userId,
-    personId,
-    permissionSignature,
-    scopeKey,
-  };
 }
 
 export function buildScopedCacheKey(

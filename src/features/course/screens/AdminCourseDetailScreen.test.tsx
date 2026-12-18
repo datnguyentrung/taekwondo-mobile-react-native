@@ -6,6 +6,7 @@ const mockPush = jest.fn();
 const mockBack = jest.fn();
 const mockToastShow = jest.fn();
 
+jest.mock('../components/CourseSkeletons', () => ({ CourseDetailSkeleton: () => null }));
 jest.mock('@/features/announcement', () => require('@/features/announcement/testing/announcementFeatureMock').announcementFeatureMock);
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush, back: mockBack }),

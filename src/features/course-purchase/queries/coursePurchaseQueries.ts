@@ -3,10 +3,10 @@ import { useMemo } from "react";
 
 import {
   buildScopedCacheKey,
-  useQueryCacheScope,
   useSqliteQueryHydration,
   writeCachedQuerySnapshot,
 } from "@/infrastructure/query/sqliteQueryCache";
+import { useQueryCacheScope } from "@/features/authentication/hooks/useQueryCacheScope";
 
 import type { CoursePurchaseHistoryGroupResponse } from "../api/course-purchase.dto";
 import { coursePurchaseApi } from "../api/coursePurchaseApi";

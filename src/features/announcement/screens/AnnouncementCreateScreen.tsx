@@ -42,8 +42,10 @@ export default function AnnouncementCreateScreen() {
         else router.replace("/notifications");
       }}
       floatingContent={
-        <KeyboardStickyView>
+        <KeyboardStickyView offset={{ closed: 0, opened: 0 }} style={styles.stickyDock}>
           <FloatingActionBar
+            placement="screen"
+            containerStyle={styles.dockedActionBar}
             actions={[
               {
                 key: "preview",
@@ -87,5 +89,7 @@ export default function AnnouncementCreateScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 12, paddingBottom: 140, gap: 14 },
+  content: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 140, gap: 16 },
+  stickyDock: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 20 },
+  dockedActionBar: { position: "relative" },
 });

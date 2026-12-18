@@ -67,7 +67,7 @@ export default function AnnouncementConfirmScreen() {
     toast.show({ message: "Đã hẹn giờ gửi thông báo.", variant: "success" });
     leavingRef.current = true;
     router.replace(ANNOUNCEMENT_SCHEDULED_HREF);
-    actions.reset();
+    setTimeout(() => actions.reset(), 0);
   };
 
   const handleSend = async () => {
@@ -79,8 +79,12 @@ export default function AnnouncementConfirmScreen() {
     if (!result) return;
     toast.show({ message: "Đã gửi thông báo.", variant: "success" });
     leavingRef.current = true;
-    router.replace(announcementDetailHref(result.announcementId));
-    actions.reset();
+    if (result.announcementId) {
+      router.replace(announcementDetailHref(result.announcementId));
+    } else {
+      router.replace("/notifications");
+    }
+    setTimeout(() => actions.reset(), 0);
   };
 
   const needsConfirm = composer.confirmationReasons.length > 0;
@@ -236,7 +240,7 @@ export default function AnnouncementConfirmScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 12, paddingBottom: 140, gap: 14 },
+  content: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 140, gap: 16 },
   card: { gap: 8 },
   target: { gap: 2 },
   contentTitle: { fontWeight: "600" },

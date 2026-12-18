@@ -7,7 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 
 import { useColorScheme } from "@/shared/hooks/useColorScheme";
 import { Colors, hexToRgba, radii } from "@/theme";
@@ -51,7 +51,13 @@ export function SkeletonBlock({
   const shimmerStyle = useAnimatedStyle(() => {
     const travel = containerWidth * 1.6;
     const translateX = -containerWidth * 0.8 + progress.value * travel;
+    const opacity = interpolate(
+      progress.value,
+      [0, 0.25, 0.5, 0.75, 1],
+      [0.2, 0.85, 1, 0.85, 0.2],
+    );
     return {
+      opacity,
       transform: [{ translateX }],
     };
   }, [containerWidth, progress]);
@@ -63,8 +69,8 @@ export function SkeletonBlock({
 
   const highlightColor =
     colorScheme === "dark"
-      ? hexToRgba(Colors.dark.text, 0.08)
-      : hexToRgba(Colors.light.surface, 0.55);
+      ? hexToRgba(Colors.dark.text, 0.14)
+      : hexToRgba(Colors.light.surface, 0.85);
 
   return (
     <View
@@ -88,7 +94,7 @@ export function SkeletonBlock({
           style={[
             styles.shimmerBand,
             {
-              width: Math.max(containerWidth * 0.45, 48),
+              width: Math.max(containerWidth * 0.55, 64),
               backgroundColor: highlightColor,
             },
             shimmerStyle,

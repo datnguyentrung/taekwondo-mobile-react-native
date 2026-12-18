@@ -3,7 +3,7 @@ import * as Crypto from "expo-crypto";
 import { useNetworkState } from "expo-network";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { useQueryCacheScope } from "@/infrastructure/query/sqliteQueryCache";
+import { useQueryCacheScope } from "@/features/authentication/hooks/useQueryCacheScope";
 
 import {
   DEFAULT_ANNOUNCEMENT_LIMITS,

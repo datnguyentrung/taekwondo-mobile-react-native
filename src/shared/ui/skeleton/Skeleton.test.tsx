@@ -21,6 +21,7 @@ jest.mock("react-native-reanimated", () => {
     },
     useSharedValue: (initial: number) => ({ value: initial, set: jest.fn() }),
     useAnimatedStyle: (fn: () => object) => fn(),
+    interpolate: (_val: number, _input: number[], output: number[]) => output[0],
     withRepeat: (val: unknown) => val,
     withTiming: (val: unknown) => val,
     cancelAnimation: jest.fn(),

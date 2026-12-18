@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { CourseScheduleListSkeleton } from "../components/CourseSkeletons";
+import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { Plus } from "reicon-react-native";
 
@@ -309,10 +310,7 @@ export function CourseScheduleListScreen({
         ) : (
           <View style={styles.state}>
             {query.isLoading ? (
-              <ActivityIndicator
-                accessibilityLabel="Đang tải danh sách lịch"
-                color={Colors.light.primary}
-              />
+              <CourseScheduleListSkeleton />
             ) : query.isError ? (
               <ThemedText type="bodySmall" style={styles.emptyText}>
                 Không thể tải danh sách lịch học.

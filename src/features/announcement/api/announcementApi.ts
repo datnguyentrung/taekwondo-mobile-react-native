@@ -213,6 +213,10 @@ export const announcementApi = {
     return response.data;
   },
 
+  async deleteScheduled(scheduleId: string): Promise<void> {
+    await javaApi.delete(`${BASE}/scheduled/${encodeURIComponent(scheduleId)}`);
+  },
+
   async retry(announcementId: string): Promise<AnnouncementRetryResponse> {
     const response = await javaApi.post<AnnouncementRetryResponse>(
       `${BASE}/${encodeURIComponent(announcementId)}/retry`,

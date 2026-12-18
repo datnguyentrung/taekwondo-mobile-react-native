@@ -1,6 +1,6 @@
 import { useNetworkState } from "expo-network";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -109,12 +109,31 @@ export function CourseCatalogScreen({
     refetch: refetchCatalog,
   } = coursesQuery;
 
+  const focusRef = useRef({
+    isMyCoursesMode,
+    isCatalogStale,
+    isCatalogFetching,
+    refetchCatalog,
+  });
+  focusRef.current = {
+    isMyCoursesMode,
+    isCatalogStale,
+    isCatalogFetching,
+    refetchCatalog,
+  };
+
   useFocusEffect(
     useCallback(() => {
-      if (!isMyCoursesMode && isCatalogStale && !isCatalogFetching) {
-        void refetchCatalog();
+      const {
+        isMyCoursesMode: myCourses,
+        isCatalogStale: stale,
+        isCatalogFetching: fetching,
+        refetchCatalog: refetch,
+      } = focusRef.current;
+      if (!myCourses && stale && !fetching) {
+        void refetch();
       }
-    }, [isCatalogFetching, isCatalogStale, isMyCoursesMode, refetchCatalog]),
+    }, []),
   );
 
   const myPurchasesQuery = usePersonCoursePurchaseHistory(

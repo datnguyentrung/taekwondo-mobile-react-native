@@ -2,13 +2,13 @@ import { useRouter, type Href } from "expo-router";
 import type { ReactElement, ReactNode } from "react";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   RefreshControl,
   StyleSheet,
   View,
 } from "react-native";
 import { InfoCircle, Tuning } from "reicon-react-native";
+import { PersonListSkeleton } from "./PersonSkeletons";
 
 import type { PersonResponse } from "@/features/person/api/person.dto";
 import { PersonCreateSheet } from "@/features/person/components/PersonCreateSheet";
@@ -215,7 +215,7 @@ export function PersonListView<
           ListEmptyComponent={
             isInitialLoading ? (
               <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={Colors.light.primary} />
+                <PersonListSkeleton />
               </View>
             ) : (
               <View style={styles.emptyContainer}>

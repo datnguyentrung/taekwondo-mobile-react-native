@@ -38,8 +38,7 @@ jest.mock("@/infrastructure/storage/keyValueStorage", () => ({
 jest.mock("expo-crypto", () => ({ randomUUID: jest.fn() }));
 jest.mock("expo-network", () => ({ useNetworkState: jest.fn() }));
 
-jest.mock("@/infrastructure/query/sqliteQueryCache", () => ({
-  ...jest.requireActual("@/infrastructure/query/sqliteQueryCache"),
+jest.mock("@/features/authentication/hooks/useQueryCacheScope", () => ({
   useQueryCacheScope: () => ({
     isAuthenticated: true,
     tenantId: "tenant-1",

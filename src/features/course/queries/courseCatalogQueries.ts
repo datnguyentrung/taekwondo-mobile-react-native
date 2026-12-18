@@ -1,9 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import {
-  buildScopedCacheKey,
-  useQueryCacheScope,
-} from "@/infrastructure/query/sqliteQueryCache";
+import { buildScopedCacheKey } from "@/infrastructure/query/sqliteQueryCache";
+import { useQueryCacheScope } from "@/features/authentication/hooks/useQueryCacheScope";
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
 import { courseApi } from "../api/courseApi";

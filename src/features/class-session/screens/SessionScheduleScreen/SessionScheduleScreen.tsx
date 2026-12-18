@@ -1,13 +1,17 @@
-import { useToast } from '@/shared/ui/Toast';
-import { selectCurrentPersonId, useAuthStore } from '@/features/authentication/store/auth.store';
-import { classSessionTarget, useAnnouncementAction } from '@/features/announcement';
-import { usePermissions } from '@/features/authorization';
-import { formatLeaveDeadlineMessage } from '@/features/leave-request/domain/leaveDeadline';
-import { getSessionDetailAccess } from '../../domain/sessionDetailAccess';
-import { useRouter, useFocusEffect } from "expo-router";
+import {
+  classSessionTarget,
+  useAnnouncementAction,
+} from "@/features/announcement";
+import {
+  selectCurrentPersonId,
+  useAuthStore,
+} from "@/features/authentication/store/auth.store";
+import { Permission, usePermissions } from "@/features/authorization";
+import { formatLeaveDeadlineMessage } from "@/features/leave-request/domain/leaveDeadline";
+import { useToast } from "@/shared/ui/Toast";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,6 +19,8 @@ import {
   type ScrollViewInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SessionScheduleSkeleton } from "../../components/ClassSessionSkeletons";
+import { getSessionDetailAccess } from "../../domain/sessionDetailAccess";
 
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 
@@ -24,6 +30,7 @@ import BottomTabScreenLayout, {
 } from "@/routes/navigation/layouts/BottomTabScreenLayout";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors } from "@/theme";
+import { Plus } from "reicon-react-native";
 import type { ClassSessionCalendarResponse } from "../../api/class-session.dto";
 import { ExpandableCalendarStrip } from "../../components/ExpandableCalendarStrip";
 import { SessionCalendarCard } from "../../components/SessionCalendarCard";
@@ -40,7 +47,11 @@ export default function SessionScheduleScreen() {
   const router = useRouter();
   const toast = useToast();
   const activePersonId = useAuthStore(selectCurrentPersonId);
-  const access = getSessionDetailAccess(usePermissions());
+  const permissions = usePermissions();
+  const access = getSessionDetailAccess(permissions);
+  const canCreateSession = Boolean(
+    permissions?.includes(Permission.CLASS_SESSION_CREATE),
+  );
   const insets = useSafeAreaInsets();
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     formatToDateString(new Date()),
@@ -67,7 +78,7 @@ export default function SessionScheduleScreen() {
     [selectedSessionDetail],
   );
   const announce = useAnnouncementAction({
-    sourceScreen: 'session-schedule',
+    sourceScreen: "session-schedule",
     targets: announcementTargets,
     enabled: announcementTargets.length > 0,
   });
@@ -92,7 +103,11 @@ export default function SessionScheduleScreen() {
   }, [selectedYear, selectedMonth]);
 
   const calendarQuery = useClassSessionCalendarQuery(queryRange);
-  useFocusEffect(useCallback(() => { void calendarQuery.refetch(); }, [calendarQuery.refetch]));
+  useFocusEffect(
+    useCallback(() => {
+      void calendarQuery.refetch();
+    }, [calendarQuery.refetch]),
+  );
   const { data: calendarSessions, isLoading, error } = calendarQuery;
 
   const { refreshing, onRefresh } = useScreenRefresh(calendarQuery);
@@ -189,7 +204,17 @@ export default function SessionScheduleScreen() {
         activeTab="schedule"
         contentContainerStyle={styles.layoutContent}
         scrollEnabled={false}
-        rightActions={[]}
+        rightActions={
+          canCreateSession
+            ? [
+                {
+                  icon: <Plus />,
+                  label: "Tạo buổi tập",
+                  onPress: () => router.push(asHref("/class-sessions/create")),
+                },
+              ]
+            : []
+        }
       >
         <View style={styles.fixedHeader}>
           <ExpandableCalendarStrip
@@ -230,7 +255,7 @@ export default function SessionScheduleScreen() {
         >
           {isLoading ? (
             <View style={styles.centerContainer}>
-              <ActivityIndicator size="large" color={Colors.light.primary} />
+              <SessionScheduleSkeleton />
             </View>
           ) : error ? (
             <View style={styles.centerContainer}>
@@ -291,7 +316,12 @@ export default function SessionScheduleScreen() {
           })
         }
         onRequestLeave={(session) => {
-          if (session.participationStatus === "EXCUSED" || session.participationStatus === "CANCELLED" || session.participationSource === "MAKEUP") return;
+          if (
+            session.participationStatus === "EXCUSED" ||
+            session.participationStatus === "CANCELLED" ||
+            session.participationSource === "MAKEUP"
+          )
+            return;
           const query = new URLSearchParams({
             classSessionId: session.classSessionId,
             courseName: session.courseName ?? "",
@@ -301,15 +331,22 @@ export default function SessionScheduleScreen() {
             locationName: "Sân tập Taekwondo Văn Quán",
             ...(activePersonId ? { personId: activePersonId } : {}),
           });
-          router.push(asHref(`/account/leave-requests/new?${query.toString()}`));
+          router.push(
+            asHref(`/account/leave-requests/new?${query.toString()}`),
+          );
         }}
         session={selectedSessionDetail}
         visible={!!selectedSessionDetail}
         onClose={() => setSelectedSessionDetail(null)}
-        canNotify={announce.canSend}
-        onNotify={() => {
-          announce.open();
-          setSelectedSessionDetail(null);
+        canNotify={Boolean(selectedSessionDetail?.courseId)}
+        onNotify={(session) => {
+          if (!session.courseId) return;
+          const params = new URLSearchParams({
+            targetType: "COURSE",
+            targetId: session.courseId,
+            title: `Thông báo ${session.courseName ?? "khóa học"}`,
+          });
+          router.push(asHref(`/announcements/history?${params.toString()}`));
         }}
         onEvaluate={(session) =>
           router.push(

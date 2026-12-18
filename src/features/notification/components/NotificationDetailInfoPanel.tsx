@@ -91,37 +91,6 @@ export function NotificationDetailInfoPanel({
             <ReferenceItem label="Mã liên kết" value={detail.referenceId} />
           ) : null}
         </View>
-
-        {onOpenTarget ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Mở màn hình liên quan"
-            onPress={onOpenTarget}
-            style={({ pressed }) => [
-              styles.backButton,
-              pressed ? styles.pressed : null,
-            ]}
-          >
-            <ThemedText type="action" style={styles.backText}>
-              Mở màn hình liên quan
-            </ThemedText>
-          </Pressable>
-        ) : null}
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay về danh sách"
-          onPress={onBackToList}
-          style={({ pressed }) => [
-            styles.backButton,
-            pressed ? styles.pressed : null,
-          ]}
-        >
-          <AppIcon icon={<ChevronLeft />} width={12} height={20} />
-          <ThemedText type="action" style={styles.backText}>
-            Quay về danh sách
-          </ThemedText>
-        </Pressable>
       </View>
     </>
   );
