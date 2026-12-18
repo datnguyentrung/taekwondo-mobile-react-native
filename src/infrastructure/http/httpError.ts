@@ -1,5 +1,7 @@
 import { isAxiosError } from 'axios';
 
+import { getAnnouncementErrorMessage } from '@/shared/domain/announcement-error-messages';
+
 export type HttpErrorStatus = 401 | 403 | 404 | 408 | 409 | 429 | 500;
 
 export function getHttpErrorStatus(error: unknown): number | null {
@@ -30,6 +32,8 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
       const detail = error.response.data?.detail;
       if (typeof detail === 'string' && detail.trim()) return detail;
     }
+    const announcementMessage = getAnnouncementErrorMessage(code);
+    if (announcementMessage) return announcementMessage;
     if (status === 401) {
       return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     }

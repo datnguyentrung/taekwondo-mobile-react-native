@@ -11,6 +11,8 @@ import { NotificationDetailInfoPanel } from "../components/NotificationDetailInf
 import { resolveNotificationHref } from "../navigation/notificationNavigationRegistry";
 import {
   isNotificationMarkReadPending,
+  isNotFoundError,
+  isRevokedNotificationError,
   useMarkNotificationRead,
   useNotificationDetail,
 } from "../queries/notificationQueries";
@@ -37,7 +39,15 @@ export default function NotificationDetailScreen() {
     markRead(detail.notificationRecipientId);
   }, [detail, isMarkReadPending, markRead]);
 
-  const targetHref = detail ? resolveNotificationHref(detail) : null;
+  // Pick fields explicitly: passing the recipient id would make an announcement
+  // link to this very screen.
+  const targetHref = detail
+    ? resolveNotificationHref({
+        referenceType: detail.referenceType,
+        referenceId: detail.referenceId,
+        payload: detail.payload,
+      })
+    : null;
 
   const backToList = () => {
     router.replace(notificationListHref);
@@ -57,13 +67,25 @@ export default function NotificationDetailScreen() {
       <View style={styles.content}>
         {detailQuery.isLoading || detailQuery.isPending ? (
           <NotificationSkeletonList />
+        ) : isRevokedNotificationError(detailQuery.error) ? (
+          <NotificationStateView
+            icon={<Bell />}
+            title="Thông báo đã được thu hồi"
+            description="Người gửi đã thu hồi thông báo này nên nội dung không còn khả dụng."
+            actionLabel="Về hộp thư"
+            onActionPress={backToList}
+          />
         ) : detailQuery.isError || !detail ? (
           <NotificationStateView
             icon={<Bell />}
             title="Không tìm thấy thông báo"
             description="Thông báo có thể đã bị xóa hoặc bạn không còn quyền xem."
-            actionLabel="Thử lại"
-            onActionPress={() => void detailQuery.refetch()}
+            actionLabel={isNotFoundError(detailQuery.error) ? "Về hộp thư" : "Thử lại"}
+            onActionPress={
+              isNotFoundError(detailQuery.error)
+                ? backToList
+                : () => void detailQuery.refetch()
+            }
           />
         ) : (
           <NotificationDetailInfoPanel

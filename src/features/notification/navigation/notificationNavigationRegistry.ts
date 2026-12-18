@@ -42,7 +42,14 @@ function readStringField(
 }
 
 export function resolveNotificationHref(
-  item: Pick<NotificationRecipientMine, "referenceType" | "referenceId" | "payload">,
+  item: Pick<NotificationRecipientMine, "referenceType" | "referenceId" | "payload"> & {
+    /**
+     * Inbox row id. Only the push/tap router passes it: an announcement then
+     * opens its inbox detail by THIS id (never the announcementId). Screens
+     * that already show the inbox detail omit it, so no self link is built.
+     */
+    notificationRecipientId?: string | null;
+  },
 ): Href | null {
   const refType = item.referenceType?.trim();
   if (!refType) return null;
@@ -154,7 +161,12 @@ export function resolveNotificationHref(
       return "/(app)/account" as Href;
     case "DEVICE_ALERT":
       return "/(app)/admin/devices" as Href;
-    case "ANNOUNCEMENT":
+    case "ANNOUNCEMENT": {
+      const recipientId = item.notificationRecipientId?.trim();
+      return recipientId
+        ? (`/(app)/notifications/${recipientId}` as Href)
+        : null;
+    }
     default:
       return null;
   }

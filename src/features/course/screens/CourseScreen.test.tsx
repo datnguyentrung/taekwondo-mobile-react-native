@@ -6,10 +6,29 @@ import React from "react";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { CourseCatalogScreen } from "./CourseScreen";
-jest.mock("react-native-reanimated", () => ({
-  __esModule: true,
-  default: { createAnimatedComponent: (component: unknown) => component },
-}));
+jest.mock("react-native-reanimated", () => {
+  const { View } = require("react-native");
+  return {
+    __esModule: true,
+    default: {
+      View,
+      createAnimatedComponent: (component: unknown) => component,
+    },
+    useSharedValue: (initial: number) => ({
+      value: initial,
+      set: jest.fn(),
+    }),
+    useAnimatedStyle: (fn: () => object) => fn(),
+    withRepeat: (val: unknown) => val,
+    withTiming: (val: unknown) => val,
+    cancelAnimation: jest.fn(),
+    useReducedMotion: () => false,
+    Easing: {
+      inOut: (fn: unknown) => fn,
+      ease: (t: number) => t,
+    },
+  };
+});
 jest.mock("react-native-gesture-handler", () => ({
   GestureDetector: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -22,30 +41,56 @@ const mockSetQueryData = jest.fn();
 const mockInvalidateQueries = jest.fn();
 let mockCanCreateCourse = false;
 
+jest.mock("expo-network", () => ({
+  useNetworkState: () => ({ isConnected: true, isInternetReachable: true }),
+}));
+
+jest.mock("@/infrastructure/database/database", () => ({
+  initializeDatabase: jest.fn(async () => undefined),
+  db: {},
+}));
+
+jest.mock("@/infrastructure/database/repositories/appMetadataRepository", () => ({
+  appMetadataRepository: {
+    getByKey: jest.fn(async () => null),
+    upsert: jest.fn(async () => undefined),
+  },
+}));
+
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
   useFocusEffect: jest.fn(),
 }));
 
+let mockInfiniteQueryState = {
+  data: { pages: [{ content: [], last: true, totalPages: 1 }] } as unknown,
+  isPending: false,
+  isLoading: false,
+  isFetching: false,
+  isError: false,
+  hasNextPage: false,
+  isFetchingNextPage: false,
+  isFetchNextPageError: false,
+  fetchNextPage: jest.fn(),
+  refetch: jest.fn(),
+};
+
 jest.mock("@tanstack/react-query", () => ({
   useQuery: () => ({
     data: { content: [] },
+    isPending: false,
     isLoading: false,
+    isFetching: false,
     isRefetching: false,
-    refetch: jest.fn(),
-  }),
-  useInfiniteQuery: () => ({
-    data: { pages: [{ content: [], last: true, totalPages: 1 }] },
-    isLoading: false,
     isError: false,
-    hasNextPage: false,
-    isFetchingNextPage: false,
-    fetchNextPage: jest.fn(),
     refetch: jest.fn(),
   }),
+  useInfiniteQuery: () => mockInfiniteQueryState,
   useQueryClient: () => ({
+    getQueryData: jest.fn(() => ({ pages: [{ content: [] }], pageParams: [0] })),
     setQueryData: mockSetQueryData,
     invalidateQueries: mockInvalidateQueries,
+    cancelQueries: jest.fn(),
   }),
 }));
 
@@ -186,6 +231,32 @@ describe("CourseCatalogScreen create flow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockCanCreateCourse = false;
+    mockInfiniteQueryState = {
+      data: { pages: [{ content: [], last: true, totalPages: 1 }] },
+      isPending: false,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      hasNextPage: false,
+      isFetchingNextPage: false,
+      isFetchNextPageError: false,
+      fetchNextPage: jest.fn(),
+      refetch: jest.fn(),
+    };
+  });
+
+  it("renders CourseCatalogListSkeleton during initial loading while keeping search visible", async () => {
+    mockCanCreateCourse = true;
+    mockInfiniteQueryState = {
+      ...mockInfiniteQueryState,
+      data: undefined,
+      isPending: true,
+      isLoading: true,
+      isFetching: true,
+    };
+    const screen = await render(<CourseCatalogScreen />);
+    expect(screen.getByLabelText("Đang tải danh sách khóa học")).toBeTruthy();
+    expect(screen.getByLabelText("Tạo khóa học")).toBeTruthy();
   });
 
   it("hides the create action without COURSE_CREATE", async () => {

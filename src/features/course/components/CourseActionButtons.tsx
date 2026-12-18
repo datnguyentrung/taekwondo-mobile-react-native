@@ -1,4 +1,4 @@
-import { Trash6 } from "reicon-react-native";
+import { Bullhorn, Trash6 } from "reicon-react-native";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
@@ -24,6 +24,8 @@ export interface CourseActionButtonsProps {
   deleteAccessibilityLabel?: string;
   deleteDisabled?: boolean;
   onDeletePress?: () => void;
+  /** Rendered only when the host confirmed announcement access. */
+  onNotifyPress?: () => void;
 }
 
 export function CourseActionButtons({
@@ -42,6 +44,7 @@ export function CourseActionButtons({
   deleteAccessibilityLabel = "Xóa khóa học",
   deleteDisabled = false,
   onDeletePress,
+  onNotifyPress,
 }: CourseActionButtonsProps) {
   const finalPackageTitle = packageTitle ?? registerTitle ?? "Gói học";
   const finalPackageAccessibilityLabel =
@@ -68,6 +71,31 @@ export function CourseActionButtons({
           onPress: handlePackagePress,
           flex: 1.3,
         },
+        ...(onNotifyPress
+          ? [
+              {
+                label: "",
+                accessibilityLabel: "Gửi thông báo cho khóa học",
+                variant: "ghost" as const,
+                onPress: onNotifyPress,
+                flex: 0,
+                style: {
+                  width: 44,
+                  minWidth: 44,
+                  paddingHorizontal: 0,
+                  backgroundColor: "transparent",
+                  borderWidth: 0,
+                },
+                icon: (
+                  <AppIcon
+                    icon={<Bullhorn />}
+                    size={26}
+                    color={Colors.light.primary}
+                  />
+                ),
+              },
+            ]
+          : []),
         ...(onDeletePress
           ? [
               {

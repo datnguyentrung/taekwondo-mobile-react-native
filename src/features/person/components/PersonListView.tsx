@@ -1,5 +1,5 @@
 import { useRouter, type Href } from "expo-router";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -74,6 +74,10 @@ export interface PersonListViewProps<
   footerNoteText: string;
   onPressItem: (item: TItem) => void;
   renderItem?: (item: TItem, onPress: () => void) => ReactElement;
+  /** Bottom bar (e.g. multi-select actions). */
+  floatingContent?: ReactNode;
+  /** Re-render rows when external state used by `renderItem` changes. */
+  extraData?: unknown;
 }
 
 export function PersonListView<
@@ -112,6 +116,8 @@ export function PersonListView<
   footerNoteText,
   onPressItem,
   renderItem,
+  floatingContent,
+  extraData,
 }: PersonListViewProps<TItem, TTab>) {
   const router = useRouter();
   const [filterVisible, setFilterVisible] = useState(false);
@@ -133,6 +139,7 @@ export function PersonListView<
         title={title}
         scrollEnabled={false}
         refreshEnabled={false}
+        floatingContent={floatingContent}
         rightActions={
           <>
             <HeaderActionButton
@@ -148,6 +155,7 @@ export function PersonListView<
       >
         <FlatList
           data={items as TItem[]}
+          extraData={extraData}
           keyExtractor={(item) => item.personId}
           renderItem={({ item }) =>
             renderItem ? (

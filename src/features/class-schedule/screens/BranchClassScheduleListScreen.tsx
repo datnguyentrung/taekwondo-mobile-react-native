@@ -1,6 +1,17 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
+import {
+  PostUpdateSuggestionCard,
+  buildPostUpdateSuggestion,
+  capIds,
+  classScheduleTarget,
+  diffFields,
+  openAnnouncementComposer,
+  useAnnouncementLimits,
+  useAnnouncementTargetAccess,
+  usePostUpdateSuggestion,
+} from '@/features/announcement';
 import { Permission, useCan } from '@/features/authorization';
 import { getApiErrorMessage } from '@/infrastructure/http/httpError';
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
@@ -22,7 +33,7 @@ import type {
 } from '../api/class-schedule.dto';
 import { BranchClassScheduleCard } from '../components/BranchClassScheduleCard';
 import { BranchClassScheduleFormSheet } from '../components/BranchClassScheduleFormSheet';
-import { WeekdayLabel } from '../constants/class-schedule.constants';
+import { ScheduleLocationLabel, WeekdayLabel } from '../constants/class-schedule.constants';
 import {
   filterBranchClassSchedules,
   formatScheduleTime,
@@ -63,7 +74,40 @@ export function BranchClassScheduleListScreen({
   const [isDeleting, setIsDeleting] = useState(false);
   const deleteAbortRef = useRef<AbortController | null>(null);
 
-  const schedules = schedulesQuery.data?.content ?? [];
+  const schedules = useMemo(
+    () => schedulesQuery.data?.content ?? [],
+    [schedulesQuery.data?.content],
+  );
+  const { suggestion, suggest, dismiss } = usePostUpdateSuggestion();
+  const { maxTargets } = useAnnouncementLimits();
+
+  // ONE batched validate for the branch's class schedules (bounded by maxTargets).
+  const validateRefs = useMemo(
+    () =>
+      capIds(
+        schedules.map((item) => item.scheduleId),
+        maxTargets,
+      ).map((id) => ({ type: 'CLASS_SCHEDULE' as const, id })),
+    [schedules, maxTargets],
+  );
+  const announcementAccess = useAnnouncementTargetAccess(validateRefs);
+  const allowedScheduleIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const [, item] of announcementAccess.byTarget) {
+      if (item.allowed && item.canSend && item.id) ids.add(item.id);
+    }
+    return ids;
+  }, [announcementAccess.byTarget]);
+
+  const targetOf = (schedule: ClassScheduleResponse) =>
+    classScheduleTarget({
+      classScheduleId: schedule.scheduleId,
+      weekday: schedule.weekday,
+      startTime: schedule.startTime,
+      endTime: schedule.endTime,
+      branchName: schedule.branch?.name ?? branchName,
+    });
+
   const filteredSchedules = useMemo(
     () => filterBranchClassSchedules(schedules, search),
     [schedules, search],
@@ -84,12 +128,28 @@ export function BranchClassScheduleListScreen({
 
   const handleUpdate = async (request: ClassScheduleCreateRequest) => {
     if (!editingSchedule) return;
+    const before = editingSchedule;
     try {
       await updateSchedule.mutateAsync({
         scheduleId: editingSchedule.scheduleId,
         request,
       });
       setEditingSchedule(undefined);
+      suggest(
+        buildPostUpdateSuggestion({
+          sourceScreen: 'branch-class-schedule-list',
+          entityLabel: 'khung giờ học',
+          entityName: `${WeekdayLabel[request.weekday] ?? request.weekday} ${formatScheduleTime(request.startTime)}-${formatScheduleTime(request.endTime)}`,
+          target: targetOf({ ...before, weekday: request.weekday, startTime: request.startTime, endTime: request.endTime }),
+          changes: diffFields([
+            { label: 'Thứ', before: WeekdayLabel[before.weekday] ?? before.weekday, after: WeekdayLabel[request.weekday] ?? request.weekday },
+            { label: 'Giờ bắt đầu', before: formatScheduleTime(before.startTime), after: formatScheduleTime(request.startTime) },
+            { label: 'Giờ kết thúc', before: formatScheduleTime(before.endTime), after: formatScheduleTime(request.endTime) },
+            { label: 'Địa điểm', before: before.location ? ScheduleLocationLabel[before.location] : null, after: request.location ? ScheduleLocationLabel[request.location] : null },
+            { label: 'Trạng thái', before: before.status === 'ACTIVE' ? 'Đang mở' : 'Tạm dừng', after: request.status === 'ACTIVE' ? 'Đang mở' : 'Tạm dừng' },
+          ]),
+        }),
+      );
       toast.show({ message: 'Cập nhật khung giờ học thành công', variant: 'success' });
     } catch (error) {
       toast.show({
@@ -139,6 +199,17 @@ export function BranchClassScheduleListScreen({
     <BranchClassScheduleCard
       schedule={item}
       onPress={canUpdate ? () => setEditingSchedule(item) : undefined}
+      onAnnouncePress={
+        allowedScheduleIds.has(item.scheduleId)
+          ? () =>
+              openAnnouncementComposer({
+                sourceScreen: 'branch-class-schedule-list',
+                mode: 'CONTEXTUAL',
+                initialTargets: [targetOf(item)],
+                lockTargets: true,
+              })
+          : undefined
+      }
     />
   );
 
@@ -165,6 +236,7 @@ export function BranchClassScheduleListScreen({
           }
           ListHeaderComponent={
             <View style={styles.toolbar}>
+              <PostUpdateSuggestionCard suggestion={suggestion} onDismiss={dismiss} />
               {branchName ? (
                 <ThemedText type="bodySmall" style={styles.branchSubtitle}>
                   Cơ sở: {branchName}

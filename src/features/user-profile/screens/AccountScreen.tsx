@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import {
   Bell,
+  Bullhorn,
   Headphones,
   LockOpen,
   Logout,
@@ -14,6 +15,7 @@ import {
 } from "reicon-react-native";
 
 import { useAuthSession, useLogout } from "@/features/authentication";
+import { useAnnouncementAccess } from "@/features/announcement";
 import { deviceProvisioningStorage } from "@/features/device-management";
 import { mqttClient } from "@/infrastructure/mqtt/mqttClient";
 import SideDrawerWindow from "@/routes/navigation/layouts/SideDrawerWindow";
@@ -52,6 +54,9 @@ export function AccountDrawer({
   const toast = useToast();
   const { activeContext, user, isAuthenticated } = useAuthSession();
   const canOpenNotifications = isAuthenticated;
+  const announcementAccess = useAnnouncementAccess();
+  const canOpenAnnouncements = isAuthenticated && announcementAccess.canAccess;
+  const canSendAnnouncements = announcementAccess.canSend;
   const logout = useLogout();
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [confirmingKioskUnregister, setConfirmingKioskUnregister] =
@@ -124,16 +129,23 @@ export function AccountDrawer({
         onPress: () => router.push("/account/notification-preferences" as Href),
       });
     }
+    if (canOpenAnnouncements) {
+      items.push({
+        label: canSendAnnouncements ? "Gửi thông báo" : "Thông báo đã gửi",
+        icon: <Bullhorn />,
+        onPress: () =>
+          router.push(canSendAnnouncements ? ("/announcements/create" as Href) : ("/notifications" as Href)),
+      });
+    }
     if (user?.roles?.includes("SYSTEM_ADMIN")) {
       items.push(
         { label: "Cấu hình thông báo", icon: <Bell />, onPress: () => router.push("/admin/notification-policies" as Href) },
-        { label: "Gửi thông báo thủ công", icon: <Bell />, onPress: () => router.push("/admin/announcements" as Href) },
         { label: "Công bố kết quả thi đai", icon: <Verified />, onPress: () => router.push("/admin/belt-exams" as Href) },
         { label: "Tính năng phát triển", icon: <Setting />, onPress: () => router.push("/account/development-features" as Href) },
       );
     }
     return items;
-  }, [canOpenNotifications, router, toast, user?.roles]);
+  }, [canOpenAnnouncements, canOpenNotifications, canSendAnnouncements, router, toast, user?.roles]);
 
   const switchAccount = () => {
     router.push({ pathname: "/(context)/select", params: { mode: "switch" } });

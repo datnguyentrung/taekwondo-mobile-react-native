@@ -17,11 +17,17 @@ import {
   DocText,
   Gallery,
   People,
+  Bullhorn,
   Trash6,
   UserCircle,
   Wallet,
 } from "reicon-react-native";
 
+import {
+  AnnouncementHistoryMenuItem,
+  personTarget,
+  useAnnouncementAction,
+} from "@/features/announcement";
 import { Permission, useCan } from "@/features/authorization";
 import {
   BeltLabel,
@@ -115,6 +121,26 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
         PersonStatusLabel[person.status] || person.status || "Đang hoạt động",
     };
   }, [person]);
+
+  // PERSON targets are students (audiences STUDENT/GUARDIAN come from validate).
+  const announcementTargets = useMemo(
+    () =>
+      person && personType === "student"
+        ? [
+            personTarget({
+              personId: person.personId,
+              fullName: person.fullName,
+              studentCode: person.personCode,
+            }),
+          ]
+        : [],
+    [person, personType],
+  );
+  const announce = useAnnouncementAction({
+    sourceScreen: "person-detail",
+    targets: announcementTargets,
+    enabled: announcementTargets.length > 0,
+  });
 
   const title = useDynamicDetailTitle(student, { fallback: "Học viên" });
   const activeStudentId = student?.personId || studentCode || "";
@@ -281,6 +307,32 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
                   },
                 ]
               : []),
+            ...(announce.canSend
+              ? [
+                  {
+                    key: "notify",
+                    label: "",
+                    accessibilityLabel: "Gửi thông báo cho học viên",
+                    variant: "ghost" as const,
+                    onPress: announce.open,
+                    flex: 0,
+                    style: {
+                      width: 44,
+                      minWidth: 44,
+                      paddingHorizontal: 0,
+                      backgroundColor: "transparent",
+                      borderWidth: 0,
+                    },
+                    icon: (
+                      <AppIcon
+                        icon={<Bullhorn />}
+                        size={26}
+                        color={Colors.light.primary}
+                      />
+                    ),
+                  },
+                ]
+              : []),
             ...(canDelete
               ? [
                   {
@@ -324,6 +376,14 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
             onAvatarPress={() => setAvatarSheetVisible(true)}
             isAvatarUpdating={isAvatarProcessing}
             avatarUpdateStatus={avatarProcessingStep}
+          />
+        ) : null}
+        {person && personType === "student" ? (
+          <AnnouncementHistoryMenuItem
+            standalone
+            targetType="PERSON"
+            targetId={person.personId}
+            title="Thông báo gửi cho học viên"
           />
         ) : null}
 

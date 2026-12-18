@@ -4,6 +4,8 @@ export type ForegroundNotification = {
   body?: string;
   type?: string;
   code?: string;
+  /** Full FCM data map (string values only), kept for tap routing. */
+  data?: Record<string, string>;
 };
 
 export type NotificationService = {

@@ -1,9 +1,11 @@
 import type { ActivitiesActionGroup } from "@/features/activities/domain/activities.types";
+import { ANNOUNCEMENT_ANY_PERMISSIONS } from "@/features/announcement";
 import { Permission } from "@/features/authorization";
 import {
   BillCheck,
   BookOpen,
   Briefcase,
+  Bullhorn,
   Building,
   CalendarTick,
   ClipboardAdd,
@@ -74,6 +76,12 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         id: "branch-list",
         label: "Cơ sở",
         icon: <Building />,
+      },
+      {
+        id: "announcement-management",
+        label: "Quản lý thông báo",
+        icon: <Bullhorn />,
+        requiredPermissions: ANNOUNCEMENT_ANY_PERMISSIONS,
       },
       {
         id: "device-management",

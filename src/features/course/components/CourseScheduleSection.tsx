@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { Calendar, CalendarMinus, ChevronRight } from "reicon-react-native";
+import { Bullhorn, Calendar, CalendarMinus, ChevronRight } from "reicon-react-native";
 
 import {
   WeekdayCode,
@@ -9,6 +9,7 @@ import {
 } from "@/features/class-schedule/constants/class-schedule.constants";
 import type { CourseScheduleView } from "@/features/course/domain/course.types";
 import { AppIcon } from "@/shared/ui/AppIcon";
+import { CheckboxMark } from "@/shared/ui/Checkbox";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { activeEffect, Colors, hexToRgba, radii, Spacing } from "@/theme";
 
@@ -80,9 +81,15 @@ export function CourseScheduleSection({
 export function ScheduleRow({
   schedule,
   onPress,
+  onAnnouncePress,
+  selection,
 }: {
   schedule: CourseScheduleView;
   onPress: () => void;
+  /** Present only when the host confirmed announcement access for this row. */
+  onAnnouncePress?: () => void;
+  /** Multi-select mode: the whole row toggles instead of opening the detail. */
+  selection?: { selected: boolean; disabled?: boolean };
 }) {
   const weekday = scheduleWeekdayLabel(schedule);
   const time =
@@ -93,11 +100,24 @@ export function ScheduleRow({
     schedule.status === "INACTIVE" || Boolean(schedule.successorScheduleId);
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Xem chi tiết lịch ${weekday}`}
+      accessibilityRole={selection ? "checkbox" : "button"}
+      accessibilityLabel={
+        selection ? `Chọn lịch ${weekday}` : `Xem chi tiết lịch ${weekday}`
+      }
+      accessibilityState={
+        selection
+          ? { checked: selection.selected, disabled: selection.disabled }
+          : undefined
+      }
+      disabled={selection?.disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, activeEffect(pressed, "pressed")]}
+      style={({ pressed }) => [
+        styles.row,
+        selection?.disabled && styles.rowDisabled,
+        activeEffect(pressed, "pressed"),
+      ]}
     >
+      {selection ? <CheckboxMark checked={selection.selected} /> : null}
       <View style={[styles.icon, inactive && styles.iconInactive]}>
         <AppIcon
           icon={inactive ? <CalendarMinus /> : <Calendar />}
@@ -152,11 +172,24 @@ export function ScheduleRow({
           )}
         </View>
       </View>
-      <AppIcon
-        icon={<ChevronRight />}
-        size={18}
-        color={inactive ? Colors.light.textSecondary : Colors.light.primary}
-      />
+      {selection ? null : onAnnouncePress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Gửi thông báo cho lịch ${weekday}`}
+          hitSlop={4}
+          onPress={onAnnouncePress}
+          style={({ pressed }) => [styles.announce, activeEffect(pressed, "pressed")]}
+        >
+          <AppIcon icon={<Bullhorn />} size={22} color={Colors.light.primary} />
+        </Pressable>
+      ) : null}
+      {selection ? null : (
+        <AppIcon
+          icon={<ChevronRight />}
+          size={18}
+          color={inactive ? Colors.light.textSecondary : Colors.light.primary}
+        />
+      )}
     </Pressable>
   );
 }
@@ -169,6 +202,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     paddingVertical: 12,
   },
+  rowDisabled: { opacity: 0.5 },
+  announce: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   icon: {
     width: 36,
     height: 36,

@@ -2,13 +2,18 @@ import { useRouter, type Href } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   View,
 } from "react-native";
 import { Bell, Check, Plus, Tuning } from "reicon-react-native";
 
+import {
+  ANNOUNCEMENT_SCHEDULED_HREF,
+  AnnouncementHistoryList,
+  openAnnouncementComposer,
+  useAnnouncementAccess,
+} from "@/features/announcement";
 import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infiniteList.config";
 import { useShortListPrefetch } from "@/infrastructure/query/useShortListPrefetch";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
@@ -17,10 +22,9 @@ import BottomTabScreenLayout, {
 } from "@/routes/navigation/layouts/BottomTabScreenLayout";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import {
-  AdminAddIconButton,
+  AdminChip,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
 import {
@@ -29,7 +33,6 @@ import {
   type MultiSelectFilterGroup,
 } from "@/shared/ui/MultiSelectFilterContent";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
-import { useToast } from "@/shared/ui/Toast";
 import { Colors } from "@/theme";
 
 import type { NotificationRecipientMine } from "../api/notification.dto";
@@ -54,6 +57,13 @@ import { useNotificationStore } from "../store/notification.store";
 
 type NotificationReadTab = "all" | "unread";
 
+type NotificationBox = "received" | "sent";
+
+const BOX_TABS: readonly { value: NotificationBox; label: string }[] = [
+  { value: "received", label: "Đã nhận" },
+  { value: "sent", label: "Đã gửi" },
+];
+
 const READ_TABS: readonly { value: NotificationReadTab; label: string }[] = [
   { value: "all", label: "Tất cả" },
   { value: "unread", label: "Chưa đọc" },
@@ -61,7 +71,8 @@ const READ_TABS: readonly { value: NotificationReadTab; label: string }[] = [
 
 export default function NotificationScreen() {
   const router = useRouter();
-  const toast = useToast();
+  const announcementAccess = useAnnouncementAccess();
+  const [box, setBox] = useState<NotificationBox>("received");
   const [tab, setTab] = useState<NotificationReadTab>("all");
   const [search, setSearch] = useState("");
   const [selectedType, setSelectedType] = useState<
@@ -81,6 +92,7 @@ export default function NotificationScreen() {
   );
 
   const notificationsQuery = useNotifications(filters);
+  const showSentBox = box === "sent" && announcementAccess.canReadHistory;
   const unreadCount = useNotificationStore((state) => state.unreadCount);
   const { mutate: markRead } = useMarkNotificationRead();
   const { mutate: markAllRead, isPending: isMarkAllReadPending } =
@@ -166,6 +178,21 @@ export default function NotificationScreen() {
       scrollEnabled={false}
       rightActions={
         <>
+          {announcementAccess.canSend ? (
+            <HeaderActionButton
+              icon={<Plus />}
+              label="Tạo thông báo"
+              color={Colors.light.surface}
+              testID="notification-create-button"
+              onPress={() =>
+                openAnnouncementComposer({
+                  sourceScreen: "notifications",
+                  mode: "GLOBAL",
+                })
+              }
+            />
+          ) : null}
+          {showSentBox ? null : (
           <HeaderActionButton
             icon={<Tuning />}
             label="Lọc"
@@ -174,7 +201,8 @@ export default function NotificationScreen() {
             testID="notification-filter-button"
             onPress={openFilter}
           />
-          {unreadCount > 0 ? (
+          )}
+          {!showSentBox && unreadCount > 0 ? (
             <HeaderActionButton
               icon={<Check />}
               label="Đánh dấu tất cả đã đọc"
@@ -187,6 +215,32 @@ export default function NotificationScreen() {
       }
       contentContainerStyle={styles.screenContent}
     >
+      {showSentBox ? (
+        <AnnouncementHistoryList
+          keyword={debouncedSearch}
+          contentContainerStyle={styles.listContent}
+          header={
+            <View style={styles.headerContent}>
+              <SegmentedControl
+                value={box}
+                options={BOX_TABS}
+                onChange={setBox}
+              />
+              <AdminSearchField
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Tìm theo tiêu đề thông báo đã gửi..."
+              />
+              {announcementAccess.capabilities?.canSchedule ? (
+                <AdminChip
+                  label="Đã hẹn giờ"
+                  onPress={() => router.push(ANNOUNCEMENT_SCHEDULED_HREF)}
+                />
+              ) : null}
+            </View>
+          }
+        />
+      ) : (
       <FlatList
         data={notifications}
         keyExtractor={(item) => item.notificationRecipientId}
@@ -212,6 +266,13 @@ export default function NotificationScreen() {
               totalCount={totalCount}
               unreadCount={unreadCount}
             />
+            {announcementAccess.canReadHistory ? (
+              <SegmentedControl
+                value={box}
+                options={BOX_TABS}
+                onChange={setBox}
+              />
+            ) : null}
             <SegmentedControl
               value={tab}
               options={READ_TABS}
@@ -225,15 +286,6 @@ export default function NotificationScreen() {
                   placeholder="Tìm theo tiêu đề, nội dung..."
                 />
               </View>
-              <AdminAddIconButton
-                accessibilityLabel="Tạo thông báo"
-                onPress={() =>
-                  toast.show({
-                    message: "Tính năng tạo thông báo đang được phát triển.",
-                    variant: "info",
-                  })
-                }
-              />
             </View>
           </View>
         }
@@ -265,6 +317,7 @@ export default function NotificationScreen() {
           />
         }
       />
+      )}
 
       <BottomSheetWindow
         visible={filterVisible}

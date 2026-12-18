@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
+import {
+  buildScopedCacheKey,
+  useQueryCacheScope,
+} from "@/infrastructure/query/sqliteQueryCache";
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
 import { courseApi } from "../api/courseApi";
@@ -17,8 +21,10 @@ export const courseCatalogKeys = {
 export function useCourseCatalog(
   tabOrTabs: CourseCatalogTab | readonly CourseCatalogTab[],
   search: string,
+  enabled = true,
 ) {
   const queryClient = useQueryClient();
+  const { scopeKey } = useQueryCacheScope();
   const tabs = useMemo(
     () => (Array.isArray(tabOrTabs) ? tabOrTabs : [tabOrTabs]) as readonly CourseCatalogTab[],
     [tabOrTabs],
@@ -31,10 +37,23 @@ export function useCourseCatalog(
         ? "ACTIVE"
         : undefined;
   const normalizedSearch = search.trim();
+  const sortedTabsKey = useMemo(() => [...tabs].sort().join(","), [tabs]);
+  const sqliteCacheKey = useMemo(
+    () =>
+      normalizedSearch
+        ? null
+        : buildScopedCacheKey(
+            scopeKey,
+            `courses:list:${sortedTabsKey}:${status ?? "all"}`,
+          ),
+    [normalizedSearch, scopeKey, sortedTabsKey, status],
+  );
+
   const query = useInfinitePageQuery({
     queryKey: [
       ...courseCatalogKeys.list(),
       "infinite",
+      scopeKey ?? "anon",
       { tabs, status, search: normalizedSearch || undefined },
     ],
     fetchPage: ({ page, size, signal }) =>
@@ -43,6 +62,8 @@ export function useCourseCatalog(
         { signal },
       ),
     getItemId: (course) => course.courseId,
+    enabled,
+    sqliteCacheKey,
   });
   const courses = useMemo(() => {
     const rawList = query.items.map((item) => mapCourseApiToView(item));

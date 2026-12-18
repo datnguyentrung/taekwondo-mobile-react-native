@@ -1,9 +1,13 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Alert, AppState } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { resolveNotificationHref } from '@/features/notification/navigation/notificationNavigationRegistry';
+import {
+  decidePushTap,
+  pushTapQueue,
+  type PushTapData,
+} from '@/features/notification/navigation/pushNavigation';
 import { useNotificationStore } from '@/features/notification/store/notification.store';
 import { notificationService } from '@/infrastructure/notifications/notificationService';
 
@@ -17,6 +21,31 @@ export function useAuthenticationRuntime(): void {
   const activePersonId = useAuthStore(
     (state) => state.activeContext?.personId ?? null,
   );
+  const activeTenantId = useAuthStore(
+    (state) => state.activeTenant?.tenantId ?? null,
+  );
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
+  /** Routes one tapped push; only called while authenticated. */
+  const openPushTap = useCallback((data: PushTapData) => {
+    if (pushTapQueue.isDuplicate(data)) return;
+    const decision = decidePushTap(data, {
+      activeTenantId: useAuthStore.getState().activeTenant?.tenantId ?? null,
+      activePersonId: useAuthStore.getState().activeContext?.personId ?? null,
+    });
+    if (decision.kind === 'ignore') return;
+    // tenant-mismatch lands on the current tenant's inbox, never on the
+    // other tenant's announcement.
+    routerRef.current.push(decision.href);
+  }, []);
+
+  const flushPendingTaps = useCallback(() => {
+    if (useAuthStore.getState().status !== 'authenticated') return;
+    for (const data of pushTapQueue.drain()) openPushTap(data);
+  }, [openPushTap]);
 
   useEffect(() => {
     const disposeHttp = authSessionService.configureHttp();
@@ -45,26 +74,33 @@ export function useAuthenticationRuntime(): void {
         useNotificationStore.getState().incrementUnread();
         void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       });
-    const unsubscribeTap = notificationService.subscribeToNotificationTap
-      ? notificationService.subscribeToNotificationTap((data) => {
-          if (useAuthStore.getState().status !== 'authenticated') return;
-          const href = resolveNotificationHref({
-            referenceType: data.referenceType ?? null,
-            referenceId: data.referenceId ?? null,
-            payload: data.payload ?? JSON.stringify(data),
-          });
-          if (href) {
-            router.push(href);
-          }
-        })
-      : () => undefined;
 
     return () => {
       unsubscribeToken();
       unsubscribeMessages();
-      unsubscribeTap();
     };
   }, [status]);
+
+  // Tap listener: registered ONCE for the runtime lifetime (not per auth
+  // status) so a cold-start tap is never missed and never registered twice.
+  // Taps before the session is ready wait in the queue and replay below.
+  useEffect(() => {
+    const unsubscribeTap = notificationService.subscribeToNotificationTap
+      ? notificationService.subscribeToNotificationTap((data) => {
+          pushTapQueue.enqueue(data);
+          flushPendingTaps();
+        })
+      : () => undefined;
+    return unsubscribeTap;
+  }, [flushPendingTaps]);
+
+  // Replay queued taps once authenticated; a tenant switch re-evaluates them
+  // against the NEW active tenant (mismatching pushes go to the inbox).
+  useEffect(() => {
+    // Queue entries expire after 5 minutes; a stale or foreign recipient id
+    // can only 404 on the inbox endpoint, never expose other data.
+    if (status === 'authenticated') flushPendingTaps();
+  }, [activeTenantId, flushPendingTaps, status]);
 
   useEffect(() => {
     if (status !== 'authenticated') return;

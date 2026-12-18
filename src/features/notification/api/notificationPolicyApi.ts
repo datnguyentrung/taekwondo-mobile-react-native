@@ -16,15 +16,6 @@ export interface EffectiveUserPreferenceView {
   pushEnabled: boolean;
 }
 
-export interface AnnouncementRequest {
-  title: string;
-  body: string;
-  urgent: boolean;
-  clientRequestId?: string;
-  userIds?: string[];
-  roleCodes?: string[];
-}
-
 export const notificationPolicyApi = {
   async listTenantPolicies(): Promise<EffectiveTenantPolicyView[]> {
     const response = await javaApi.get<EffectiveTenantPolicyView[]>("/notifications/policies");
@@ -58,24 +49,6 @@ export const notificationPolicyApi = {
     const response = await javaApi.put<EffectiveUserPreferenceView>(
       `/notifications/preferences/mine/${encodeURIComponent(group)}`,
       payload,
-    );
-    return response.data;
-  },
-
-  async previewAnnouncement(request: AnnouncementRequest): Promise<{ recipientCount: number }> {
-    const response = await javaApi.post<{ recipientCount: number }>(
-      "/notifications/announcements/preview",
-      request,
-    );
-    return response.data;
-  },
-
-  async sendAnnouncement(
-    request: AnnouncementRequest,
-  ): Promise<{ recipientCount: number; queued: boolean }> {
-    const response = await javaApi.post<{ recipientCount: number; queued: boolean }>(
-      "/notifications/announcements/send",
-      request,
     );
     return response.data;
   },

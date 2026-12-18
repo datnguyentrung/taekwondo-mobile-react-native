@@ -1,8 +1,17 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Calendar, SignalStream, Trash6 } from "reicon-react-native";
+import { Bullhorn, Calendar, SignalStream, Trash6 } from "reicon-react-native";
 
+import {
+  AnnouncementHistoryMenuItem,
+  PostUpdateSuggestionCard,
+  branchTarget,
+  buildPostUpdateSuggestion,
+  diffFields,
+  usePostUpdateSuggestion,
+  useAnnouncementAction,
+} from "@/features/announcement";
 import { Permission, useCan } from "@/features/authorization";
 import { useBranchClassSchedules } from "@/features/class-schedule/queries/classScheduleQueries";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
@@ -70,6 +79,25 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
   const deleteAbortControllerRef = useRef<AbortController | null>(null);
 
   const branch = branchQuery.data;
+  const { suggestion, suggest, dismiss } = usePostUpdateSuggestion();
+  const announcementTargets = useMemo(
+    () =>
+      branch
+        ? [
+            branchTarget({
+              branchId: branch.branchId,
+              name: branch.name,
+              address: branch.address,
+            }),
+          ]
+        : [],
+    [branch],
+  );
+  const announce = useAnnouncementAction({
+    sourceScreen: "branch-detail",
+    targets: announcementTargets,
+    enabled: announcementTargets.length > 0,
+  });
   const headerTitle = resolveDetailTitle(branch?.name, {
     routeTitle,
     fallback: "Cơ sở",
@@ -77,9 +105,34 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
 
   const handleUpdate = async (request: BranchCreateRequest) => {
     try {
+      const before = branch;
       await updateBranch.mutateAsync({ branchId, request });
       setIsEditOpen(false);
       toast.show({ message: "Cập nhật cơ sở thành công", variant: "success" });
+      if (before) {
+        suggest(
+          buildPostUpdateSuggestion({
+            sourceScreen: "branch-detail",
+            entityLabel: "cơ sở",
+            entityName: request.name,
+            target: branchTarget({
+              branchId,
+              name: request.name,
+              address: request.address,
+            }),
+            changes: diffFields([
+              { label: "Tên cơ sở", before: before.name, after: request.name },
+              { label: "Địa chỉ", before: before.address, after: request.address },
+              { label: "Hotline", before: before.hotline, after: request.hotline },
+              {
+                label: "Trạng thái",
+                before: BranchStatusLabel[before.status],
+                after: BranchStatusLabel[request.status],
+              },
+            ]),
+          }),
+        );
+      }
     } catch (error) {
       toast.show({
         message: getApiErrorMessage(
@@ -136,6 +189,18 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
       variant: "outline",
       flex: 1,
       onPress: () => setIsEditOpen(true),
+    });
+  }
+  if (branch && announce.canSend) {
+    floatingActions.push({
+      key: "notify",
+      label: "",
+      accessibilityLabel: "Gửi thông báo cho cơ sở",
+      variant: "ghost",
+      flex: 0,
+      onPress: announce.open,
+      style: styles.deleteActionButton,
+      icon: <AppIcon icon={<Bullhorn />} size={26} color={Colors.light.primary} />,
     });
   }
   if (branch && canDelete) {
@@ -197,6 +262,7 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
           <AdminEmptyState message="Không tìm thấy thông tin cơ sở" />
         ) : (
           <>
+            <PostUpdateSuggestionCard suggestion={suggestion} onDismiss={dismiss} />
             <AdminCard>
               <AdminSectionHeader title="Thông tin cơ sở" />
               <View style={styles.infoList}>
@@ -276,6 +342,12 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
                 onPress={() => showComingSoon(toast)}
               />
             </NavigationMenu>
+            <AnnouncementHistoryMenuItem
+              standalone
+              targetType="BRANCH"
+              targetId={branch.branchId}
+              title="Thông báo của cơ sở"
+            />
           </>
         )}
       </StackScreenLayout>

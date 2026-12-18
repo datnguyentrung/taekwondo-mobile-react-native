@@ -11,6 +11,7 @@ const mockFetchNextPage = jest.fn();
 const mockUseRoster = jest.fn();
 let mockCanAdd = true;
 
+jest.mock('@/features/announcement', () => require('@/features/announcement/testing/announcementFeatureMock').announcementFeatureMock);
 jest.mock("@/shared/ui/InfiniteListFooter", () => ({
   InfiniteListFooter: (props: unknown) => { mockFooter(props); return null; },
 }));

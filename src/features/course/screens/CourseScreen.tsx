@@ -1,8 +1,9 @@
+import { useNetworkState } from "expo-network";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   View,
@@ -16,6 +17,10 @@ import { usePersonCoursePurchaseHistory } from "@/features/course-purchase/queri
 import type { CourseResponse } from "@/features/course/api/course.dto";
 import { CourseCatalogSearchField } from "@/features/course/components/CourseCatalogSearchField";
 import { CourseCreateSheet } from "@/features/course/components/CourseCreateSheet";
+import {
+  CourseCatalogListSkeleton,
+  MyCoursePurchaseListSkeleton,
+} from "@/features/course/components/CourseListSkeletons";
 import { MyCoursePurchaseGroupCard } from "@/features/course/components/MyCoursePurchaseGroupCard";
 import type { CourseCatalogTab } from "@/features/course/domain/course.types";
 import { useCourseCatalog } from "@/features/course/queries/courseCatalogQueries";
@@ -39,7 +44,7 @@ import {
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { normalizeVietnameseSearch } from "@/shared/utils/string";
-import { Colors } from "@/theme";
+import { Colors, radii } from "@/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type ReadOnlyCourseMode = "explore" | "mine";
@@ -62,6 +67,9 @@ export function CourseCatalogScreen({
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const network = useNetworkState();
+  const isOnline =
+    network.isConnected !== false && network.isInternetReachable !== false;
   const { activeContext } = useAuthSession();
   const canCreateCourse = useCan(Permission.COURSE_CREATE);
   const canUpdateCourse = useCan(Permission.COURSE_UPDATE);
@@ -70,6 +78,7 @@ export function CourseCatalogScreen({
     !canCreateCourse && !canUpdateCourse && !canDeleteCourse;
 
   const [readOnlyMode, setReadOnlyMode] = useState<ReadOnlyCourseMode>("mine");
+  const isMyCoursesMode = isReadOnlyCourseUser && readOnlyMode === "mine";
   const defaultStatuses = useMemo<readonly CourseCatalogTab[]>(
     () => (isReadOnlyCourseUser ? EXPLORE_DEFAULT_STATUSES : [initialTab]),
     [initialTab, isReadOnlyCourseUser],
@@ -87,18 +96,27 @@ export function CourseCatalogScreen({
   const activeStatuses =
     selectedStatuses.length > 0 ? selectedStatuses : defaultStatuses;
 
-  const coursesQuery = useCourseCatalog(activeStatuses, debouncedSearch);
-  const { courses, registerCreatedCourse } = coursesQuery;
+  const coursesQuery = useCourseCatalog(
+    activeStatuses,
+    debouncedSearch,
+    !isMyCoursesMode,
+  );
+  const {
+    courses,
+    registerCreatedCourse,
+    isStale: isCatalogStale,
+    isFetching: isCatalogFetching,
+    refetch: refetchCatalog,
+  } = coursesQuery;
 
   useFocusEffect(
     useCallback(() => {
-      if (coursesQuery.isStale) {
-        void coursesQuery.refetch();
+      if (!isMyCoursesMode && isCatalogStale && !isCatalogFetching) {
+        void refetchCatalog();
       }
-    }, [coursesQuery.isStale, coursesQuery.refetch]),
+    }, [isCatalogFetching, isCatalogStale, isMyCoursesMode, refetchCatalog]),
   );
 
-  const isMyCoursesMode = isReadOnlyCourseUser && readOnlyMode === "mine";
   const myPurchasesQuery = usePersonCoursePurchaseHistory(
     activeContext?.personId,
     isMyCoursesMode,
@@ -174,6 +192,58 @@ export function CourseCatalogScreen({
 
   const primarySearchTab = activeStatuses[0] ?? "active";
 
+  const activeHasData = isMyCoursesMode
+    ? myPurchasesQuery.hasData
+    : coursesQuery.hasData;
+  const activeIsInitialLoading = isMyCoursesMode
+    ? myPurchasesQuery.isInitialLoading
+    : coursesQuery.isInitialLoading;
+  const activeIsBackgroundFetching = isMyCoursesMode
+    ? myPurchasesQuery.isBackgroundFetching
+    : coursesQuery.isBackgroundFetching;
+  const activeIsError = isMyCoursesMode
+    ? myPurchasesQuery.isError
+    : coursesQuery.isError;
+  const handleActiveRetry = () => {
+    if (isMyCoursesMode) {
+      void myPurchasesQuery.refetch();
+      return;
+    }
+    void coursesQuery.refetch();
+  };
+
+  const statusBanner = !activeIsInitialLoading ? (
+    !isOnline && activeHasData ? (
+      <View style={styles.statusBanner}>
+        <ThemedText type="bodySmall" style={styles.statusBannerText}>
+          Đang ngoại tuyến — hiển thị dữ liệu đã lưu
+        </ThemedText>
+      </View>
+    ) : isOnline && activeIsError && activeHasData ? (
+      <View style={[styles.statusBanner, styles.errorBanner]}>
+        <ThemedText type="bodySmall" style={styles.errorBannerText}>
+          Không thể cập nhật dữ liệu mới.
+        </ThemedText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Thử tải lại dữ liệu"
+          onPress={handleActiveRetry}
+          style={styles.bannerRetryButton}
+        >
+          <ThemedText type="featureLabel" style={styles.bannerRetryText}>
+            Thử lại
+          </ThemedText>
+        </Pressable>
+      </View>
+    ) : isOnline && activeIsBackgroundFetching ? (
+      <View style={styles.statusBanner}>
+        <ThemedText type="bodySmall" style={styles.statusBannerText}>
+          Đang đồng bộ dữ liệu mới...
+        </ThemedText>
+      </View>
+    ) : null
+  ) : null;
+
   const listHeader = (
     <View style={styles.headerContainer}>
       {isReadOnlyCourseUser ? (
@@ -191,6 +261,7 @@ export function CourseCatalogScreen({
           canCreateCourse ? () => setIsCreateSheetVisible(true) : undefined
         }
       />
+      {statusBanner}
     </View>
   );
 
@@ -234,7 +305,7 @@ export function CourseCatalogScreen({
       >
         {isMyCoursesMode ? (
           <FlatList<CoursePurchaseHistoryGroupResponse>
-            data={myPurchasesQuery.isLoading ? [] : filteredMyPurchaseGroups}
+            data={filteredMyPurchaseGroups}
             keyExtractor={(group) => group.course.courseId}
             renderItem={({ item }) => (
               <MyCoursePurchaseGroupCard
@@ -259,7 +330,10 @@ export function CourseCatalogScreen({
             keyboardShouldPersistTaps="handled"
             refreshControl={
               <RefreshControl
-                refreshing={myPurchasesQuery.isRefetching}
+                refreshing={
+                  myPurchasesQuery.isRefetching &&
+                  !myPurchasesQuery.isInitialLoading
+                }
                 onRefresh={() => void myPurchasesQuery.refetch()}
                 tintColor={Colors.light.primary}
               />
@@ -270,16 +344,41 @@ export function CourseCatalogScreen({
             ]}
             ListHeaderComponent={listHeader}
             ListEmptyComponent={
-              myPurchasesQuery.isLoading ? (
-                <View style={styles.loadingContainer}>
-                  <ActivityIndicator
-                    size="large"
-                    color={Colors.light.primary}
-                  />
+              myPurchasesQuery.isInitialLoading ? (
+                <MyCoursePurchaseListSkeleton />
+              ) : !isOnline && !myPurchasesQuery.hasData ? (
+                <View style={styles.stateContainer}>
+                  <ThemedText type="bodySmall" style={styles.stateText}>
+                    Không có kết nối mạng. Vui lòng kiểm tra và thử lại.
+                  </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={handleActiveRetry}
+                    style={styles.retryButton}
+                  >
+                    <ThemedText type="action" style={styles.retryText}>
+                      Thử lại
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              ) : myPurchasesQuery.isError && !myPurchasesQuery.hasData ? (
+                <View style={styles.stateContainer}>
+                  <ThemedText type="bodySmall" style={styles.stateText}>
+                    Không thể tải khóa học của tôi.
+                  </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={handleActiveRetry}
+                    style={styles.retryButton}
+                  >
+                    <ThemedText type="action" style={styles.retryText}>
+                      Thử lại
+                    </ThemedText>
+                  </Pressable>
                 </View>
               ) : (
-                <View style={styles.loadingContainer}>
-                  <ThemedText type="bodySmall">
+                <View style={styles.stateContainer}>
+                  <ThemedText type="bodySmall" style={styles.stateText}>
                     {activeContext?.personId
                       ? "Bạn chưa có khóa học đã mua nào."
                       : "Chưa chọn hồ sơ học viên để xem khóa học của tôi."}
@@ -315,15 +414,40 @@ export function CourseCatalogScreen({
             ListHeaderComponent={listHeader}
             ListEmptyComponent={
               coursesQuery.isInitialLoading ? (
-                <View style={styles.loadingContainer}>
-                  <ActivityIndicator
-                    size="large"
-                    color={Colors.light.primary}
-                  />
+                <CourseCatalogListSkeleton />
+              ) : !isOnline && !coursesQuery.hasData ? (
+                <View style={styles.stateContainer}>
+                  <ThemedText type="bodySmall" style={styles.stateText}>
+                    Không có kết nối mạng. Vui lòng kiểm tra và thử lại.
+                  </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={handleActiveRetry}
+                    style={styles.retryButton}
+                  >
+                    <ThemedText type="action" style={styles.retryText}>
+                      Thử lại
+                    </ThemedText>
+                  </Pressable>
+                </View>
+              ) : coursesQuery.isError && !coursesQuery.hasData ? (
+                <View style={styles.stateContainer}>
+                  <ThemedText type="bodySmall" style={styles.stateText}>
+                    Không thể tải danh sách khóa học.
+                  </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={handleActiveRetry}
+                    style={styles.retryButton}
+                  >
+                    <ThemedText type="action" style={styles.retryText}>
+                      Thử lại
+                    </ThemedText>
+                  </Pressable>
                 </View>
               ) : (
-                <View style={styles.loadingContainer}>
-                  <ThemedText type="bodySmall">
+                <View style={styles.stateContainer}>
+                  <ThemedText type="bodySmall" style={styles.stateText}>
                     Không có khóa học phù hợp.
                   </ThemedText>
                 </View>
@@ -382,9 +506,53 @@ const styles = StyleSheet.create({
   headerContainer: {
     gap: 16,
   },
-  loadingContainer: {
+  statusBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radii.md,
+    backgroundColor: Colors.light.backgroundSelected,
+  },
+  statusBannerText: {
+    flex: 1,
+    color: Colors.light.textSecondary,
+  },
+  errorBanner: {
+    backgroundColor: Colors.light.errorSoft,
+  },
+  errorBannerText: {
+    flex: 1,
+    color: Colors.light.error,
+  },
+  bannerRetryButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.pill,
+    backgroundColor: Colors.light.surface,
+  },
+  bannerRetryText: {
+    color: Colors.light.primary,
+  },
+  stateContainer: {
     paddingVertical: 48,
     alignItems: "center",
     justifyContent: "center",
+    gap: 12,
+  },
+  stateText: {
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+  },
+  retryButton: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: radii.pill,
+    backgroundColor: Colors.light.primary,
+  },
+  retryText: {
+    color: Colors.light.surface,
   },
 });

@@ -4,6 +4,7 @@ import { CourseStudentsScreen } from './CourseStudentsScreen';
 const mockQuery = jest.fn();
 const mockRefresh = jest.fn();
 const mockPush = jest.fn();
+jest.mock('@/features/announcement', () => require('@/features/announcement/testing/announcementFeatureMock').announcementFeatureMock);
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/features/authorization', () => ({ Permission: { COURSE_PURCHASE_CREATE: 'COURSE_PURCHASE_CREATE' }, useCan: () => true }));
 jest.mock('../queries/courseMemberRosterQueries', () => ({ useCourseStudents: () => mockQuery() }));

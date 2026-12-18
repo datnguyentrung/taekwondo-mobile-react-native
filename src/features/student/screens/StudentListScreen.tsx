@@ -1,6 +1,11 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 
+import {
+  AnnouncementSelectableRow,
+  AnnouncementSelectionBar,
+  usePersonAnnouncementSelection,
+} from "@/features/announcement";
 import { PersonListView } from "@/features/person/components/PersonListView";
 import type {
   Belt,
@@ -37,6 +42,7 @@ const emptyStudentFilters: StudentMultiFilterState = {
 
 export function StudentListScreen() {
   const router = useRouter();
+  const announceSelection = usePersonAnnouncementSelection("student-list");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<StudentListTab>("all");
@@ -219,14 +225,42 @@ export function StudentListScreen() {
       emptyFilteredMessage="Không tìm thấy học viên phù hợp với bộ lọc."
       emptyDefaultMessage="Chưa có học viên trong trạng thái này."
       footerNoteText="Chọn học viên để xem hồ sơ, ví và khóa học."
+      extraData={announceSelection.ids}
+      floatingContent={
+        announceSelection.canSelect ? (
+          <AnnouncementSelectionBar
+            selecting={announceSelection.selecting}
+            selectedCount={announceSelection.ids.length}
+            maxTargets={announceSelection.maxTargets}
+            noun="học viên"
+            startLabel="Chọn nhiều học viên để gửi"
+            onStart={announceSelection.start}
+            onCancel={announceSelection.cancel}
+            onSend={announceSelection.send}
+            sendDisabled={announceSelection.sendDisabled}
+          />
+        ) : undefined
+      }
       onPressItem={(student) =>
-        router.push(
-          `/students/${student.personId}?title=${encodeURIComponent(student.fullName)}` as any,
+        announceSelection.selecting
+          ? announceSelection.toggle(student)
+          : router.push(
+              `/students/${student.personId}?title=${encodeURIComponent(student.fullName)}` as any,
+            )
+      }
+      renderItem={(student, onPress) =>
+        announceSelection.selecting ? (
+          <AnnouncementSelectableRow
+            selected={announceSelection.ids.includes(student.personId)}
+            label={`Chọn học viên ${student.fullName}`}
+            onPress={onPress}
+          >
+            <StudentListItem student={student} onPress={onPress} />
+          </AnnouncementSelectableRow>
+        ) : (
+          <StudentListItem student={student} onPress={onPress} />
         )
       }
-      renderItem={(student, onPress) => (
-        <StudentListItem student={student} onPress={onPress} />
-      )}
     />
   );
 }

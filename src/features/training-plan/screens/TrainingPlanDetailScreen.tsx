@@ -1,3 +1,8 @@
+import {
+  AnnouncementHistoryMenuItem,
+  trainingPlanTarget,
+  useAnnouncementAction,
+} from "@/features/announcement";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
@@ -13,9 +18,9 @@ import {
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors, Spacing } from "@/theme";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { Trash6 } from "reicon-react-native";
+import { Bullhorn, Trash6 } from "reicon-react-native";
 import { TrainingPlanFormSheet } from "../components/TrainingPlanFormSheet";
 import {
   useDeleteTrainingPlan,
@@ -37,6 +42,23 @@ export function TrainingPlanDetailScreen() {
   const [deleting, setDeleting] = useState(false);
   const deleteController = useRef<AbortController | null>(null);
   const plan = query.data;
+  const announcementTargets = useMemo(
+    () =>
+      plan
+        ? [
+            trainingPlanTarget({
+              trainingPlanId: plan.trainingPlanId,
+              name: `${plan.course.name} · ${plan.durationMonths} tháng`,
+            }),
+          ]
+        : [],
+    [plan],
+  );
+  const announce = useAnnouncementAction({
+    sourceScreen: "training-plan-detail",
+    targets: announcementTargets,
+    enabled: announcementTargets.length > 0,
+  });
   if (query.isPending)
     return (
       <StackScreenLayout title="Chi tiết gói học">
@@ -108,6 +130,31 @@ export function TrainingPlanDetailScreen() {
                     params: { trainingPlanId },
                   } as any),
               },
+              ...(announce.canSend
+                ? [
+                    {
+                      key: "notify",
+                      label: "",
+                      accessibilityLabel: "Gửi thông báo cho gói học",
+                      variant: "outline" as const,
+                      onPress: announce.open,
+                      icon: (
+                        <AppIcon
+                          icon={<Bullhorn />}
+                          size={26}
+                          color={Colors.light.primary}
+                        />
+                      ),
+                      style: {
+                        flex: 0,
+                        minWidth: 48,
+                        paddingHorizontal: 6,
+                        borderWidth: 0,
+                        backgroundColor: "transparent",
+                      },
+                    },
+                  ]
+                : []),
               {
                 key: "delete",
                 label: "",
@@ -165,6 +212,12 @@ export function TrainingPlanDetailScreen() {
               </View>
             ))}
           </AdminCard>
+          <AnnouncementHistoryMenuItem
+            standalone
+            targetType="TRAINING_PLAN"
+            targetId={plan.trainingPlanId}
+            title="Thông báo của gói học"
+          />
           <NavigationMenu>
             <NavigationMenuItem
               title="Add-on"

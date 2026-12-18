@@ -88,6 +88,16 @@ async function requestNotificationPermission(): Promise<boolean> {
   );
 }
 
+function stringDataOf(
+  data: Record<string, unknown> | undefined,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(data ?? {})) {
+    if (typeof value === 'string') result[key] = value;
+  }
+  return result;
+}
+
 export const notificationService: NotificationService = {
   platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID',
 
@@ -136,6 +146,7 @@ export const notificationService: NotificationService = {
           typeof message.data?.code === 'string'
             ? message.data.code
             : undefined,
+        data: stringDataOf(message.data),
       }),
     );
   },
@@ -176,9 +187,9 @@ export const notificationService: NotificationService = {
         ...(Platform.OS === 'android'
           ? { channelId: ANDROID_NOTIFICATION_CHANNEL }
           : {}),
-        data: {
-          type: message.type,
-        },
+        // Full push data so tapping the local notification routes exactly like
+        // the original push (type, reference, recipient id, tenant, person).
+        data: { ...message.data, ...(message.type ? { type: message.type } : {}) },
       },
       trigger: null,
     });

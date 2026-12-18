@@ -19,6 +19,7 @@ import {
   HistoryModePickerSheet,
   type AttendanceHistoryMode,
 } from "@/features/attendance-history";
+import { useAnnouncementAccess } from "@/features/announcement";
 import { usePermissions } from "@/features/authorization";
 import { getFeatureFlag } from "@/features/activities/featureFlags";
 import { useToast } from "@/shared/ui/Toast";
@@ -36,6 +37,7 @@ const DEFAULT_QUICK_IDS = getDefaultQuickActionIds(ALL_ACTIVITIES);
 export default function ActivitiesScreen() {
   const router = useRouter();
   const permissions = usePermissions();
+  const announcementAccess = useAnnouncementAccess();
   const toast = useToast();
   const [changeListQuickFeatures, setChangeListQuickFeatures] =
     useState<boolean>(false);
@@ -54,13 +56,16 @@ export default function ActivitiesScreen() {
         ...group,
         actions: group.actions.filter(
           (action) =>
-            !action.requiredPermissions?.length ||
-            action.requiredPermissions.some((permission) =>
-              permissions?.includes(permission),
-            ),
+            (!action.requiredPermissions?.length ||
+              action.requiredPermissions.some((permission) =>
+                permissions?.includes(permission),
+              )) &&
+            // Announcement tile also needs the server capability.
+            (action.id !== "announcement-management" ||
+              announcementAccess.canAccess),
         ),
       })),
-    [permissions],
+    [permissions, announcementAccess.canAccess],
   );
   const allowedActivities = useMemo(
     () => allowedGroups.flatMap((group) => group.actions),
@@ -183,6 +188,13 @@ export default function ActivitiesScreen() {
         return;
       }
 
+      if (action.id === "announcement-management") {
+        router.push(
+          (announcementAccess.canSend ? "/announcements/create" : "/notifications") as Href,
+        );
+        return;
+      }
+
       if (action.id === "device-management") {
         router.push("/admin/devices" as Href);
         return;
@@ -234,7 +246,7 @@ export default function ActivitiesScreen() {
         navigateToHistoryMode(decision.mode);
       }
     },
-    [navigateToHistoryMode, permissions, router, toast],
+    [announcementAccess.canSend, navigateToHistoryMode, permissions, router, toast],
   );
 
   return (

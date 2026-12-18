@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { ChevronRight, Clock, Location } from 'reicon-react-native';
+import { Bullhorn, ChevronRight, Clock, Location } from 'reicon-react-native';
 
 import { BranchLocationLabel } from '@/features/branch/constants/branch.constants';
 import { AppIcon } from '@/shared/ui/AppIcon';
@@ -18,6 +18,8 @@ export interface BranchClassScheduleCardProps {
   /** Show branch name and location on Row 3 (e.g., for multi-branch schedule lists). */
   showBranchInfo?: boolean;
   onPress?: () => void;
+  /** Present only when the host confirmed announcement access for this row. */
+  onAnnouncePress?: () => void;
 }
 
 /**
@@ -28,6 +30,7 @@ export function BranchClassScheduleCard({
   schedule,
   showBranchInfo = false,
   onPress,
+  onAnnouncePress,
 }: BranchClassScheduleCardProps) {
   const isActive = schedule.status === 'ACTIVE';
   const weekdayCode = getWeekdayShortCode(schedule.weekday);
@@ -135,6 +138,17 @@ export function BranchClassScheduleCard({
         ) : null}
       </View>
 
+      {onAnnouncePress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Gửi thông báo cho khung giờ ${weekdayCode}`}
+          hitSlop={4}
+          onPress={onAnnouncePress}
+          style={({ pressed }) => [styles.announce, activeEffect(pressed, 'pressedHighlight')]}
+        >
+          <AppIcon icon={<Bullhorn />} size={22} color={Colors.light.primary} />
+        </Pressable>
+      ) : null}
       <AppIcon
         icon={<ChevronRight />}
         size={18}
@@ -172,6 +186,12 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     backgroundColor: Colors.light.surface,
     ...effects.soft,
+  },
+  announce: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   weekdayBox: {
     width: 38,

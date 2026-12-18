@@ -8,6 +8,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 
+import { getApiErrorCode } from "@/infrastructure/http/httpError";
 import type { PageResponse } from "@/infrastructure/http/pagination.types";
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
@@ -169,11 +170,73 @@ export function useNotifications(filters: NotificationFilters) {
   });
 }
 
+/** 404 (or 403): the row is gone or belongs to someone else. */
+export function isNotFoundError(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } } | null)?.response
+    ?.status;
+  return status === 404 || status === 403;
+}
+
+/** 410 ANNOUNCEMENT_REVOKED (or a bare 410): the announcement was revoked. */
+export function isRevokedNotificationError(error: unknown): boolean {
+  if (getApiErrorCode(error) === "ANNOUNCEMENT_REVOKED") return true;
+  const status = (error as { response?: { status?: number } } | null)?.response
+    ?.status;
+  return status === 410;
+}
+
+/**
+ * Drops a revoked notification from every local cache (detail, all cached
+ * list pages) so its content can never be shown again, then re-syncs the
+ * unread badge from the server.
+ */
+export function purgeRevokedNotification(
+  queryClient: QueryClient,
+  notificationRecipientId: string,
+): void {
+  queryClient.removeQueries({
+    queryKey: notificationKeys.detail(notificationRecipientId),
+  });
+  queryClient.setQueriesData<NotificationInfiniteData>(
+    { queryKey: notificationKeys.lists() },
+    (old) =>
+      old
+        ? {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              content: page.content.filter(
+                (item) => item.notificationRecipientId !== notificationRecipientId,
+              ),
+            })),
+          }
+        : old,
+  );
+  const store = useNotificationStore.getState();
+  void store.fetchUnreadCount({
+    personId: store.lastActivePersonId,
+    force: true,
+  });
+}
+
 export function useNotificationDetail(notificationRecipientId?: string) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: notificationKeys.detail(notificationRecipientId ?? ""),
-    queryFn: () =>
-      notificationRecipientApi.getMineDetail(notificationRecipientId as string),
+    queryFn: async () => {
+      try {
+        return await notificationRecipientApi.getMineDetail(
+          notificationRecipientId as string,
+        );
+      } catch (error) {
+        if (isRevokedNotificationError(error)) {
+          purgeRevokedNotification(queryClient, notificationRecipientId as string);
+        }
+        throw error;
+      }
+    },
+    retry: (failureCount, error) =>
+      !isRevokedNotificationError(error) && failureCount < 2,
     enabled: Boolean(notificationRecipientId),
     staleTime: 30_000,
   });
@@ -184,7 +247,8 @@ export function useMarkNotificationRead() {
 
   return useMutation<UnreadCountResponse, Error, string, MarkReadMutationContext>({
     mutationFn: notificationRecipientApi.markRead,
-    retry: 1,
+    retry: (failureCount, error) =>
+      !isRevokedNotificationError(error) && failureCount < 1,
     onMutate: async (id) => {
       pendingMarkReadIds.add(id);
       await queryClient.cancelQueries({ queryKey: notificationKeys.all });
@@ -213,7 +277,12 @@ export function useMarkNotificationRead() {
     onSuccess: (response) => {
       useNotificationStore.getState().setUnreadCount(response.unreadCount);
     },
-    onError: (_error, id, context) => {
+    onError: (error, id, context) => {
+      if (isRevokedNotificationError(error)) {
+        // Revoked: never roll content back into the cache; drop it everywhere.
+        purgeRevokedNotification(queryClient, id);
+        return;
+      }
       queryClient.setQueryData(
         notificationKeys.detail(id),
         context?.detailSnapshot,

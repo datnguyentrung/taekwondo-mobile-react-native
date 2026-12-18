@@ -1,5 +1,6 @@
 import { useToast } from '@/shared/ui/Toast';
 import { selectCurrentPersonId, useAuthStore } from '@/features/authentication/store/auth.store';
+import { classSessionTarget, useAnnouncementAction } from '@/features/announcement';
 import { usePermissions } from '@/features/authorization';
 import { formatLeaveDeadlineMessage } from '@/features/leave-request/domain/leaveDeadline';
 import { getSessionDetailAccess } from '../../domain/sessionDetailAccess';
@@ -47,6 +48,29 @@ export default function SessionScheduleScreen() {
   const [isExpanded, setIsExpanded] = useState<boolean>(false);
   const [selectedSessionDetail, setSelectedSessionDetail] =
     useState<ClassSessionCalendarResponse | null>(null);
+
+  // Access is checked only for the session whose sheet is open (one batched
+  // validate call per opened session, never per calendar card).
+  const announcementTargets = useMemo(
+    () =>
+      selectedSessionDetail
+        ? [
+            classSessionTarget({
+              classSessionId: selectedSessionDetail.classSessionId,
+              courseName: selectedSessionDetail.courseName,
+              sessionDate: selectedSessionDetail.sessionDate,
+              startTime: selectedSessionDetail.startTime,
+              endTime: selectedSessionDetail.endTime,
+            }),
+          ]
+        : [],
+    [selectedSessionDetail],
+  );
+  const announce = useAnnouncementAction({
+    sourceScreen: 'session-schedule',
+    targets: announcementTargets,
+    enabled: announcementTargets.length > 0,
+  });
 
   const scrollViewRef = useRef<ScrollViewInstance>(null);
   const datePositions = useRef<Record<string, number>>({});
@@ -282,8 +306,10 @@ export default function SessionScheduleScreen() {
         session={selectedSessionDetail}
         visible={!!selectedSessionDetail}
         onClose={() => setSelectedSessionDetail(null)}
-        onNotify={(session) => {
-          // Thông báo cho buổi học
+        canNotify={announce.canSend}
+        onNotify={() => {
+          announce.open();
+          setSelectedSessionDetail(null);
         }}
         onEvaluate={(session) =>
           router.push(

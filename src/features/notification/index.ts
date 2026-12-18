@@ -5,7 +5,6 @@ export {
   parseNotificationPayload,
   resolveNotificationHref,
 } from "./navigation/notificationNavigationRegistry";
-export { default as ManualAnnouncementScreen } from "./screens/ManualAnnouncementScreen";
 export { default as NotificationDetailScreen } from "./screens/NotificationDetailScreen";
 export { default as NotificationPreferencesScreen } from "./screens/NotificationPreferencesScreen";
 export { default as NotificationScreen } from "./screens/NotificationScreen";

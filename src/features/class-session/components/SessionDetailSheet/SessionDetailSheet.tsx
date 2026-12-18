@@ -21,6 +21,8 @@ export interface SessionDetailSheetProps {
   onViewCourseDetail?: (session: ClassSessionCalendarResponse) => void;
   onViewDetail?: (session: ClassSessionCalendarResponse) => void;
   onNotify?: (session: ClassSessionCalendarResponse) => void;
+  /** Show the "Gửi thông báo" action. Host decides from announcement access. */
+  canNotify?: boolean;
 }
 
 function formatDateDisplay(dateStr?: string): string {
@@ -53,6 +55,7 @@ export function SessionDetailSheet({
   onViewCourseDetail,
   onViewDetail,
   onNotify,
+  canNotify = false,
 }: SessionDetailSheetProps) {
   if (!session) return null;
 
@@ -74,8 +77,8 @@ export function SessionDetailSheet({
       flex: 1,
       style: { minWidth: 100 },
       onPress: () => {
-        onClose();
         onViewCourseDetail?.(session);
+        onClose();
       },
     },
     ...(canEvaluate
@@ -87,8 +90,8 @@ export function SessionDetailSheet({
             flex: 1,
             style: { minWidth: 100 },
             onPress: () => {
-              onClose();
               (onEvaluate ?? onViewDetail)?.(session);
+              onClose();
             },
           },
         ]
@@ -113,28 +116,32 @@ export function SessionDetailSheet({
                 onExpiredLeavePress?.(session);
                 return;
               }
-              onClose();
               onRequestLeave?.(session);
+              onClose();
             },
           },
         ]
       : []),
-    {
-      key: "notify",
-      label: "",
-      icon: <Bullhorn color={Colors.light.primary} size={22} />,
-      variant: "ghost" as const,
-      accessibilityLabel: "Gửi thông báo",
-      flex: 0,
-      style: {
-        width: 44,
-        minWidth: 44,
-        paddingHorizontal: 0,
-        backgroundColor: "transparent",
-        borderWidth: 0,
-      },
-      onPress: () => onNotify?.(session),
-    },
+    ...(canNotify && onNotify
+      ? [
+          {
+            key: "notify",
+            label: "",
+            icon: <Bullhorn color={Colors.light.primary} size={22} />,
+            variant: "ghost" as const,
+            accessibilityLabel: "Gửi thông báo",
+            flex: 0,
+            style: {
+              width: 44,
+              minWidth: 44,
+              paddingHorizontal: 0,
+              backgroundColor: "transparent",
+              borderWidth: 0,
+            },
+            onPress: () => onNotify(session),
+          },
+        ]
+      : []),
   ];
 
   return (

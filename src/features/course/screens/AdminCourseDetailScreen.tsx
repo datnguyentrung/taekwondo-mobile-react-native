@@ -2,7 +2,18 @@ import { useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+import {
+  AnnouncementHistoryMenuItem,
+  PostUpdateSuggestionCard,
+  buildPostUpdateSuggestion,
+  courseTarget,
+  diffFields,
+  usePostUpdateSuggestion,
+  useCourseAnnouncementScopes,
+} from "@/features/announcement";
 import type { CourseResponse } from "@/features/course/api/course.dto";
+import { CourseLevelLabel, CourseStatusLabel } from "@/features/course/constants/course.constants";
+import { CourseAnnouncementScopeSheet } from "@/features/course/components/CourseAnnouncementScopeSheet";
 import type { CourseStatus } from "@/features/course/constants/course.constants";
 import { mapCourseApiToView } from "@/features/course/domain/course.mappers";
 import type { CourseScheduleView, CourseView } from "@/features/course/domain/course.types";
@@ -37,6 +48,8 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
   const [isEditSheetVisible, setIsEditSheetVisible] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isScopeSheetOpen, setIsScopeSheetOpen] = useState(false);
+  const { suggestion, suggest, dismiss } = usePostUpdateSuggestion();
   const deleteAbortControllerRef = useRef<AbortController | null>(null);
   const scheduleDeleteAbortControllerRef = useRef<AbortController | null>(null);
 
@@ -78,10 +91,52 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
     };
   }, [apiCourse, course]);
 
+  const announcementCourseTarget = useMemo(
+    () =>
+      course?.courseId ?? courseId
+        ? courseTarget({
+            courseId: (course?.courseId ?? courseId) as string,
+            courseName: course?.courseName,
+          })
+        : null,
+    [course?.courseId, course?.courseName, courseId],
+  );
+  const { scopes: announcementScopes } = useCourseAnnouncementScopes(
+    announcementCourseTarget,
+  );
+
+  // Snapshot taken when the edit sheet opens: "before" for the suggestion.
+  const editBaselineRef = useRef(editInitialData);
+
   const handleEditSuccess = (updatedCourse: CourseResponse) => {
     const activeId = course?.courseId ?? courseId;
     if (activeId) {
       void registerCourse(updatedCourse);
+    }
+    const before = editBaselineRef.current;
+    if (activeId) {
+      suggest(
+        buildPostUpdateSuggestion({
+          sourceScreen: "admin-course-detail",
+          entityLabel: "khóa học",
+          entityName: updatedCourse.name,
+          target: courseTarget({ courseId: activeId, courseName: updatedCourse.name }),
+          changes: diffFields([
+            { label: "Tên khóa học", before: before.name, after: updatedCourse.name },
+            {
+              label: "Trình độ",
+              before: CourseLevelLabel[before.level] ?? before.level,
+              after: CourseLevelLabel[updatedCourse.level] ?? updatedCourse.level,
+            },
+            { label: "Sĩ số tối đa", before: before.capacity, after: updatedCourse.capacity },
+            {
+              label: "Trạng thái",
+              before: CourseStatusLabel[before.status] ?? before.status,
+              after: CourseStatusLabel[updatedCourse.status] ?? updatedCourse.status,
+            },
+          ]),
+        }),
+      );
     }
   };
 
@@ -206,7 +261,15 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
           <CourseActionButtons
             editTitle="Chỉnh sửa"
             editAccessibilityLabel="Chỉnh sửa khóa học"
-            onEditPress={() => setIsEditSheetVisible(true)}
+            onEditPress={() => {
+              editBaselineRef.current = editInitialData;
+              setIsEditSheetVisible(true);
+            }}
+            onNotifyPress={
+              announcementScopes.length > 0
+                ? () => setIsScopeSheetOpen(true)
+                : undefined
+            }
             packageTitle="Gói học"
             packageAccessibilityLabel="Xem danh sách gói học"
             packageDisabled={!course}
@@ -222,6 +285,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
         }
       >
         <View style={styles.content}>
+          <PostUpdateSuggestionCard suggestion={suggestion} onDismiss={dismiss} />
           {course ? (
             <CourseDetailContent
               course={course}
@@ -271,8 +335,24 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
               <ActivityIndicator size="large" color={Colors.light.primary} />
             </View>
           )}
+          {course ? (
+            <AnnouncementHistoryMenuItem
+              standalone
+              targetType="COURSE"
+              targetId={course.courseId}
+              title="Thông báo của khóa học"
+            />
+          ) : null}
         </View>
       </StackScreenLayout>
+
+      <CourseAnnouncementScopeSheet
+        visible={isScopeSheetOpen}
+        courseId={course?.courseId ?? courseId ?? ""}
+        courseName={course?.courseName}
+        scopes={announcementScopes}
+        onClose={() => setIsScopeSheetOpen(false)}
+      />
 
       <CourseEditSheet
         visible={isEditSheetVisible}

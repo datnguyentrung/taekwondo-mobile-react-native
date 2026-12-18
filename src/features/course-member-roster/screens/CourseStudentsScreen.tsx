@@ -3,6 +3,11 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { Plus } from 'reicon-react-native';
 
+import {
+  AnnouncementSelectableRow,
+  AnnouncementSelectionBar,
+  usePersonAnnouncementSelection,
+} from '@/features/announcement';
 import { Permission, useCan } from '@/features/authorization';
 import { studentEnrollmentApi } from '@/features/student-enrollment/api/studentEnrollmentApi';
 import type { StudentEnrollmentResponse } from '@/features/student-enrollment/api/student-enrollment.dto';
@@ -26,6 +31,7 @@ export function CourseStudentsScreen({ courseId }: { courseId: string }) {
     enrollments: StudentEnrollmentResponse[];
   } | null>(null);
   const students = useCourseStudents(courseId);
+  const announceSelection = usePersonAnnouncementSelection('course-students');
 
   const navigateToEnrollment = (studentCode: string, enrollmentId: string) => {
     setPickerState(null);
@@ -68,9 +74,29 @@ export function CourseStudentsScreen({ courseId }: { courseId: string }) {
   }, [students.data, search]);
 
   return (
-    <StackScreenLayout title="Học viên" scrollEnabled={false} refreshEnabled={false}>
+    <StackScreenLayout
+      title="Học viên"
+      scrollEnabled={false}
+      refreshEnabled={false}
+      floatingContent={
+        announceSelection.canSelect && (students.data?.length ?? 0) > 0 ? (
+          <AnnouncementSelectionBar
+            selecting={announceSelection.selecting}
+            selectedCount={announceSelection.ids.length}
+            maxTargets={announceSelection.maxTargets}
+            noun="học viên"
+            startLabel="Chọn nhiều học viên để gửi"
+            onStart={announceSelection.start}
+            onCancel={announceSelection.cancel}
+            onSend={announceSelection.send}
+            sendDisabled={announceSelection.sendDisabled}
+          />
+        ) : undefined
+      }
+    >
       <FlatList
         data={visibleStudents}
+        extraData={announceSelection.ids}
         keyExtractor={(person) => person.personId}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
@@ -93,14 +119,28 @@ export function CourseStudentsScreen({ courseId }: { courseId: string }) {
             <AdminSectionHeader title="Danh sách học viên" />
           </View>
         }
-        renderItem={({ item: person }) => (
-          <AdminListRow
-            leading={<UserAvatar name={person.fullName} imageUrl={person.faceImagePath} size={48} />}
-            title={person.fullName}
-            subtitle={person.personCode ?? undefined}
-            onPress={() => void handleStudentPress(person)}
-          />
-        )}
+        renderItem={({ item: person }) =>
+          announceSelection.selecting ? (
+            <AnnouncementSelectableRow
+              selected={announceSelection.ids.includes(person.personId)}
+              label={`Chọn học viên ${person.fullName}`}
+              onPress={() => announceSelection.toggle(person)}
+            >
+              <AdminListRow
+                leading={<UserAvatar name={person.fullName} imageUrl={person.faceImagePath} size={48} />}
+                title={person.fullName}
+                subtitle={person.personCode ?? undefined}
+              />
+            </AnnouncementSelectableRow>
+          ) : (
+            <AdminListRow
+              leading={<UserAvatar name={person.fullName} imageUrl={person.faceImagePath} size={48} />}
+              title={person.fullName}
+              subtitle={person.personCode ?? undefined}
+              onPress={() => void handleStudentPress(person)}
+            />
+          )
+        }
         ListEmptyComponent={students.isPending ? (
           <View style={styles.state}><ActivityIndicator accessibilityLabel="Đang tải danh sách" color={Colors.light.primary} /></View>
         ) : students.isError ? (

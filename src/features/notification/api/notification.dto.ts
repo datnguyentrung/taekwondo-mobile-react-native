@@ -97,6 +97,10 @@ export interface NotificationRecipientMine {
   notificationType: NotificationType;
   referenceType: string | null;
   referenceId: string | null;
+  /** Backend MineResponse: urgent announcement flag. */
+  urgent?: boolean;
+  /** Backend MineResponse: true when the source announcement was revoked. */
+  revoked?: boolean;
   payload: string | null;
   read: boolean;
   readAt: string | null;

@@ -1,8 +1,13 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { Trash6 } from "reicon-react-native";
+import { Bullhorn, Trash6 } from "reicon-react-native";
 
+import {
+  AnnouncementHistoryMenuItem,
+  classSessionTarget,
+  useAnnouncementAction,
+} from "@/features/announcement";
 import { selectCurrentPersonId, useAuthStore } from "@/features/authentication/store/auth.store";
 import { Permission, usePermissions } from "@/features/authorization";
 import { isLeaveRequestExpired, formatLeaveDeadlineMessage } from "@/features/leave-request/domain/leaveDeadline";
@@ -21,6 +26,7 @@ import {
   SessionInfoSection,
   SessionSummaryCard,
 } from "../components/SessionDetailSections";
+import { SessionStatusLabel } from "../constants/class-session.constants";
 import { getSessionDetailAccess } from "../domain/sessionDetailAccess";
 import { buildSessionDetailView } from "../domain/sessionDetailView";
 import { useClassSessionDetail, useDeleteClassSession } from "../queries/classSessionQueries";
@@ -71,6 +77,29 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
   const view = useMemo(() => (session ? buildSessionDetailView(session) : null), [session]);
   const access = getSessionDetailAccess(permissions);
   const canDelete = Boolean(permissions?.includes(Permission.CLASS_SESSION_DELETE));
+  const announcementTargets = useMemo(
+    () =>
+      session && classSessionId
+        ? [
+            classSessionTarget({
+              classSessionId,
+              courseName: session.course.name,
+              sessionDate: session.sessionDate,
+              startTime: session.startTime,
+              endTime: session.endTime,
+              statusLabel: SessionStatusLabel[session.status] ?? session.status,
+            }),
+          ]
+        : [],
+    [classSessionId, session],
+  );
+  const announce = useAnnouncementAction({
+    sourceScreen: "class-session-detail",
+    targets: announcementTargets,
+    enabled: announcementTargets.length > 0,
+  });
+  const announceOpen = announce.open;
+  const canAnnounce = announce.canSend;
 
   const actions = useMemo<FloatingActionItem[]>(() => {
     if (!session || !classSessionId) return [];
@@ -112,6 +141,18 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
         },
       });
     }
+    if (canAnnounce) {
+      items.push({
+        key: "notify",
+        label: "",
+        accessibilityLabel: "Gửi thông báo cho buổi tập",
+        variant: "ghost",
+        flex: 0,
+        icon: <AppIcon icon={<Bullhorn />} size={26} color={Colors.light.primary} />,
+        style: { width: 44, minWidth: 44, paddingHorizontal: 0, backgroundColor: "transparent", borderWidth: 0 },
+        onPress: announceOpen,
+      });
+    }
     if (canDelete) {
       items.push({
         key: "delete",
@@ -125,7 +166,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
       });
     }
     return items;
-  }, [access.canEvaluate, access.canRequestLeave, canDelete, classSessionId, personId, router, session, toast]);
+  }, [access.canEvaluate, access.canRequestLeave, canAnnounce, announceOpen, canDelete, classSessionId, personId, router, session, toast]);
 
   const handleDelete = () => {
     if (!classSessionId) return;
@@ -178,6 +219,12 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
             <SessionInfoSection view={view} />
             <LearningProgressSection view={view} />
             <CourseCapacityCard view={view} />
+            <AnnouncementHistoryMenuItem
+              standalone
+              targetType="CLASS_SESSION"
+              targetId={classSessionId}
+              title="Thông báo của buổi tập"
+            />
           </>
         )}
       </View>
