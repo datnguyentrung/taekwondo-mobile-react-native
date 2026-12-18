@@ -23,6 +23,7 @@
   - `src/shared/ui/PickerPopover.tsx` — Popover chọn nhanh.
   - `src/shared/ui/DatePickerSheet.tsx` — Sheet chọn ngày.
   - `src/shared/ui/CancellableLoadingOverlay.tsx` — Overlay loading có thể hủy.
+  - `src/shared/ui/skeleton/` (`index.ts`, `SkeletonBlock.tsx`, `SkeletonText.tsx`, `SkeletonAvatar.tsx`, `SkeletonCard.tsx`, `SkeletonList.tsx`, `SkeletonTable.tsx`) — Bộ component Skeleton dùng chung có Shimmer Effect (hỗ trợ Reduce Motion).
   - `src/shared/ui/Toast/` (`index.ts`, `Toast.tsx`, `ToastProvider.tsx`) — Hệ thống thông báo toast (`useToast`).
 - **Action Bar, Tabs, Filter & List**:
   - `src/shared/ui/FloatingActionBar.tsx` — Thanh action ghim đáy (`placement="screen" | "sheet"`).
@@ -123,6 +124,29 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 
 Ưu tiên tái sử dụng TanStack Query và các shared hooks hiện có. Không bổ sung tầng cache hoặc API mới nếu chưa thực sự cần thiết.
 
+### Quy ước Loading State, Skeleton & SQLite Cache-First (SWR)
+
+- **Loại bỏ màn hình trống chỉ có `ActivityIndicator`**: Không render `ActivityIndicator` giữa màn hình trống khi chờ API danh sách hoặc chi tiết. Chỉ giữ spinner cho nút hành động, overlay có thể hủy (`CancellableLoadingOverlay`), hoặc footer phân trang (`InfiniteListFooter`).
+- **Bộ component Skeleton dùng chung (`@/shared/ui/skeleton`)**:
+  - Sử dụng `SkeletonBlock`, `SkeletonText`, `SkeletonAvatar`, `SkeletonCard`, `SkeletonList`, `SkeletonTable`.
+  - Mọi Skeleton phải dùng chung Shimmer Effect chạy trên UI thread (Reanimated) và **tôn trọng OS Reduce Motion** (`useSkeletonReducedMotion` / `useReducedMotion`).
+- **Skeleton khớp bố cục thực tế từng màn**:
+  - Mỗi màn hình/feature tự ghép Skeleton riêng từ bộ primitive dùng chung (ví dụ `CourseListSkeletons.tsx`) sao cho khớp kích thước, `padding`, `margin`, `borderRadius`, `gap` của nội dung thật để tránh layout shift. Không dùng chung một mẫu Skeleton cho mọi màn.
+- **Giữ nguyên thành phần tĩnh**: Header, tab (`SegmentedControl`), thanh tìm kiếm (`AdminSearchField`), nút lọc và nút tạo mới phải luôn hiển thị và tương tác được trong suốt quá trình tải.
+- **SQLite Cache-First & Stale-While-Revalidate (SWR)**:
+  - Tận dụng `app_metadata` (`appMetadataRepository`) qua `@/infrastructure/query/sqliteQueryCache` (`useQueryCacheScope`, `buildScopedCacheKey`, `useSqliteQueryHydration`, hoặc option `sqliteCacheKey` của `useInfinitePageQuery`) để hydrate dữ liệu ngay khi mở màn từ cold start, không xây dựng hệ thống cache song song.
+  - **Cô lập cache**: Mọi `queryKey` và `sqliteCacheKey` phải gắn với `tenantId`, `userId`, `personId` và chữ ký quyền (`permissionSignature`).
+  - **Không xóa dữ liệu đang hiển thị**: Khi refetch, pull-to-refresh hoặc background sync thất bại/đang chạy, tuyệt đối giữ nguyên dữ liệu hiện có.
+- **Phân biệt rõ 7 trạng thái UI**:
+  1. `initial loading`: chưa có dữ liệu trong memory lẫn SQLite -> hiển thị Skeleton khớp layout.
+  2. `background fetching`: đã có dữ liệu cache và đang đồng bộ ngầm -> giữ dữ liệu + banner trạng thái nhẹ không chặn thao tác.
+  3. `refreshing`: Pull-to-Refresh -> `RefreshControl` tại chỗ, giữ dữ liệu cũ.
+  4. `pagination loading`: tải trang tiếp theo -> `InfiniteListFooter`.
+  5. `empty state`: API trả về rỗng khi không lỗi.
+  6. `error state`: hiển thị lỗi kèm nút `Thử lại` (nếu đã có cache thì giữ cache và hiện banner lỗi nhẹ).
+  7. `offline state`: phát hiện qua `expo-network` -> hiển thị dữ liệu cache nếu có kèm thông báo ngoại tuyến, hoặc màn trạng thái ngoại tuyến + `Thử lại` nếu chưa có cache.
+- **Chống gọi API trùng lặp & không prefetch từ màn trước**: Deduplicate qua TanStack Query `queryKey` + kiểm tra `!isFetching` trong `useFocusEffect`; không dùng prefetch từ màn hình trước để che loading state.
+
 ### Quy ước Pull-to-Refresh (Bắt buộc & Cô lập theo màn)
 - **Bắt buộc có Pull-to-Refresh**: Mọi màn hình/sheet có tải dữ liệu từ API sử dụng `StackScreenLayout`, `BottomTabScreenLayout`, hoặc `BottomSheetWindow` đều **bắt buộc** hỗ trợ Pull-to-Refresh (`onRefresh` + `refreshing`).
 - **Tuyệt đối cô lập theo màn hiện tại**: `onRefresh` chỉ được gọi lại API/query của **chính màn hình hoặc sheet đang mở** (ví dụ `query.refetch()` / `refreshFirstPage()`). **Tuyệt đối không** dùng cơ chế refetch toàn bộ active queries (`useActiveQueriesRefresh` hoặc `queryClient.refetchQueries({ type: "active" })`) làm gọi lại các API của những màn hình đã mở trước đó.
@@ -166,6 +190,7 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
   - **Giữ `footer` / `FloatingActionBar` hiển thị phía trên bàn phím trong `BottomSheetWindow`**: `BottomSheetWindow` bọc `footer` bằng `<KeyboardStickyView offset={{ closed: 0, opened: 0 }}>` gắn ở đáy sheet (`bottom: 0`, `paddingBottom: keyboardVisible ? 8 : 28`) và tự cộng bù chiều cao `footer` vào `bottomOffset` của `KeyboardAwareScrollView` để ô nhập cuộn lên ngay phía trên thanh nút thay vì bị bàn phím hoặc thanh nút che khuất. Khi `keyboardVisible`, `sheet` phải giữ `marginBottom: 0` (không cộng `insets.bottom` vào đáy sheet vì `KeyboardStickyView` đã tính theo chiều cao bàn phím từ đáy màn hình). Không tự bọc thêm `KeyboardStickyView` bên trong `children` của sheet.
   - **Sheet lồng nhau (mở modal/sheet đè lên sheet đang mở, tham chiếu `PersonCreateSheet.tsx`)**: Truyền sheet con vào prop `overlay` của `BottomSheetWindow` cha và gắn `presentation="inline"` để không tạo `Modal` lồng `Modal` (tránh lỗi kẹt/che trên iOS/Android).
   - **Danh sách bên trong `BottomSheetWindow` (tham chiếu "Chọn chức vụ" — `PersonCreateSheet.tsx` & `CreateLeadSheet.tsx`)**: Với danh sách chọn/picker trong sheet, giữ mặc định `scrollable={true}` của `BottomSheetWindow` và render các item bằng `.map(...)` trong một `View` bọc ngoài (chỉ đặt `gap` và `paddingBottom`, **không đặt `flex: 1`** để `ScrollView` cuộn bình thường); tránh lồng `FlatList` vào trong `BottomSheetWindow` đang bật `scrollable={true}` vì sẽ gây lỗi `VirtualizedLists should never be nested inside plain ScrollViews`. Nếu bắt buộc phải dùng `FlatList` cho danh sách quá lớn, phải truyền `scrollable={false}` và `heightRatio` cho `BottomSheetWindow`.
+  - **Chuyển hướng từ `BottomSheetWindow` sang `StackScreenLayout` hoặc `BottomSheetWindow` khác**: Bắt buộc **chủ động chuyển màn / mở sheet đích trước, rồi mới đóng ngầm `BottomSheetWindow` hiện tại sau** — tuyệt đối không đóng sheet hiện tại trước rồi mới điều hướng, nhằm tránh hiện tượng nháy lộ màn nền hoặc giật chuyển cảnh trên iOS/Android.
 
 ### Quy ước màn danh sách (`AdministrationPrimitives.tsx`, tham chiếu `PersonListView.tsx`)
 - Thứ tự bố cục chuẩn: mode/tabs (`SegmentedControl` / `AdminTabs`), thanh tìm kiếm + nút thêm mới, rồi loading / error / empty / list.
