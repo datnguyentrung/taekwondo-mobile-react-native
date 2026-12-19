@@ -1,22 +1,26 @@
 import type { SessionType } from "@/features/training-plan/constants/training-plan.constants";
 import type {
-  ClassScheduleResponse,
-  ClassScheduleSimpleResponse,
-} from "@/features/class-schedule/api/class-schedule.dto";
+  BranchResponse,
+  BranchSimpleResponse,
+} from "@/features/branch/api/branch.dto";
 import type { PersonBriefResponse } from "@/features/person/domain/person.types";
 import type { AssignmentType } from "@/features/course-staff-assignment/constants/course-staff-assignment.constants";
 import type { CourseLevel, CourseStatus } from "../constants/course.constants";
+import type { ScheduleStatus, Weekday } from "../constants/schedule.constants";
 
 export interface CourseScheduleResponse {
   successorScheduleId?: string | null;
   sessionType?: SessionType;
   courseScheduleId: string;
   courseId?: string;
-  classSchedule: ClassScheduleResponse;
+  branch: BranchResponse;
+  weekday: Weekday;
+  startTime: string;
+  endTime: string;
   staffAssignments: CourseScheduleStaffAssignmentResponse[];
   startDate: string;
   endDate: string | null;
-  status: "ACTIVE" | "INACTIVE";
+  status: ScheduleStatus;
   createdAt: string;
   updatedAt: string;
 }
@@ -32,19 +36,25 @@ export interface CourseScheduleSimpleResponse {
   sessionType?: SessionType;
   courseScheduleId: string;
   course?: CourseBriefResponse;
-  classSchedule: ClassScheduleSimpleResponse;
+  branch: BranchSimpleResponse;
+  weekday: Weekday;
+  startTime: string;
+  endTime: string;
   startDate: string;
   endDate: string | null;
-  status: "ACTIVE" | "INACTIVE";
+  status: ScheduleStatus;
   learningProgress?: LearningProgress | null;
 }
 
 export interface CourseScheduleUpsertRequest {
-  sessionType: SessionType;
-  classScheduleId: string;
+  branchId: number;
+  weekday: Weekday;
+  startTime: string;
+  endTime: string;
   startDate: string;
   endDate: string | null;
-  status: "ACTIVE" | "INACTIVE";
+  status: ScheduleStatus;
+  sessionType: SessionType;
 }
 
 export interface CourseScheduleUpdateRequest extends CourseScheduleUpsertRequest {

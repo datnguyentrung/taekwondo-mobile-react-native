@@ -3,7 +3,7 @@ import type { CourseStaffAssignmentSimpleResponse } from "@/features/course-staf
 import type { AssignmentType } from "@/features/course-staff-assignment/constants/course-staff-assignment.constants";
 import { AssignmentTypeLabel } from "@/features/course-staff-assignment/constants/course-staff-assignment.constants";
 import type { PersonSimpleResponse } from "@/features/person";
-import { WeekdayLabel } from "@/features/class-schedule/constants/class-schedule.constants";
+import { WeekdayLabel } from "@/features/course/constants/schedule.constants";
 
 export const courseMemberKinds = [
   "coaches",
@@ -56,9 +56,8 @@ export type RosterMember = {
 };
 
 export function formatScheduleLabel(schedule: CourseScheduleSimpleResponse) {
-  const classSchedule = schedule.classSchedule;
-  const weekday = WeekdayLabel[classSchedule.weekday] ?? classSchedule.weekday;
-  return `${weekday}, ${classSchedule.startTime.slice(0, 5)}–${classSchedule.endTime.slice(0, 5)} · ${classSchedule.branch.name}`;
+  const weekday = WeekdayLabel[schedule.weekday] ?? schedule.weekday;
+  return `${weekday}, ${schedule.startTime.slice(0, 5)}–${schedule.endTime.slice(0, 5)} · ${schedule.branch.name}`;
 }
 
 export function groupStaffAssignments(

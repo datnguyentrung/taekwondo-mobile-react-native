@@ -11,7 +11,7 @@ import { Tuning } from "reicon-react-native";
 import {
   WeekdayLabel,
   type Weekday,
-} from "@/features/class-schedule/constants/class-schedule.constants";
+} from "@/features/course/constants/schedule.constants";
 import type { CourseStaffAssignmentSimpleResponse } from "@/features/course-staff-assignment/api/course-staff-assignment.dto";
 import {
   CourseLevelLabel,
@@ -97,7 +97,6 @@ function toCourseView(
   enrollment: StudentEnrollmentSimpleResponse,
 ): CourseFilterItem {
   const schedule = enrollment.courseSchedules[0];
-  const classSchedule = schedule?.classSchedule;
   const learningProgress = enrollment.courseSchedules.reduce(
     (progress, item) => ({
       scheduled: progress.scheduled + (item.learningProgress?.scheduled ?? 0),
@@ -110,7 +109,7 @@ function toCourseView(
   const weekdays = Array.from(
     new Set(
       enrollment.courseSchedules
-        .map((s) => s.classSchedule?.weekday)
+        .map((s) => s.weekday)
         .filter((w): w is Weekday => Boolean(w)),
     ),
   );
@@ -119,10 +118,10 @@ function toCourseView(
     enrollmentId: enrollment.studentEnrollmentId,
     courseId,
     courseName: schedule?.course?.name ?? courseId,
-    branchName: classSchedule?.branch?.name ?? "",
+    branchName: schedule?.branch?.name ?? "",
     statusLabel: StudentEnrollmentStatusLabel[enrollment.status],
-    scheduleLabel: classSchedule
-      ? `${WeekdayLabel[classSchedule.weekday] ?? classSchedule.weekday} · ${classSchedule.startTime}–${classSchedule.endTime}`
+    scheduleLabel: schedule
+      ? `${WeekdayLabel[schedule.weekday] ?? schedule.weekday} · ${schedule.startTime}–${schedule.endTime}`
       : "Chưa có lịch học",
     packageLabel: "Gói học",
     usedSessions: learningProgress.total - learningProgress.scheduled,
@@ -141,21 +140,20 @@ function toCoachCourseView(
   assignment: CourseStaffAssignmentSimpleResponse,
 ): CourseFilterItem {
   const schedule = assignment.courseSchedule;
-  const classSchedule = schedule.classSchedule;
   const courseId =
     schedule.course?.courseId ?? assignment.courseStaffAssignmentId;
 
-  const weekdays = classSchedule?.weekday ? [classSchedule.weekday] : [];
+  const weekdays = schedule.weekday ? [schedule.weekday] : [];
 
   return {
     enrollmentId: assignment.courseStaffAssignmentId,
     courseId,
     courseName: schedule.course?.name ?? courseId,
-    branchName: classSchedule?.branch?.name ?? "",
+    branchName: schedule.branch?.name ?? "",
     statusLabel: assignment.assignmentStatus,
     status: assignment.assignmentStatus,
-    scheduleLabel: classSchedule
-      ? `${WeekdayLabel[classSchedule.weekday] ?? classSchedule.weekday} · ${classSchedule.startTime}–${classSchedule.endTime}`
+    scheduleLabel: schedule.weekday
+      ? `${WeekdayLabel[schedule.weekday] ?? schedule.weekday} · ${schedule.startTime}–${schedule.endTime}`
       : "Chưa có lịch học",
     packageLabel: "Phân công HLV",
     usedSessions:

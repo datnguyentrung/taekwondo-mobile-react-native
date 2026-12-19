@@ -1,6 +1,4 @@
-﻿import type { ClassScheduleResponse, ClassScheduleSimpleResponse } from '@/features/class-schedule/api/class-schedule.dto';
-import type { ClassScheduleSummary } from '@/features/class-schedule/api/class-schedule-summary.dto';
-import type { PersonResponse, PersonSimpleResponse } from '@/features/person/api/person.dto';
+﻿import type { PersonResponse, PersonSimpleResponse } from '@/features/person/api/person.dto';
 import type { StudentSummary } from '@/features/student/api/student-summary.dto';
 import type { StudentEnrollmentStatus } from '../constants/student-enrollment.constants';
 
@@ -54,11 +52,6 @@ export interface EnrolledStudentItem {
   studentSummary: StudentSummary;
   joinDate: string;
   status: StudentEnrollmentStatus;
-}
-
-export interface EnrollmentsByScheduleResponse {
-  classScheduleSummary: ClassScheduleSummary;
-  enrollments: EnrolledStudentItem[];
 }
 
 export interface EnrollmentHistoryItem {

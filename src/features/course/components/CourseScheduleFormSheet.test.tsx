@@ -103,13 +103,13 @@ jest.mock("@/features/course/components/CourseScheduleStaffAssignmentsSection", 
 
 describe("CourseScheduleFormSheet", () => {
   beforeEach(() => { mockPolicy.data.requiresEffectiveDate = false; mockPolicy.isError = false; });
-  const schedule = { courseScheduleId: 'schedule-1', classScheduleId: 'class-1', branchName: 'Cơ sở 1', staffAssignments: [], startDate: '2026-01-01', endDate: null, status: 'ACTIVE' as const, sessionType: 'STANDARD' as const };
+  const schedule = { courseScheduleId: 'schedule-1', branchId: 1, weekday: 'MONDAY' as const, startTime: '18:00', endTime: '19:30', branchName: 'Cơ sở 1', staffAssignments: [], startDate: '2026-01-01', endDate: null, status: 'ACTIVE' as const, sessionType: 'STANDARD' as const };
   it('submits an immediate type change without an effective date for an unused schedule', async () => {
     const submit = jest.fn();
     const view = await render(<CourseScheduleFormSheet visible mode="edit" schedule={schedule} onClose={jest.fn()} onSubmit={submit} />);
     await fireEvent.press(view.getByLabelText('Bắt buộc'));
     await fireEvent.press(view.getByLabelText('Lưu'));
-    expect(submit).toHaveBeenCalledWith({ classScheduleId: 'class-1', startDate: '2026-01-01', endDate: null, status: 'ACTIVE', sessionType: 'REQUIRED' });
+    expect(submit).toHaveBeenCalledWith({ branchId: 1, weekday: 'MONDAY', startTime: '18:00', endTime: '19:30', startDate: '2026-01-01', endDate: null, status: 'ACTIVE', sessionType: 'REQUIRED' });
   });
   it('submits the suggested effective date for an in-use schedule', async () => {
     mockPolicy.data.requiresEffectiveDate = true;
@@ -144,7 +144,10 @@ describe("CourseScheduleFormSheet", () => {
         courseId="course-1"
         schedule={{
           courseScheduleId: "course-schedule-1",
-          classScheduleId: "class-schedule-1",
+          branchId: 1,
+          weekday: "MONDAY",
+          startTime: "18:00",
+          endTime: "19:30",
           branchName: "Cơ sở chính",
           staffAssignments: [],
           startDate: "2026-01-01",

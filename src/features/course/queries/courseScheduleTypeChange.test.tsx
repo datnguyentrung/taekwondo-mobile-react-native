@@ -19,7 +19,7 @@ it('keeps the old schedule and adds its dated successor after saving a type chan
   try {
     await act(async () => {
       await hook.result.current.mutateAsync({ courseId: 'course', courseScheduleId: 'old', request: {
-        classScheduleId: 'class', sessionType: 'REQUIRED', startDate: '2026-01-01', endDate: null, status: 'ACTIVE', effectiveFrom: '2099-01-05',
+        branchId: 1, weekday: 'MONDAY', startTime: '18:00', endTime: '19:30', sessionType: 'REQUIRED', startDate: '2026-01-01', endDate: null, status: 'ACTIVE', effectiveFrom: '2099-01-05',
       } });
     });
     expect(javaApi.put).toHaveBeenCalledWith('/course-schedules/old', expect.objectContaining({ effectiveFrom: '2099-01-05', sessionType: 'REQUIRED' }), { signal: undefined });
@@ -62,7 +62,10 @@ it('marks course list stale without refetching immediately after updating a sche
         courseId: 'course',
         courseScheduleId: 'old',
         request: {
-          classScheduleId: 'class',
+          branchId: 1,
+          weekday: 'MONDAY',
+          startTime: '18:00',
+          endTime: '19:30',
           sessionType: 'REQUIRED',
           startDate: '2026-01-01',
           endDate: null,

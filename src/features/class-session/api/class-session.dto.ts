@@ -6,6 +6,7 @@ import type { CourseLevel } from '@/features/course/constants/course.constants';
 export interface SessionCreateRequest {
   courseId: string;
   courseScheduleId?: string | null;
+  branchId?: number | null;
   sessionDate: string;
   status: SessionStatus;
   startTime: string;

@@ -1,7 +1,7 @@
 import { javaApi } from '@/infrastructure/http/httpClient';
 import type { PageResponse } from '@/infrastructure/http/pagination.types';
 
-import type { ScheduleLevel } from '@/features/class-schedule/constants/class-schedule.constants';
+import type { ScheduleLevel } from '@/features/course/constants/schedule.constants';
 import type {
   FitnessCreateRequest,
   FitnessListParams,

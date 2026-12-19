@@ -18,7 +18,7 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import { Colors, effects, radii, Spacing } from "@/theme";
 
-import { WeekdayCode } from "@/features/class-schedule/constants/class-schedule.constants";
+import { WeekdayCode } from "@/features/course/constants/schedule.constants";
 import {
   formatScheduleLabel,
   type CourseMemberKind,
@@ -284,8 +284,8 @@ export function StaffAssignmentSheet({
               {schedules
                 .sort(
                   (a, b) =>
-                    WeekdayCode[a.classSchedule.weekday] -
-                    WeekdayCode[b.classSchedule.weekday],
+                    WeekdayCode[a.weekday] -
+                    WeekdayCode[b.weekday],
                 )
                 .map((schedule) => (
                   <Pressable

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from "react-native";
 
 import { Colors, activeEffect, radii } from "@/theme";
@@ -13,6 +14,8 @@ type ConfirmationDialogProps = {
   confirmVariant?: "primary" | "danger";
   actionOrder?: "cancel-confirm" | "confirm-cancel";
   presentation?: "modal" | "inline";
+  headerIcon?: ReactNode;
+  children?: ReactNode;
   onCancel: () => void;
   onConfirm: () => void;
 };
@@ -27,6 +30,8 @@ export function ConfirmationDialog({
   confirmVariant = "primary",
   actionOrder = "cancel-confirm",
   presentation = "modal",
+  headerIcon,
+  children,
   onCancel,
   onConfirm,
 }: ConfirmationDialogProps) {
@@ -95,12 +100,20 @@ export function ConfirmationDialog({
         accessibilityViewIsModal
         accessibilityRole="alert"
       >
-        <ThemedText type="title" style={styles.modalTitle}>
+        {headerIcon}
+        <ThemedText
+          type="title"
+          style={[styles.modalTitle, headerIcon ? styles.centeredText : null]}
+        >
           {title}
         </ThemedText>
-        <ThemedText type="bodySmall" style={styles.modalDescription}>
+        <ThemedText
+          type="bodySmall"
+          style={[styles.modalDescription, headerIcon ? styles.centeredText : null]}
+        >
           {description}
         </ThemedText>
+        {children}
         <View style={styles.modalActions}>{actions}</View>
       </View>
     </View>
@@ -141,6 +154,9 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     color: Colors.light.text,
+  },
+  centeredText: {
+    textAlign: "center",
   },
   modalDescription: {
     color: Colors.light.textSecondary,

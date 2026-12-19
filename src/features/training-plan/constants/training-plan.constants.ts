@@ -1,4 +1,4 @@
-import type { ScheduleLevel } from "@/features/class-schedule/constants/class-schedule.constants";
+import type { ScheduleLevel } from "@/features/course/constants/schedule.constants";
 
 export type { ScheduleLevel };
 

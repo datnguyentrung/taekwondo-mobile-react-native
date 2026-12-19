@@ -38,15 +38,10 @@ describe("mapCourseApiToView", () => {
       courseSchedules: [
         {
           courseScheduleId: "schedule-1",
-          classSchedule: {
-            scheduleId: "class-schedule-1",
-            branch,
-            weekday: "MONDAY",
-            location: "INDOOR",
-            status: "ACTIVE",
-            startTime: "18:00:00",
-            endTime: "19:30:00",
-          },
+          branch,
+          weekday: "MONDAY",
+          startTime: "18:00:00",
+          endTime: "19:30:00",
           staffAssignments: [
             {
               courseStaffAssignmentId: "assignment-primary-1",
@@ -77,15 +72,10 @@ describe("mapCourseApiToView", () => {
         },
         {
           courseScheduleId: "schedule-2",
-          classSchedule: {
-            scheduleId: "class-schedule-2",
-            branch,
-            weekday: "WEDNESDAY",
-            location: "INDOOR",
-            status: "ACTIVE",
-            startTime: "18:00:00",
-            endTime: "19:30:00",
-          },
+          branch,
+          weekday: "WEDNESDAY",
+          startTime: "18:00:00",
+          endTime: "19:30:00",
           staffAssignments: [
             {
               courseStaffAssignmentId: "assignment-primary-2",

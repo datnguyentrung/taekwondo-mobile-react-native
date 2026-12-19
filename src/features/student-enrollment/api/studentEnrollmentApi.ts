@@ -3,7 +3,6 @@ import type { PersonBriefResponse } from '@/features/person/api/person.dto';
 import type { PageResponse } from '@/infrastructure/http/pagination.types';
 
 import type {
-  EnrollmentsByScheduleResponse,
   StudentEnrollmentCreateRequest,
   StudentEnrollmentListParams,
   StudentEnrollmentResponse,
@@ -43,10 +42,6 @@ export const studentEnrollmentApi = {
   },
   async getDetailedByStudent(studentCode: string): Promise<StudentEnrollmentResponse[]> {
     const response = await javaApi.get<StudentEnrollmentResponse[]>(`/student-enrollments/student/${studentCode}/detailed`);
-    return response.data;
-  },
-  async getByClassSchedule(classScheduleId: string): Promise<EnrollmentsByScheduleResponse> {
-    const response = await javaApi.get<EnrollmentsByScheduleResponse>(`/student-enrollments/class-schedule/${classScheduleId}`);
     return response.data;
   },
 };

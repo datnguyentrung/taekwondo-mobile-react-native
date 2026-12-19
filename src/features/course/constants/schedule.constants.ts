@@ -73,6 +73,16 @@ export type Weekday =
   | 'SATURDAY'
   | 'SUNDAY';
 
+export const WeekdayValues = [
+  'MONDAY',
+  'TUESDAY',
+  'WEDNESDAY',
+  'THURSDAY',
+  'FRIDAY',
+  'SATURDAY',
+  'SUNDAY',
+] as const satisfies readonly Weekday[];
+
 export const WeekdayCode: Record<Weekday, number> = {
   MONDAY: 2,
   TUESDAY: 3,

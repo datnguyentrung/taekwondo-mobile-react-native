@@ -26,7 +26,8 @@
   - `src/shared/ui/skeleton/` (`index.ts`, `SkeletonBlock.tsx`, `SkeletonText.tsx`, `SkeletonAvatar.tsx`, `SkeletonCard.tsx`, `SkeletonList.tsx`, `SkeletonTable.tsx`) — Bộ component Skeleton dùng chung có Shimmer Effect (hỗ trợ Reduce Motion).
   - `src/shared/ui/Toast/` (`index.ts`, `Toast.tsx`, `ToastProvider.tsx`) — Hệ thống thông báo toast (`useToast`).
 - **Action Bar, Tabs, Filter & List**:
-  - `src/shared/ui/FloatingActionBar.tsx` — Thanh action ghim đáy (`placement="screen" | "sheet"`).
+  - `src/shared/ui/FloatingActionBar.tsx` — Thanh action ghim đáy (`placement="screen" | "sheet" | "inline"`).
+  - `src/shared/ui/StepFlow/` (`index.ts`, `StepFlow.tsx`, `StepIndicator.tsx`, `stepFlow.types.ts`) — Khối luồng nhiều bước (multi-step wizard) tích hợp `StepIndicator`, `FloatingActionBar` và `ConfirmationDialog`.
   - `src/shared/ui/FloatingActionButton.tsx` — Nút FAB nổi (hỗ trợ cả đơn hành động `onPress` và menu đa lựa chọn dạng speed-dial `actions` đồng bộ với màn chính).
   - `src/shared/ui/SegmentedControl.tsx` — Tab/segmented control lớn (`variant="surface" | "primary"`).
   - `src/shared/ui/MultiSelectFilterContent.tsx` — Nội dung bộ lọc đa chọn trong sheet.
@@ -213,6 +214,17 @@ Chỉ tạo subfolder khi có file thực. Feature nhỏ có thể bắt đầu 
 ### Quy ước bộ lọc (tham chiếu màn "Điểm danh" / "Chấm công" — `HistoryFilterContent.tsx` & `MultiSelectFilterContent.tsx`)
 - **Vị trí icon**: Icon bộ lọc đặt trên header của `StackScreenLayout` (qua `rightContent` / `HeaderActionButton`).
 - **Nội dung & kiểu chữ trong sheet lọc**: Mở bằng `BottomSheetWindow` (không gắn `heightRatio`), nội dung dùng `MultiSelectFilterContent` (chia nhóm theo `ThemedText type="featureLabel"`, các lựa chọn dùng `AdminChip` kèm nút chọn tất cả / xóa chọn), và `footer` dùng `FilterSheetActions` (2 nút Đặt lại / Áp dụng).
+
+### Quy ước luồng nhiều bước (`StepFlow`, tham chiếu `ClassSessionCreateScreen.tsx`)
+- **Bắt buộc tái sử dụng** `StepFlow` (`src/shared/ui/StepFlow/`) cho mọi màn hình hoặc sheet có quy trình nhập liệu/xác nhận nhiều bước **cần thanh tiến trình theo chặng (`1 - 2 - 3...`)** thay vì tự dựng stepper và nút điều hướng rời rạc (các sheet picker/form 2 nhịp đơn giản không cần stepper vẫn có thể dùng `BottomSheetWindow` + `footer` như bình thường).
+- **Vị trí đặt**: `StepFlow` là khối nội dung, **không phải screen layout** — đặt trực tiếp bên trong `children` của `StackScreenLayout`, `BottomTabScreenLayout` hoặc `BottomSheetWindow`:
+  - Trên `StackScreenLayout`, đặt `flexGrow: 1` trên `contentContainerStyle` để `FloatingActionBar` bám sát đáy khi nội dung bước ngắn.
+  - Trên `BottomTabScreenLayout`, layout đã tự cộng `BOTTOM_TAB_SPACE` vào `paddingBottom`, nên không cộng thêm khoảng đệm lớn ở caller để tránh dư khoảng trống dưới nút.
+  - Lưu ý: vì dùng `FloatingActionBar` ở chế độ `inline` bên trong `ScrollView`, thanh nút sẽ cuộn theo nội dung chứ không dính trên bàn phím nếu bước có nhiều ô nhập liệu.
+- **Khai báo `steps`**: Truyền mảng `{ key, label, content, canProceed?, revisionKey?, onBeforeNext? }`. Các bước có dữ liệu đầu vào ảnh hưởng đến bước kế tiếp nên truyền `revisionKey` để khi người dùng quay lại thay đổi dữ liệu, màu các bước phía sau tự reset về trạng thái `default`.
+- **Thanh tiến trình (`StepIndicator`)**: Luôn giữ nguyên chữ số `1, 2, 3...` và chỉ đổi màu theo 3 trạng thái (`active`, `completed`, `default`); cho phép chạm vào các bước đã đi qua để quay lại nhanh (`allowStepPressBack={true}` mặc định).
+- **Thanh hành động (`FloatingActionBar`)**: Tự động render `Tiếp theo` ở bước 1; `Quay lại` + `Tiếp theo` ở các bước giữa; `Quay lại` + `Lưu` ở bước cuối.
+- **Xác nhận & gọi API (`ConfirmationDialog`)**: Nhấn `Lưu` ở bước cuối sẽ mở `ConfirmationDialog` trước khi gọi `onSubmit`. Nếu `onSubmit` trả lỗi, dialog **giữ mở** kèm thông báo lỗi để người dùng thử lại hoặc bấm `Hủy` sửa thông tin. Khi nhúng `StepFlow` vào `BottomSheetWindow`, bắt buộc truyền `confirmationPresentation="inline"` để không tạo `Modal` lồng `Modal`.
 - Form ngắn dùng `KeyboardAvoidingView`, form dài dùng `KeyboardAwareScrollView`, chat dùng `KeyboardStickyView`; mỗi vùng chỉ dùng một cơ chế keyboard layout chính.
 
 ### Quy ước hàng điều hướng (`NavigationMenu` & `NavigationMenuItem`, tham chiếu `PersonDetailScreen.tsx`)

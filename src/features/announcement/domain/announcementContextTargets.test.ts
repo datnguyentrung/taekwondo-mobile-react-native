@@ -1,6 +1,5 @@
 import {
   branchTarget,
-  classScheduleTarget,
   classSessionTarget,
   courseScheduleTarget,
   personTarget,
@@ -27,10 +26,6 @@ describe("announcementContextTargets", () => {
     expect(target.id).toBe("cs-1");
     expect(target.subtitle).toContain("18:00-19:00");
     expect(target.displayName).toContain("Thứ 2");
-  });
-
-  it("uses the class schedule id for CLASS_SCHEDULE", () => {
-    expect(classScheduleTarget({ classScheduleId: "k-1" }).id).toBe("k-1");
   });
 
   it("uses personId, not the student code", () => {

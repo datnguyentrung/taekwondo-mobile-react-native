@@ -16,7 +16,7 @@ import { useAuthStore } from "@/features/authentication/store/auth.store";
 import {
   WeekdayCode,
   WeekdayLabel,
-} from "@/features/class-schedule/constants/class-schedule.constants";
+} from "@/features/course/constants/schedule.constants";
 import { usePerson } from "@/features/person/queries/personQueries";
 import { useRegistrationStudentSearch } from "@/features/student-commerce/queries/registrationStudentQueries";
 import type { TrainingPlanRegistrationStudentView } from "@/features/student-commerce/types";

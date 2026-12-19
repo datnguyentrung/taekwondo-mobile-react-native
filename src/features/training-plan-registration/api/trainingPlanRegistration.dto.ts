@@ -1,4 +1,4 @@
-import type { Weekday } from "@/features/class-schedule/constants/class-schedule.constants";
+import type { Weekday } from "@/features/course/constants/schedule.constants";
 import type { SessionType } from "@/features/training-plan/constants/training-plan.constants";
 
 export type { SessionType };

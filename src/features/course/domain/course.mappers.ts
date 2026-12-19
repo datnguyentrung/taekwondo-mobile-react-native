@@ -4,7 +4,7 @@ import {
   WeekdayCodeToLabel,
   WeekdayLabel,
   type Weekday,
-} from "@/features/class-schedule/constants/class-schedule.constants";
+} from "../constants/schedule.constants";
 import { AssignmentTypeLabel } from "@/features/course-staff-assignment/constants/course-staff-assignment.constants";
 import type {
   CourseCatalogTab,
@@ -19,12 +19,12 @@ export function mapCourseApiToView(
   item: CourseSimpleResponse | CourseResponse,
 ): CourseView {
   const apiSchedules = item.courseSchedules ?? [];
-  const schedule = apiSchedules[0]?.classSchedule;
-  const branchName = schedule?.branch?.name ?? "Cơ sở Văn Quán";
-  const weekdayText = schedule?.weekday
-    ? typeof schedule.weekday === "number"
-      ? (WeekdayCodeToLabel[schedule.weekday] ?? `Thứ ${schedule.weekday}`)
-      : (WeekdayLabel[schedule.weekday as Weekday] ?? String(schedule.weekday))
+  const firstSchedule = apiSchedules[0];
+  const branchName = firstSchedule?.branch?.name ?? "Cơ sở Văn Quán";
+  const weekdayText = firstSchedule?.weekday
+    ? typeof firstSchedule.weekday === "number"
+      ? (WeekdayCodeToLabel[firstSchedule.weekday] ?? `Thứ ${firstSchedule.weekday}`)
+      : (WeekdayLabel[firstSchedule.weekday as Weekday] ?? String(firstSchedule.weekday))
     : "";
   const levelText = CourseLevelLabel[item.level] ?? item.level;
   const scheduleLabel =
@@ -43,11 +43,11 @@ export function mapCourseApiToView(
       : [];
     return {
       courseScheduleId: courseSchedule.courseScheduleId,
-      classScheduleId: courseSchedule.classSchedule.scheduleId,
-      weekday: courseSchedule.classSchedule.weekday,
-      startTime: courseSchedule.classSchedule.startTime,
-      endTime: courseSchedule.classSchedule.endTime,
-      branchName: courseSchedule.classSchedule.branch?.name ?? "",
+      branchId: courseSchedule.branch?.branchId,
+      weekday: courseSchedule.weekday,
+      startTime: courseSchedule.startTime,
+      endTime: courseSchedule.endTime,
+      branchName: courseSchedule.branch?.name ?? "",
       startDate: courseSchedule.startDate,
       endDate: courseSchedule.endDate,
       status: courseSchedule.status,

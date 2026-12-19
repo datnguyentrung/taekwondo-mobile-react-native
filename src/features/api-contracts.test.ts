@@ -2,7 +2,6 @@ import { authApi } from "./authentication/api/authApi";
 import { authSessionApi } from "./authentication/api/authSessionApi";
 import { beltExamApi } from "./belt-exam/api/beltExamApi";
 import { branchApi } from "./branch/api/branchApi";
-import { classScheduleApi } from "./class-schedule/api/classScheduleApi";
 import { classSessionApi } from "./class-session/api/classSessionApi";
 import { coachTimesheetApi } from "./coach-timesheet/api/coachTimesheetApi";
 import { enrollmentScheduleChangeRequestApi } from "./enrollment-schedule-change-request/api/enrollmentScheduleChangeRequestApi";
@@ -37,7 +36,6 @@ import { walletTopUpRequestApi } from "./wallet/api/walletTopUpRequestApi";
 
 const contracts = [
   [trainingPlanRegistrationApi, ["catalog", "options"]],
-  [classScheduleApi, ["list", "getDetail", "create", "update", "remove"]],
   [
     courseApi,
     [
@@ -47,6 +45,7 @@ const contracts = [
       "update",
       "addSchedule",
       "updateSchedule",
+      "typeChangePolicy",
       "removeSchedule",
       "remove",
     ],
@@ -129,7 +128,17 @@ const contracts = [
   [beltExamApi, ["list", "get", "create", "update", "remove"]],
   [
     classSessionApi,
-    ["list", "get", "getCalendar", "create", "update", "reopenAttendance", "remove"],
+    [
+      "list",
+      "get",
+      "getCreationContext",
+      "getEligibleCoaches",
+      "getCalendar",
+      "create",
+      "update",
+      "reopenAttendance",
+      "remove",
+    ],
   ],
   [courseStaffAssignmentApi, ["list", "get", "create", "update", "remove"]],
   [coachTimesheetApi, ["list", "get", "create", "update", "remove"]],

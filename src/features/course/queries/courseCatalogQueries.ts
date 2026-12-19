@@ -6,7 +6,7 @@ import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuer
 
 import { courseApi } from "../api/courseApi";
 import type { CourseCreateRequest, CourseResponse, CourseScheduleResponse, CourseScheduleUpsertRequest, CourseScheduleUpdateRequest, CourseUpdateRequest } from "../api/course.dto";
-import { classScheduleApi } from "@/features/class-schedule/api/classScheduleApi";
+import { branchApi } from "@/features/branch/api/branchApi";
 import { mapCourseApiToView } from "../domain/course.mappers";
 import type { CourseCatalogTab } from "../domain/course.types";
 
@@ -113,8 +113,8 @@ export function useDeleteCourse() {
 
 export function useCourseCreateOptions(enabled: boolean) {
   return useQuery({
-    queryKey: ["class-schedules", "course-create-options"],
-    queryFn: () => classScheduleApi.list({ page: 0, size: 200 }),
+    queryKey: ["branches", "course-create-options"],
+    queryFn: () => branchApi.list({ page: 0, size: 200, sort: "name,asc" }),
     enabled,
   });
 }

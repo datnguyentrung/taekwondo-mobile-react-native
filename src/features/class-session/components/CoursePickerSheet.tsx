@@ -11,13 +11,17 @@ import {
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
-import { SkeletonList, SkeletonCard, SkeletonText } from "@/shared/ui/skeleton";
+import { SkeletonCard, SkeletonList, SkeletonText } from "@/shared/ui/skeleton";
 import { Colors, radii } from "@/theme";
 
 type CoursePickerSheetProps = {
   visible: boolean;
   selectedCourseId?: string;
-  onSelect: (course: { courseId: string; name: string; subtitle?: string }) => void;
+  onSelect: (course: {
+    courseId: string;
+    name: string;
+    subtitle?: string;
+  }) => void;
   onClose: () => void;
 };
 
@@ -61,7 +65,7 @@ export function CoursePickerSheet({
             return (
               <AdminListRow
                 title={item.courseName}
-                subtitle={item.branchName}
+                subtitle={`Sức chứa: ${item.capacity} học viên`}
                 selected={active}
                 onPress={() => {
                   onSelect({
@@ -81,7 +85,12 @@ export function CoursePickerSheet({
                 gap={10}
                 renderItem={() => (
                   <SkeletonCard padding={14} borderRadius={radii.md}>
-                    <SkeletonText lines={2} lineHeight={14} gap={6} lastLineWidth="55%" />
+                    <SkeletonText
+                      lines={2}
+                      lineHeight={14}
+                      gap={6}
+                      lastLineWidth="55%"
+                    />
                   </SkeletonCard>
                 )}
               />

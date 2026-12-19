@@ -20,7 +20,7 @@ export type CourseScheduleView = {
   successorScheduleId?: string | null;
   sessionType?: "REQUIRED" | "STANDARD";
   courseScheduleId: string;
-  classScheduleId: string;
+  branchId?: number;
   weekday?: string | number;
   startTime?: string;
   endTime?: string;

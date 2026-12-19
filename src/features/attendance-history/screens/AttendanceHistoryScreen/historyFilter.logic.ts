@@ -4,7 +4,7 @@ import {
   type ScheduleLevel,
   type ScheduleLocation,
   type Weekday,
-} from "@/features/class-schedule/constants/class-schedule.constants";
+} from "@/features/course/constants/schedule.constants";
 import {
   DEFAULT_HISTORY_YEAR,
   getCalendarQuarterDateRange,

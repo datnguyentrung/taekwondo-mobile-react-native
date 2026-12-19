@@ -10,7 +10,11 @@ import {
   useCourseCreateOptions,
   useCourseScheduleTypeChangePolicy,
 } from "@/features/course/queries/courseCatalogQueries";
-import { WeekdayLabel } from "@/features/class-schedule/constants/class-schedule.constants";
+import {
+  WeekdayLabel,
+  WeekdayValues,
+  type Weekday,
+} from "../constants/schedule.constants";
 import {
   AdminChip,
   AdminEmptyState,
@@ -35,6 +39,16 @@ function isValidDate(value: string) {
   );
 }
 
+function isValidTime(value: string) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(value.trim());
+  return Boolean(match);
+}
+
+function toHm(value?: string | null) {
+  if (!value) return "";
+  return value.trim().slice(0, 5);
+}
+
 function defaultInactiveEndDate(startDate: string) {
   const today = formatDateYMD(Date.now());
   return startDate && startDate > today ? startDate : today;
@@ -57,7 +71,10 @@ export function useCourseScheduleFormState({
   onCancel: () => void;
   onSubmit: (request: CourseScheduleUpdateRequest) => void;
 }) {
-  const [classScheduleId, setClassScheduleId] = useState("");
+  const [branchId, setBranchId] = useState<number | null>(null);
+  const [weekday, setWeekday] = useState<Weekday>("MONDAY");
+  const [startTime, setStartTime] = useState("18:00");
+  const [endTime, setEndTime] = useState("19:30");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [status, setStatus] =
@@ -89,13 +106,19 @@ export function useCourseScheduleFormState({
     if (!active) return;
     if (mode === "edit" && schedule) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setClassScheduleId(schedule.classScheduleId);
+      setBranchId(schedule.branchId ?? null);
+      setWeekday((schedule.weekday as Weekday) ?? "MONDAY");
+      setStartTime(toHm(schedule.startTime) || "18:00");
+      setEndTime(toHm(schedule.endTime) || "19:30");
       setStartDate(schedule.startDate);
       setEndDate(schedule.endDate ?? "");
       setStatus(schedule.status);
       setSessionType(schedule.sessionType ?? "STANDARD");
     } else {
-      setClassScheduleId("");
+      setBranchId(null);
+      setWeekday("MONDAY");
+      setStartTime("18:00");
+      setEndTime("19:30");
       setStartDate(formatDateYMD(Date.now()));
       setEndDate("");
       setStatus("ACTIVE");
@@ -106,14 +129,20 @@ export function useCourseScheduleFormState({
     setPickerVisible(false);
   }, [active, mode, schedule]);
 
-  const schedules = optionsQuery.data?.content ?? [];
-  const selected = schedules.find(
-    (item) => item.scheduleId === classScheduleId,
-  );
+  const branches = optionsQuery.data?.content ?? [];
+  const selectedBranch = branches.find((item) => item.branchId === branchId);
 
   const errors = useMemo(
     () => ({
-      classScheduleId: classScheduleId ? undefined : "Vui lòng chọn lịch lớp.",
+      branchId: branchId ? undefined : "Vui lòng chọn cơ sở.",
+      startTime: isValidTime(startTime)
+        ? undefined
+        : "Giờ bắt đầu phải đúng định dạng HH:mm.",
+      endTime: !isValidTime(endTime)
+        ? "Giờ kết thúc phải đúng định dạng HH:mm."
+        : isValidTime(startTime) && toHm(endTime) <= toHm(startTime)
+          ? "Giờ kết thúc phải sau giờ bắt đầu."
+          : undefined,
       startDate: isValidDate(startDate)
         ? undefined
         : "Ngày bắt đầu phải đúng định dạng YYYY-MM-DD.",
@@ -140,7 +169,10 @@ export function useCourseScheduleFormState({
       metadata:
         typeChanged &&
         schedule &&
-        (classScheduleId !== schedule.classScheduleId ||
+        (branchId !== (schedule.branchId ?? null) ||
+          weekday !== schedule.weekday ||
+          toHm(startTime) !== toHm(schedule.startTime) ||
+          toHm(endTime) !== toHm(schedule.endTime) ||
           startDate !== schedule.startDate ||
           (endDate || null) !== schedule.endDate ||
           status !== schedule.status)
@@ -148,7 +180,10 @@ export function useCourseScheduleFormState({
           : undefined,
     }),
     [
-      classScheduleId,
+      branchId,
+      weekday,
+      startTime,
+      endTime,
       endDate,
       startDate,
       typeChanged,
@@ -164,9 +199,9 @@ export function useCourseScheduleFormState({
     (!typeChanged || Boolean(typePolicy.data));
   const isEdit = mode === "edit";
   const submitLabel = isEdit ? "Lưu" : "Tạo lịch";
-  const scheduleLabel = selected
-    ? `${selected.branch.name} · ${WeekdayLabel[selected.weekday]} · ${selected.startTime.slice(0, 5)} – ${selected.endTime.slice(0, 5)}`
-    : undefined;
+  const branchLabel = selectedBranch
+    ? selectedBranch.name
+    : schedule?.branchName || undefined;
 
   const scheduleActions: FloatingActionItem[] = canSubmitSchedule
     ? [
@@ -184,9 +219,12 @@ export function useCourseScheduleFormState({
           loading: submitting,
           onPress: () => {
             setAttempted(true);
-            if (!valid) return;
+            if (!valid || !branchId) return;
             onSubmit({
-              classScheduleId,
+              branchId,
+              weekday,
+              startTime: toHm(startTime),
+              endTime: toHm(endTime),
               startDate,
               endDate:
                 status === "INACTIVE"
@@ -204,8 +242,14 @@ export function useCourseScheduleFormState({
     : [];
 
   return {
-    classScheduleId,
-    setClassScheduleId,
+    branchId,
+    setBranchId,
+    weekday,
+    setWeekday,
+    startTime,
+    setStartTime,
+    endTime,
+    setEndTime,
     startDate,
     setStartDate,
     endDate,
@@ -222,8 +266,8 @@ export function useCourseScheduleFormState({
     setPickerVisible,
     attempted,
     optionsQuery,
-    schedules,
-    scheduleLabel,
+    branches,
+    branchLabel,
     errors,
     scheduleActions,
   };
@@ -312,20 +356,67 @@ export function CourseScheduleFormFields({
           </View>
         ) : null}
         <AdminPickerField
-          label="Lịch lớp *"
-          valueLabel={form.scheduleLabel}
-          placeholder="Chọn lịch lớp"
+          label="Cơ sở *"
+          valueLabel={form.branchLabel}
+          placeholder="Chọn cơ sở"
           onPress={() => {
             if (canSubmitSchedule && !submitting) form.setPickerVisible(true);
           }}
         />
-        {form.attempted && form.errors.classScheduleId ? (
-          <FieldError message={form.errors.classScheduleId} />
+        {form.attempted && form.errors.branchId ? (
+          <FieldError message={form.errors.branchId} />
         ) : null}
         {form.optionsQuery.isLoading ? <AdminLoadingState /> : null}
         {form.optionsQuery.error ? (
-          <AdminEmptyState message="Không thể tải danh sách lịch lớp." />
+          <AdminEmptyState message="Không thể tải danh sách cơ sở." />
         ) : null}
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <ThemedText type="featureLabel">Thứ trong tuần *</ThemedText>
+        <View style={styles.chips}>
+          {WeekdayValues.map((day) => (
+            <AdminChip
+              key={day}
+              label={WeekdayLabel[day]}
+              selected={form.weekday === day}
+              onPress={
+                !canSubmitSchedule || submitting
+                  ? undefined
+                  : () => form.setWeekday(day)
+              }
+            />
+          ))}
+        </View>
+      </View>
+
+      <View style={styles.timeRow}>
+        <View style={[styles.fieldGroup, styles.timeField]}>
+          <AdminField
+            label="Giờ bắt đầu *"
+            value={form.startTime}
+            placeholder="HH:mm"
+            editable={canSubmitSchedule && !submitting}
+            keyboardType="numbers-and-punctuation"
+            onChangeText={form.setStartTime}
+          />
+          {form.attempted && form.errors.startTime ? (
+            <FieldError message={form.errors.startTime} />
+          ) : null}
+        </View>
+        <View style={[styles.fieldGroup, styles.timeField]}>
+          <AdminField
+            label="Giờ kết thúc *"
+            value={form.endTime}
+            placeholder="HH:mm"
+            editable={canSubmitSchedule && !submitting}
+            keyboardType="numbers-and-punctuation"
+            onChangeText={form.setEndTime}
+          />
+          {form.attempted && form.errors.endTime ? (
+            <FieldError message={form.errors.endTime} />
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.fieldGroup}>
@@ -403,17 +494,17 @@ export function CourseScheduleClassPicker({
     <PickerPopover
       visible={form.pickerVisible}
       useModal={useModal}
-      title="Chọn lịch lớp"
-      subtitle="Lịch học khả dụng"
-      selectedValue={form.classScheduleId}
-      onSelect={form.setClassScheduleId}
+      title="Chọn cơ sở"
+      subtitle="Cơ sở hoạt động"
+      selectedValue={form.branchId ? String(form.branchId) : ""}
+      onSelect={(value) => form.setBranchId(Number(value))}
       onClose={() => form.setPickerVisible(false)}
-      options={form.schedules
-        .filter((item) => item.status === "ACTIVE")
+      options={form.branches
+        .filter((item) => item.status === "OPERATING")
         .map((item) => ({
-          value: item.scheduleId,
-          label: `${item.branch.name} · ${WeekdayLabel[item.weekday]}`,
-          subtitle: `${item.startTime.slice(0, 5)} – ${item.endTime.slice(0, 5)}`,
+          value: String(item.branchId),
+          label: item.name,
+          subtitle: item.address ?? undefined,
         }))}
     />
   );
@@ -429,6 +520,8 @@ function FieldError({ message }: { message: string }) {
 
 const styles = StyleSheet.create({
   fieldGroup: { gap: 6 },
+  timeRow: { flexDirection: "row", gap: 12 },
+  timeField: { flex: 1 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   error: { color: Colors.light.error },
 });

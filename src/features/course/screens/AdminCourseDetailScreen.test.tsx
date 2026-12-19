@@ -116,15 +116,10 @@ jest.mock('@/features/course/api/courseApi', () => ({
           courseSchedules: [
             {
               courseScheduleId: 'schedule-1',
-              classSchedule: {
-                scheduleId: 'class-schedule-1',
-                branch: { branchId: 1, name: 'Văn Quán' },
-                weekday: 'TUESDAY',
-                location: 'INDOOR',
-                status: 'ACTIVE',
-                startTime: '18:00:00',
-                endTime: '19:30:00',
-              },
+              branch: { branchId: 1, name: 'Văn Quán' },
+              weekday: 'TUESDAY',
+              startTime: '18:00:00',
+              endTime: '19:30:00',
               staffAssignments: [
                 {
                   courseStaffAssignmentId: 'assignment-primary',

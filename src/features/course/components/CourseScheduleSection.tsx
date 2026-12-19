@@ -6,7 +6,7 @@ import {
   WeekdayCodeToLabel,
   WeekdayLabel,
   type Weekday,
-} from "@/features/class-schedule/constants/class-schedule.constants";
+} from "../constants/schedule.constants";
 import type { CourseScheduleView } from "@/features/course/domain/course.types";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { CheckboxMark } from "@/shared/ui/Checkbox";

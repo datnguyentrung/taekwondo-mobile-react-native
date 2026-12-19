@@ -6,7 +6,7 @@ import { formatIsoDate, weekdayLabel } from "./announcementTargets";
  * ID rules (match the backend contract):
  *  - BRANCH id is numeric on the host but travels as a string.
  *  - CLASS_SCHEDULE id is the class-schedule (khung giờ) id.
- *  - COURSE_SCHEDULE id is the courseScheduleId, never classScheduleId.
+ *  - COURSE_SCHEDULE id is the courseScheduleId.
  *  - PERSON id is personId, never studentCode.
  */
 
@@ -93,28 +93,6 @@ export function courseScheduleTarget(input: {
     subtitle: join([range, input.branchName]),
     meta: {
       courseName: input.courseName ?? null,
-      branchName: input.branchName ?? null,
-      startTime: hhmm(input.startTime),
-      endTime: hhmm(input.endTime),
-    },
-  };
-}
-
-export function classScheduleTarget(input: {
-  classScheduleId: string;
-  weekday?: string | null;
-  startTime?: string | null;
-  endTime?: string | null;
-  branchName?: string | null;
-}): AnnouncementSelectedTarget {
-  const day = input.weekday ? weekdayLabel(input.weekday) : null;
-  const range = timeRange(input.startTime, input.endTime);
-  return {
-    type: "CLASS_SCHEDULE",
-    id: input.classScheduleId,
-    displayName: join([day, range]) ?? "Ca học",
-    subtitle: join([input.branchName]),
-    meta: {
       branchName: input.branchName ?? null,
       startTime: hhmm(input.startTime),
       endTime: hhmm(input.endTime),

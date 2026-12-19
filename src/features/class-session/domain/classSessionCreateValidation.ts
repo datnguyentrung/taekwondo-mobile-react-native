@@ -1,15 +1,11 @@
-import type {
-  SessionCreateRequest,
-  SessionScheduleOption,
-} from "../api/class-session.dto";
-
-export type ScheduleMode = "preset" | "custom";
+import type { BranchCourseScheduleItem } from "@/features/branch";
+import type { Weekday } from "@/features/course/constants/schedule.constants";
+import type { SessionCreateRequest } from "../api/class-session.dto";
 
 export interface SessionCreateFormInput {
   courseId?: string;
-  mode: ScheduleMode;
-  courseScheduleId?: string | null;
-  scheduleWeekday?: number | null;
+  branchId?: number | null;
+  branchSchedules?: BranchCourseScheduleItem[];
   sessionDate: string;
   startTime: string;
   endTime: string;
@@ -22,13 +18,23 @@ export interface SessionValidationResult {
   valid: boolean;
   errors: {
     course?: string;
+    branch?: string;
     sessionDate?: string;
-    schedule?: string;
     time?: string;
     coaches?: string;
     students?: string;
   };
 }
+
+const ISO_TO_WEEKDAY: Record<number, Weekday> = {
+  1: "MONDAY",
+  2: "TUESDAY",
+  3: "WEDNESDAY",
+  4: "THURSDAY",
+  5: "FRIDAY",
+  6: "SATURDAY",
+  7: "SUNDAY",
+};
 
 /** Parses HH:mm or HH:mm:ss to minutes from midnight; returns null if invalid. */
 export function parseTimeToMinutes(value: string): number | null {
@@ -64,30 +70,49 @@ export function getIsoWeekday(ymd: string): number | null {
   return day === 0 ? 7 : day;
 }
 
-/** Suggests the nearest upcoming YYYY-MM-DD on or after `fromDate` matching `isoWeekday` (1..7). */
-export function suggestDateForWeekday(isoWeekday: number, fromYmd: string): string {
-  const current = getIsoWeekday(fromYmd);
-  if (!current || isoWeekday < 1 || isoWeekday > 7) return fromYmd;
-  const diff = (isoWeekday - current + 7) % 7;
-  const [y, m, d] = fromYmd.split("-").map(Number);
-  const next = new Date(y, m - 1, d + diff);
-  const yy = String(next.getFullYear());
-  const mm = String(next.getMonth() + 1).padStart(2, "0");
-  const dd = String(next.getDate()).padStart(2, "0");
-  return `${yy}-${mm}-${dd}`;
-}
-
 export function formatWeekdayLabel(weekday?: number | null): string {
   if (!weekday) return "Lịch học";
   if (weekday === 7) return "Chủ nhật";
   return `Thứ ${weekday + 1}`;
 }
 
-export function formatScheduleLabel(schedule: SessionScheduleOption): string {
-  const day = formatWeekdayLabel(schedule.weekday);
-  const start = toHm(schedule.startTime);
-  const end = toHm(schedule.endTime);
-  return start && end ? `${day} · ${start} – ${end}` : day;
+/**
+ * Finds the first active branch course schedule that overlaps with (sessionDate, startTime, endTime).
+ * Boundary-touching intervals (e.g. 18:00-19:30 and 19:30-21:00) do not overlap.
+ */
+export function findOverlappingBranchSchedule(input: {
+  sessionDate: string;
+  startTime: string;
+  endTime: string;
+  branchSchedules?: BranchCourseScheduleItem[];
+}): BranchCourseScheduleItem | null {
+  const schedules = input.branchSchedules ?? [];
+  if (schedules.length === 0) return null;
+
+  const isoWeekday = getIsoWeekday(input.sessionDate);
+  if (!isoWeekday) return null;
+  const sessionWeekday = ISO_TO_WEEKDAY[isoWeekday];
+
+  const startMin = parseTimeToMinutes(input.startTime);
+  const endMin = parseTimeToMinutes(input.endTime);
+  if (startMin === null || endMin === null || endMin <= startMin) return null;
+
+  const date = input.sessionDate.trim();
+  for (const schedule of schedules) {
+    if (schedule.status !== "ACTIVE") continue;
+    if (schedule.weekday !== sessionWeekday) continue;
+    if (date < schedule.startDate) continue;
+    if (schedule.endDate && date > schedule.endDate) continue;
+
+    const schedStart = parseTimeToMinutes(schedule.startTime);
+    const schedEnd = parseTimeToMinutes(schedule.endTime);
+    if (schedStart === null || schedEnd === null) continue;
+
+    if (startMin < schedEnd && endMin > schedStart) {
+      return schedule;
+    }
+  }
+  return null;
 }
 
 export function validateSessionCreateForm(
@@ -98,22 +123,25 @@ export function validateSessionCreateForm(
   if (!input.courseId) {
     errors.course = "Vui lòng chọn khóa học.";
   }
+  if (!input.branchId) {
+    errors.branch = "Vui lòng chọn cơ sở.";
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.sessionDate.trim())) {
     errors.sessionDate = "Vui lòng chọn ngày tập.";
-  }
-  if (input.mode === "preset") {
-    if (!input.courseScheduleId) {
-      errors.schedule = "Vui lòng chọn lịch học.";
-    } else if (input.scheduleWeekday) {
-      const actual = getIsoWeekday(input.sessionDate);
-      if (actual && actual !== input.scheduleWeekday) {
-        errors.sessionDate = `Ngày tập phải rơi vào ${formatWeekdayLabel(input.scheduleWeekday)} hoặc chuyển sang Tùy chỉnh.`;
-      }
-    }
   }
   const duration = computeDurationMinutes(input.startTime, input.endTime);
   if (duration === null) {
     errors.time = "Giờ kết thúc phải lớn hơn giờ bắt đầu.";
+  } else if (input.branchId && input.branchSchedules?.length) {
+    const conflict = findOverlappingBranchSchedule({
+      sessionDate: input.sessionDate,
+      startTime: input.startTime,
+      endTime: input.endTime,
+      branchSchedules: input.branchSchedules,
+    });
+    if (conflict) {
+      errors.time = `Khung giờ trùng với lịch học có sẵn của cơ sở (${toHm(conflict.startTime)} – ${toHm(conflict.endTime)}).`;
+    }
   }
   if (input.coachPersonIds.length === 0) {
     errors.coaches = "Cần chọn ít nhất 1 huấn luyện viên.";
@@ -130,7 +158,8 @@ export function buildSessionCreatePayload(
 ): SessionCreateRequest {
   return {
     courseId: input.courseId as string,
-    courseScheduleId: input.mode === "preset" ? (input.courseScheduleId ?? null) : null,
+    courseScheduleId: null,
+    branchId: input.branchId ?? null,
     sessionDate: input.sessionDate.trim(),
     status: "SCHEDULED",
     startTime: toHm(input.startTime),

@@ -1,4 +1,17 @@
-﻿import type { BranchLocation, BranchStatus } from '../constants/branch.constants';
+﻿import type { ScheduleStatus, Weekday } from '@/features/course/constants/schedule.constants';
+import type { SessionType } from '@/features/training-plan/constants/training-plan.constants';
+import type { BranchLocation, BranchStatus } from '../constants/branch.constants';
+
+export interface BranchCourseScheduleItem {
+  courseScheduleId: string;
+  weekday: Weekday;
+  startTime: string;
+  endTime: string;
+  startDate: string;
+  endDate: string | null;
+  status: ScheduleStatus;
+  sessionType: SessionType;
+}
 
 export interface BranchCreateRequest {
   name: string;
@@ -19,6 +32,7 @@ export interface BranchResponse {
   openedDate: string;
   branchLocation?: BranchLocation;
   status: BranchStatus;
+  courseSchedules?: BranchCourseScheduleItem[];
   createdAt: string;
   updatedAt: string;
 }

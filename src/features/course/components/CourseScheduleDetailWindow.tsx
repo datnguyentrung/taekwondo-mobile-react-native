@@ -1,5 +1,5 @@
-import { ScheduleDetailSheet } from "@/features/class-schedule/components/ScheduleDetailSheet";
-import { WeekdayCodeToLabel, WeekdayLabel, type Weekday } from "@/features/class-schedule/constants/class-schedule.constants";
+import { ScheduleDetailSheet } from "./ScheduleDetailSheet";
+import { WeekdayCodeToLabel, WeekdayLabel, type Weekday } from "../constants/schedule.constants";
 import type { CourseScheduleView } from "@/features/course/domain/course.types";
 
 type Props = {

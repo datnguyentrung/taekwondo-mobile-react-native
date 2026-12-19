@@ -1,11 +1,13 @@
 export { branchApi } from './api/branchApi';
 export type {
+  BranchCourseScheduleItem,
   BranchCreateRequest,
   BranchListParams,
   BranchResponse,
   BranchSimpleResponse,
   BranchUpdateRequest,
 } from './api/branch.dto';
+export { BranchListCard } from './components/BranchListCard';
 export {
   BranchLocationLabel,
   BranchLocationValues,

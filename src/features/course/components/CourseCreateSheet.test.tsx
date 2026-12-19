@@ -117,31 +117,20 @@ jest.mock("@/shared/ui/CancellableLoadingOverlay", () => {
   };
 });
 
-const classSchedule = {
-  scheduleId: "schedule-api-1",
-  branch: {
-    branchId: 1,
-    name: "Cơ sở Trung tâm",
-    address: "Hà Nội",
-    hotline: "0123456789",
-    status: "ACTIVE" as const,
-  },
-  weekday: "MONDAY" as const,
-  location: "INDOOR" as const,
-  status: "ACTIVE" as const,
-  startTime: "18:00:00",
-  endTime: "19:30:00",
+const branch1 = {
+  branchId: 1,
+  name: "Cơ sở Trung tâm",
+  address: "Hà Nội",
+  hotline: "0123456789",
+  status: "OPERATING" as const,
 };
 
-const secondClassSchedule = {
-  ...classSchedule,
-  scheduleId: "schedule-api-2",
-  branch: {
-    ...classSchedule.branch,
-    branchId: 2,
-    name: "Cơ sở Tây Hồ",
-  },
-  weekday: "TUESDAY" as const,
+const branch2 = {
+  branchId: 2,
+  name: "Cơ sở Tây Hồ",
+  address: "Hà Nội",
+  hotline: "0123456789",
+  status: "OPERATING" as const,
 };
 
 const createdCourse = {
@@ -180,12 +169,8 @@ async function fillValidForm(
   await fireEvent.changeText(screen.getByLabelText("Sức chứa tối đa *"), "25");
   await fireEvent.press(screen.getByText("Cơ bản"));
 
-  await fireEvent.press(screen.getByLabelText("Lịch lớp *: Chọn lịch lớp"));
-  await fireEvent.press(
-    screen.getByLabelText(
-      "Cơ sở Trung tâm, Thứ Hai, 18:00 đến 19:30, Phòng tập",
-    ),
-  );
+  await fireEvent.press(screen.getByLabelText("Cơ sở *: Chọn cơ sở"));
+  await fireEvent.press(screen.getByLabelText("Cơ sở Trung tâm, Hà Nội"));
   await fireEvent.press(screen.getByLabelText("Chọn"));
 }
 
@@ -194,7 +179,7 @@ describe("CourseCreateSheet", () => {
     jest.clearAllMocks();
     mockClassSchedulesQuery = {
       data: {
-        content: [classSchedule, secondClassSchedule],
+        content: [branch1, branch2],
         pageNumber: 0,
         pageSize: 200,
         totalElements: 2,
@@ -256,7 +241,10 @@ describe("CourseCreateSheet", () => {
       status: "OPEN",
       courseSchedules: [
         {
-          classScheduleId: "schedule-api-1",
+          branchId: 1,
+          weekday: "MONDAY",
+          startTime: "18:00",
+          endTime: "19:30",
           sessionType: "STANDARD",
           startDate: formatDateYMD(Date.now()),
           endDate: null,
@@ -280,12 +268,8 @@ describe("CourseCreateSheet", () => {
 
     await fireEvent.changeText(screen.getByLabelText("Tên khóa học *"), "Lớp tối");
     await fireEvent.changeText(screen.getByLabelText("Sức chứa tối đa *"), "0");
-    await fireEvent.press(screen.getByLabelText("Lịch lớp *: Chọn lịch lớp"));
-    await fireEvent.press(
-      screen.getByLabelText(
-        "Cơ sở Trung tâm, Thứ Hai, 18:00 đến 19:30, Phòng tập",
-      ),
-    );
+    await fireEvent.press(screen.getByLabelText("Cơ sở *: Chọn cơ sở"));
+    await fireEvent.press(screen.getByLabelText("Cơ sở Trung tâm, Hà Nội"));
     await fireEvent.press(screen.getByLabelText("Chọn"));
 
     expect(
@@ -318,27 +302,29 @@ describe("CourseCreateSheet", () => {
 
     await fillValidForm(screen);
     await fireEvent.press(screen.getByLabelText("Thêm lịch học"));
-    await fireEvent.press(screen.getByLabelText("Lịch lớp *: Chọn lịch lớp"));
-    await fireEvent.press(
-      screen.getByLabelText(
-        "Cơ sở Tây Hồ, Thứ Ba, 18:00 đến 19:30, Phòng tập",
-      ),
-    );
+    await fireEvent.press(screen.getByLabelText("Cơ sở *: Chọn cơ sở"));
+    await fireEvent.press(screen.getByLabelText("Cơ sở Tây Hồ, Hà Nội"));
     await fireEvent.press(screen.getByLabelText("Chọn"));
     await fireEvent.press(screen.getByLabelText("Lưu"));
 
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
     expect(mockCreate.mock.calls[0][0].courseSchedules).toEqual([
       {
-        classScheduleId: "schedule-api-1",
-          sessionType: "STANDARD",
+        branchId: 1,
+        weekday: "MONDAY",
+        startTime: "18:00",
+        endTime: "19:30",
+        sessionType: "STANDARD",
         startDate: formatDateYMD(Date.now()),
         endDate: null,
         status: "ACTIVE",
       },
       {
-        classScheduleId: "schedule-api-2",
-          sessionType: "STANDARD",
+        branchId: 2,
+        weekday: "MONDAY",
+        startTime: "18:00",
+        endTime: "19:30",
+        sessionType: "STANDARD",
         startDate: formatDateYMD(Date.now()),
         endDate: null,
         status: "ACTIVE",
@@ -346,7 +332,7 @@ describe("CourseCreateSheet", () => {
     ]);
   });
 
-  it("automatically creates additional schedules when multiple options are selected in PickerPopover without closing BottomSheetWindow", async () => {
+  it("keeps BottomSheetWindow visible while picking a branch in PickerPopover", async () => {
     const mockCreate = courseApi.create as jest.MockedFunction<typeof courseApi.create>;
     mockCreate.mockResolvedValue(createdCourse);
     const { screen } = await renderSheet();
@@ -359,42 +345,19 @@ describe("CourseCreateSheet", () => {
     await fireEvent.press(screen.getByText("Nâng cao"));
 
     // Open PickerPopover
-    await fireEvent.press(screen.getByLabelText("Lịch lớp *: Chọn lịch lớp"));
+    await fireEvent.press(screen.getByLabelText("Cơ sở *: Chọn cơ sở"));
 
     // BottomSheetWindow "Tạo khóa học" stays visible!
     expect(screen.getByLabelText("Biểu mẫu tạo khóa học")).toBeTruthy();
-    expect(screen.getByLabelText("Danh sách lịch lớp")).toBeTruthy();
+    expect(screen.getByLabelText("Danh sách cơ sở")).toBeTruthy();
 
-    // Select both schedules
-    await fireEvent.press(
-      screen.getByLabelText(
-        "Cơ sở Trung tâm, Thứ Hai, 18:00 đến 19:30, Phòng tập",
-      ),
-    );
-    await fireEvent.press(
-      screen.getByLabelText(
-        "Cơ sở Tây Hồ, Thứ Ba, 18:00 đến 19:30, Phòng tập",
-      ),
-    );
-
-    // Confirm selection with "Chọn" button
+    await fireEvent.press(screen.getByLabelText("Cơ sở Tây Hồ, Hà Nội"));
     await fireEvent.press(screen.getByLabelText("Chọn"));
-
-    // Both schedule cards should now be present in the sheet
-    expect(screen.getByText("Lịch học 1")).toBeTruthy();
-    expect(screen.getByText("Lịch học 2")).toBeTruthy();
-    expect(screen.getByText("Cơ sở Trung tâm · Thứ Hai")).toBeTruthy();
-    expect(screen.getByText("Cơ sở Tây Hồ · Thứ Ba")).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText("Lưu"));
     await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(1));
-    expect(mockCreate.mock.calls[0][0].courseSchedules).toHaveLength(2);
-    expect(mockCreate.mock.calls[0][0].courseSchedules[0].classScheduleId).toBe(
-      "schedule-api-1",
-    );
-    expect(mockCreate.mock.calls[0][0].courseSchedules[1].classScheduleId).toBe(
-      "schedule-api-2",
-    );
+    expect(mockCreate.mock.calls[0][0].courseSchedules).toHaveLength(1);
+    expect(mockCreate.mock.calls[0][0].courseSchedules[0].branchId).toBe(2);
   });
 
   it("aborts an in-flight create silently and keeps the form", async () => {
@@ -447,7 +410,7 @@ describe("CourseCreateSheet", () => {
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
-  it("shows loading, empty and error states for class schedules", async () => {
+  it("shows loading, empty and error states for branches", async () => {
     mockClassSchedulesQuery = {
       data: undefined,
       isLoading: true,
@@ -456,9 +419,9 @@ describe("CourseCreateSheet", () => {
     };
     const loading = await renderSheet();
     await fireEvent.press(
-      loading.screen.getByLabelText("Lịch lớp *: Chọn lịch lớp"),
+      loading.screen.getByLabelText("Cơ sở *: Chọn cơ sở"),
     );
-    expect(loading.screen.getByLabelText("Danh sách lịch lớp")).toBeTruthy();
+    expect(loading.screen.getByLabelText("Danh sách cơ sở")).toBeTruthy();
     await loading.screen.unmount();
 
     mockClassSchedulesQuery = {
@@ -469,9 +432,9 @@ describe("CourseCreateSheet", () => {
     };
     const empty = await renderSheet();
     await fireEvent.press(
-      empty.screen.getByLabelText("Lịch lớp *: Chọn lịch lớp"),
+      empty.screen.getByLabelText("Cơ sở *: Chọn cơ sở"),
     );
-    expect(empty.screen.getByText("Chưa có lịch lớp để lựa chọn.")).toBeTruthy();
+    expect(empty.screen.getByText("Chưa có cơ sở để lựa chọn.")).toBeTruthy();
     await empty.screen.unmount();
 
     mockClassSchedulesQuery = {
@@ -482,10 +445,10 @@ describe("CourseCreateSheet", () => {
     };
     const failed = await renderSheet();
     await fireEvent.press(
-      failed.screen.getByLabelText("Lịch lớp *: Chọn lịch lớp"),
+      failed.screen.getByLabelText("Cơ sở *: Chọn cơ sở"),
     );
     expect(
-      failed.screen.getByText("Không thể tải danh sách lịch lớp."),
+      failed.screen.getByText("Không thể tải danh sách cơ sở."),
     ).toBeTruthy();
     await fireEvent.press(failed.screen.getByLabelText("Thử lại"));
     expect(mockRefetchSchedules).toHaveBeenCalledTimes(1);

@@ -35,7 +35,6 @@ export { default as AnnouncementRecipientsScreen } from "./screens/AnnouncementR
 // Phase 3/4 host-screen helpers.
 export {
   branchTarget,
-  classScheduleTarget,
   classSessionTarget,
   courseScheduleTarget,
   courseTarget,

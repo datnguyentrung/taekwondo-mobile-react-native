@@ -16,21 +16,16 @@ const person = (personId: string, fullName: string) => ({
 
 const schedule = (courseScheduleId: string) => ({
   courseScheduleId,
-  classSchedule: {
-    scheduleId: `class-${courseScheduleId}`,
-    branch: {
-      branchId: 1,
-      name: "Văn Quán",
-      address: "Hà Nội",
-      hotline: "0900000000",
-      status: "OPERATING" as const,
-    },
-    weekday: "MONDAY" as const,
-    location: "INDOOR" as const,
-    status: "ACTIVE" as const,
-    startTime: "18:00:00",
-    endTime: "19:30:00",
+  branch: {
+    branchId: 1,
+    name: "Văn Quán",
+    address: "Hà Nội",
+    hotline: "0900000000",
+    status: "OPERATING" as const,
   },
+  weekday: "MONDAY" as const,
+  startTime: "18:00:00",
+  endTime: "19:30:00",
   startDate: "2026-01-01",
   endDate: null,
   status: "ACTIVE" as const,

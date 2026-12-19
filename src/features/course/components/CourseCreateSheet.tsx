@@ -2,12 +2,12 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Check, Plus, Trash } from "reicon-react-native";
 
-import type { ClassScheduleSimpleResponse } from "@/features/class-schedule/api/class-schedule.dto";
+import type { BranchSimpleResponse } from "@/features/branch/api/branch.dto";
 import {
-  ScheduleLocationLabel,
-  WeekdayCode,
   WeekdayLabel,
-} from "@/features/class-schedule/constants/class-schedule.constants";
+  WeekdayValues,
+  type Weekday,
+} from "../constants/schedule.constants";
 import type {
   CourseCreateRequest,
   CourseResponse,
@@ -45,12 +45,15 @@ import { Colors, effects, radii } from "@/theme";
 
 type CourseScheduleStatus = CourseScheduleUpsertRequest["status"];
 
-type ScheduleDraft = CourseScheduleUpsertRequest & {
+type ScheduleDraft = Omit<CourseScheduleUpsertRequest, "branchId"> & {
   draftId: string;
+  branchId: number | null;
 };
 
 type ScheduleValidation = {
-  classScheduleId?: string;
+  branchId?: string;
+  startTime?: string;
+  endTime?: string;
   startDate?: string;
   endDate?: string;
 };
@@ -77,12 +80,19 @@ const SCHEDULE_STATUS_LABEL: Record<CourseScheduleStatus, string> = {
 function createScheduleDraft(draftId: string): ScheduleDraft {
   return {
     draftId,
-    classScheduleId: "",
+    branchId: null,
+    weekday: "MONDAY",
+    startTime: "18:00",
+    endTime: "19:30",
     startDate: formatDateYMD(Date.now()),
     endDate: null,
     status: "ACTIVE",
     sessionType: "STANDARD",
   };
+}
+
+function isValidTime(value: string): boolean {
+  return /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.test(value.trim());
 }
 
 function isValidDate(value: string): boolean {
@@ -134,8 +144,24 @@ function validateForm(
   for (const schedule of schedules) {
     const errors: ScheduleValidation = {};
 
-    if (!schedule.classScheduleId) {
-      errors.classScheduleId = "Vui lòng chọn lịch lớp.";
+    if (!schedule.branchId) {
+      errors.branchId = "Vui lòng chọn cơ sở.";
+      validation.valid = false;
+    }
+
+    if (!isValidTime(schedule.startTime)) {
+      errors.startTime = "Giờ bắt đầu phải đúng định dạng HH:mm.";
+      validation.valid = false;
+    }
+
+    if (!isValidTime(schedule.endTime)) {
+      errors.endTime = "Giờ kết thúc phải đúng định dạng HH:mm.";
+      validation.valid = false;
+    } else if (
+      isValidTime(schedule.startTime) &&
+      schedule.endTime.trim().slice(0, 5) <= schedule.startTime.trim().slice(0, 5)
+    ) {
+      errors.endTime = "Giờ kết thúc phải sau giờ bắt đầu.";
       validation.valid = false;
     }
 
@@ -164,36 +190,26 @@ function validateForm(
   return validation;
 }
 
-function getScheduleTitle(schedule: ClassScheduleSimpleResponse): string {
-  return `${schedule.branch.name} · ${WeekdayLabel[schedule.weekday]}`;
-}
-
-function formatScheduleTime(time: string): string {
-  return time.slice(0, 5);
-}
-
-function SchedulePickerOption({
-  schedule,
+function BranchPickerOption({
+  branch,
   selected,
   onPress,
 }: {
-  schedule: ClassScheduleSimpleResponse;
+  branch: BranchSimpleResponse;
   selected: boolean;
   onPress: () => void;
 }) {
-  const isActive = schedule.status === "ACTIVE";
-  const locationLabel = schedule.location ? ScheduleLocationLabel[schedule.location] : schedule.branch.address ?? "";
+  const isActive = branch.status === "OPERATING";
 
   return (
     <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={`${schedule.branch.name}, ${WeekdayLabel[schedule.weekday]}, ${formatScheduleTime(schedule.startTime)} đến ${formatScheduleTime(schedule.endTime)}, ${locationLabel}`}
+      accessibilityRole="radio"
+      accessibilityLabel={`${branch.name}${branch.address ? `, ${branch.address}` : ""}`}
       accessibilityHint={
-        isActive ? "Chọn lịch lớp này" : "Lịch lớp hiện không hoạt động"
+        isActive ? "Chọn cơ sở này" : "Cơ sở hiện không hoạt động"
       }
       accessibilityState={{
         disabled: !isActive,
-        checked: isActive && selected,
         selected: isActive && selected,
       }}
       disabled={!isActive}
@@ -206,15 +222,12 @@ function SchedulePickerOption({
       ]}
     >
       <View style={styles.schedulePickerCopy}>
-        <ThemedText type="featureLabel">{schedule.branch.name}</ThemedText>
-        <ThemedText type="bodySmall" style={styles.secondaryText}>
-          {WeekdayLabel[schedule.weekday]} ·{" "}
-          {formatScheduleTime(schedule.startTime)} –{" "}
-          {formatScheduleTime(schedule.endTime)}
-        </ThemedText>
-        <ThemedText type="bodySmall" style={styles.secondaryText}>
-          {locationLabel}
-        </ThemedText>
+        <ThemedText type="featureLabel">{branch.name}</ThemedText>
+        {branch.address ? (
+          <ThemedText type="bodySmall" style={styles.secondaryText}>
+            {branch.address}
+          </ThemedText>
+        ) : null}
       </View>
       <View style={styles.scheduleOptionRight}>
         <View
@@ -233,7 +246,7 @@ function SchedulePickerOption({
                 : styles.scheduleStatusInactiveText
             }
           >
-            {SCHEDULE_STATUS_LABEL[schedule.status]}
+            {isActive ? "Hoạt động" : "Ngừng hoạt động"}
           </ThemedText>
         </View>
         <View
@@ -331,31 +344,22 @@ function CourseCreateSheetComponent({
     createScheduleDraft("schedule-1"),
   ]);
   const [pickerTargetId, setPickerTargetId] = useState<string | null>(null);
-  const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
+  const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const classSchedulesQuery = useCourseCreateOptions(visible);
+  const branchesQuery = useCourseCreateOptions(visible);
 
-  const classSchedules = useMemo(
-    () => classSchedulesQuery.data?.content ?? [],
-    [classSchedulesQuery.data?.content],
+  const branches = useMemo(
+    () => branchesQuery.data?.content ?? [],
+    [branchesQuery.data?.content],
   );
-  const sortedClassSchedules = useMemo(
-    () =>
-      [...classSchedules].sort(
-        (a, b) =>
-          a.branch.name.localeCompare(b.branch.name) ||
-          WeekdayCode[a.weekday] - WeekdayCode[b.weekday] ||
-          a.startTime.localeCompare(b.startTime),
-      ),
-    [classSchedules],
+  const sortedBranches = useMemo(
+    () => [...branches].sort((a, b) => a.name.localeCompare(b.name)),
+    [branches],
   );
-  const classScheduleById = useMemo(
-    () =>
-      new Map(
-        classSchedules.map((schedule) => [schedule.scheduleId, schedule]),
-      ),
-    [classSchedules],
+  const branchById = useMemo(
+    () => new Map(branches.map((branch) => [branch.branchId, branch])),
+    [branches],
   );
 
   const validation = useMemo(
@@ -371,7 +375,7 @@ function CourseCreateSheetComponent({
     setStatus("OPEN");
     setSchedules([createScheduleDraft("schedule-1")]);
     setPickerTargetId(null);
-    setSelectedScheduleIds([]);
+    setSelectedBranchId(null);
   }, []);
 
   useEffect(
@@ -404,70 +408,31 @@ function CourseCreateSheetComponent({
     (draftId: string) => {
       const target = schedules.find((s) => s.draftId === draftId);
       setPickerTargetId(draftId);
-      setSelectedScheduleIds(
-        target?.classScheduleId ? [target.classScheduleId] : [],
-      );
+      setSelectedBranchId(target?.branchId ?? null);
     },
     [schedules],
   );
 
   const handleClosePicker = useCallback(() => {
     setPickerTargetId(null);
-    setSelectedScheduleIds([]);
+    setSelectedBranchId(null);
   }, []);
 
-  const toggleScheduleSelection = useCallback((scheduleId: string) => {
-    setSelectedScheduleIds((current) =>
-      current.includes(scheduleId)
-        ? current.filter((id) => id !== scheduleId)
-        : [...current, scheduleId],
-    );
-  }, []);
-
-  const handleConfirmSchedules = useCallback(() => {
-    if (!pickerTargetId || selectedScheduleIds.length === 0) {
+  const handleConfirmBranch = useCallback(() => {
+    if (!pickerTargetId || !selectedBranchId) {
       handleClosePicker();
       return;
     }
 
-    const [firstId, ...remainingIds] = selectedScheduleIds;
-    const targetDraft = schedules.find((s) => s.draftId === pickerTargetId);
-
-    setSchedules((current) => {
-      let updated = current.map((item) =>
+    setSchedules((current) =>
+      current.map((item) =>
         item.draftId === pickerTargetId
-          ? { ...item, classScheduleId: firstId }
+          ? { ...item, branchId: selectedBranchId }
           : item,
-      );
-
-      const existingScheduleIds = new Set(
-        updated.map((item) => item.classScheduleId).filter(Boolean),
-      );
-
-      for (const extraId of remainingIds) {
-        if (!existingScheduleIds.has(extraId)) {
-          const newDraftId = `schedule-${nextDraftIdRef.current}`;
-          nextDraftIdRef.current += 1;
-          updated = [
-            ...updated,
-            {
-              draftId: newDraftId,
-              classScheduleId: extraId,
-              startDate: targetDraft?.startDate ?? formatDateYMD(Date.now()),
-              endDate: targetDraft?.endDate ?? null,
-              status: targetDraft?.status ?? "ACTIVE",
-              sessionType: targetDraft?.sessionType ?? "STANDARD",
-            },
-          ];
-          existingScheduleIds.add(extraId);
-        }
-      }
-
-      return updated;
-    });
-
+      ),
+    );
     handleClosePicker();
-  }, [handleClosePicker, pickerTargetId, schedules, selectedScheduleIds]);
+  }, [handleClosePicker, pickerTargetId, selectedBranchId]);
 
   const removeSchedule = useCallback((draftId: string) => {
     setSchedules((current) =>
@@ -506,6 +471,9 @@ function CourseCreateSheetComponent({
       status,
       courseSchedules: schedules.map(({ draftId: _draftId, ...schedule }) => ({
         ...schedule,
+        branchId: schedule.branchId as number,
+        startTime: schedule.startTime.trim().slice(0, 5),
+        endTime: schedule.endTime.trim().slice(0, 5),
         endDate: schedule.endDate?.trim() || null,
       })),
     };
@@ -574,50 +542,44 @@ function CourseCreateSheetComponent({
             <PickerPopover
               visible={Boolean(pickerTargetId)}
               useModal={false}
-              title="Chọn lịch lớp"
-              subtitle={
-                selectedScheduleIds.length > 0
-                  ? `Đã chọn ${selectedScheduleIds.length} lịch học`
-                  : "Lịch học khả dụng"
-              }
-              accessibilityLabel="Danh sách lịch lớp"
+              title="Chọn cơ sở"
+              subtitle="Cơ sở hoạt động"
+              accessibilityLabel="Danh sách cơ sở"
               cardStyle={styles.schedulePickerCard}
               onClose={handleClosePicker}
               footer={
                 <AdminButton
                   label="Chọn"
                   variant="primary"
-                  disabled={selectedScheduleIds.length === 0}
-                  onPress={handleConfirmSchedules}
+                  disabled={!selectedBranchId}
+                  onPress={handleConfirmBranch}
                   style={styles.pickerConfirmButton}
                 />
               }
             >
               <View style={styles.pickerContent}>
-                {classSchedulesQuery.isLoading ? (
+                {branchesQuery.isLoading ? (
                   <AdminLoadingState />
-                ) : classSchedulesQuery.error ? (
+                ) : branchesQuery.error ? (
                   <View style={styles.pickerState}>
-                    <AdminEmptyState message="Không thể tải danh sách lịch lớp." />
+                    <AdminEmptyState message="Không thể tải danh sách cơ sở." />
                     <AdminButton
                       label="Thử lại"
                       variant="secondary"
                       onPress={() => {
-                        void classSchedulesQuery.refetch();
+                        void branchesQuery.refetch();
                       }}
                     />
                   </View>
-                ) : classSchedules.length === 0 ? (
-                  <AdminEmptyState message="Chưa có lịch lớp để lựa chọn." />
+                ) : branches.length === 0 ? (
+                  <AdminEmptyState message="Chưa có cơ sở để lựa chọn." />
                 ) : (
-                  sortedClassSchedules.map((schedule) => (
-                    <SchedulePickerOption
-                      key={schedule.scheduleId}
-                      schedule={schedule}
-                      selected={selectedScheduleIds.includes(
-                        schedule.scheduleId,
-                      )}
-                      onPress={() => toggleScheduleSelection(schedule.scheduleId)}
+                  sortedBranches.map((branch) => (
+                    <BranchPickerOption
+                      key={branch.branchId}
+                      branch={branch}
+                      selected={selectedBranchId === branch.branchId}
+                      onPress={() => setSelectedBranchId(branch.branchId)}
                     />
                   ))
                 )}
@@ -731,9 +693,9 @@ function CourseCreateSheetComponent({
 
           {schedules.map((schedule, index) => {
             const errors = validation.schedules[schedule.draftId];
-            const selectedSchedule = classScheduleById.get(
-              schedule.classScheduleId,
-            );
+            const selectedBranch = schedule.branchId
+              ? branchById.get(schedule.branchId)
+              : undefined;
 
             return (
               <View key={schedule.draftId} style={styles.scheduleCard}>
@@ -767,16 +729,61 @@ function CourseCreateSheetComponent({
                 <View style={styles.fieldGroup}>
                   <View style={styles.scheduleCardHeader}><AdminChip label="Bắt buộc" selected={schedule.sessionType==="REQUIRED"} onPress={isSubmitting?undefined:()=>updateSchedule(schedule.draftId,{sessionType:"REQUIRED"})}/><AdminChip label="Tiêu chuẩn" selected={schedule.sessionType==="STANDARD"} onPress={isSubmitting?undefined:()=>updateSchedule(schedule.draftId,{sessionType:"STANDARD"})}/></View>
                   <AdminPickerField
-                    label="Lịch lớp *"
-                    valueLabel={
-                      selectedSchedule
-                        ? getScheduleTitle(selectedSchedule)
-                        : undefined
-                    }
-                    placeholder="Chọn lịch lớp"
+                    label="Cơ sở *"
+                    valueLabel={selectedBranch?.name}
+                    placeholder="Chọn cơ sở"
                     onPress={() => handleOpenPicker(schedule.draftId)}
                   />
-                  <FieldError message={errors?.classScheduleId} />
+                  <FieldError message={errors?.branchId} />
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <ThemedText type="featureLabel">Thứ trong tuần *</ThemedText>
+                  <View style={styles.chipRow}>
+                    {WeekdayValues.map((day) => (
+                      <AdminChip
+                        key={day}
+                        label={WeekdayLabel[day]}
+                        selected={schedule.weekday === day}
+                        onPress={
+                          isSubmitting
+                            ? undefined
+                            : () =>
+                                updateSchedule(schedule.draftId, {
+                                  weekday: day,
+                                })
+                        }
+                      />
+                    ))}
+                  </View>
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <AdminField
+                    label="Giờ bắt đầu *"
+                    placeholder="HH:mm"
+                    value={schedule.startTime}
+                    onChangeText={(value) =>
+                      updateSchedule(schedule.draftId, { startTime: value })
+                    }
+                    editable={!isSubmitting}
+                    keyboardType="numbers-and-punctuation"
+                  />
+                  <FieldError message={errors?.startTime} />
+                </View>
+
+                <View style={styles.fieldGroup}>
+                  <AdminField
+                    label="Giờ kết thúc *"
+                    placeholder="HH:mm"
+                    value={schedule.endTime}
+                    onChangeText={(value) =>
+                      updateSchedule(schedule.draftId, { endTime: value })
+                    }
+                    editable={!isSubmitting}
+                    keyboardType="numbers-and-punctuation"
+                  />
+                  <FieldError message={errors?.endTime} />
                 </View>
 
                 <View style={styles.fieldGroup}>

@@ -26,7 +26,7 @@ import type {
   ScheduleLevel,
   ScheduleLocation,
   Weekday,
-} from "@/features/class-schedule/constants/class-schedule.constants";
+} from "@/features/course/constants/schedule.constants";
 import {
   SessionTypeContract,
   TrialRegistrationStatusContract,
@@ -86,7 +86,7 @@ export function mapStudentAttendanceToHistoryRecord(
   const evaluationStatus = attendance.evaluationStatus ?? "PENDING";
   const studentEnrollment = attendance.studentEnrollment;
   const name = studentEnrollment?.studentPerson?.fullName;
-  const classSchedule = attendance.classSession?.course?.courseSchedules[0]?.classSchedule;
+  const courseSchedule = attendance.classSession?.course?.courseSchedules[0];
 
   return {
     id:
@@ -97,12 +97,12 @@ export function mapStudentAttendanceToHistoryRecord(
     name: name || undefined,
     info: studentEnrollment,
     dateLabel: formatDateDMY(attendance.createdAt),
-    branchLabel: classSchedule?.branch?.name ?? meta.branchLabel,
-    branchId: classSchedule?.branch?.branchId ?? meta.branchId,
+    branchLabel: courseSchedule?.branch?.name ?? meta.branchLabel,
+    branchId: courseSchedule?.branch?.branchId ?? meta.branchId,
     shiftLabel: meta.shiftLabel,
-    weekday: classSchedule?.weekday ?? meta.weekday,
+    weekday: courseSchedule?.weekday ?? meta.weekday,
     scheduleLevel: attendance.classSession?.scheduleLevel ?? meta.scheduleLevel,
-    location: classSchedule?.location ?? meta.location,
+    location: meta.location,
     statusLabel: AttendanceStatusLabel[attendance.attendanceStatus],
     badgeLabel: EvaluationStatusLabel[evaluationStatus],
     noteTitle: "Ghi chú",

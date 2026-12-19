@@ -2,7 +2,7 @@ import type {
   ScheduleLevel,
   ScheduleLocation,
   Weekday,
-} from '@/features/class-schedule/constants/class-schedule.constants';
+} from '@/features/course/constants/schedule.constants';
 import type { CalendarQuarter } from '../../domain/historyDateRange';
 
 export type HistoryFilterState = {

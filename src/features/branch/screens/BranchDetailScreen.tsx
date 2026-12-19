@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Bullhorn, Calendar, SignalStream, Trash6 } from "reicon-react-native";
+import { Bullhorn, SignalStream, Trash6 } from "reicon-react-native";
 
 import {
   AnnouncementHistoryMenuItem,
@@ -13,7 +13,6 @@ import {
   useAnnouncementAction,
 } from "@/features/announcement";
 import { Permission, useCan } from "@/features/authorization";
-import { useBranchClassSchedules } from "@/features/class-schedule/queries/classScheduleQueries";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { resolveDetailTitle } from "@/routes/navigation/utils/screenTitle";
@@ -69,7 +68,6 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
   const canDelete = useCan(Permission.BRANCH_DELETE);
 
   const branchQuery = useBranch(branchId);
-  const schedulesQuery = useBranchClassSchedules(branchId);
   const updateBranch = useUpdateBranch();
   const deleteBranch = useDeleteBranch();
 
@@ -231,7 +229,7 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
         title={headerTitle}
         refreshing={branchQuery.isRefetching}
         onRefresh={() => {
-          void Promise.all([branchQuery.refetch(), schedulesQuery.refetch()]);
+          void branchQuery.refetch();
         }}
         contentContainerStyle={[
           styles.content,
@@ -324,17 +322,6 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
             </AdminCard>
 
             <NavigationMenu>
-              <NavigationMenuItem
-                icon={<Calendar />}
-                iconBox
-                title="Khung giờ học"
-                count={schedulesQuery.data?.totalElements}
-                onPress={() =>
-                  router.push(
-                    `/branches/${branch.branchId}/class-schedules?branchName=${encodeURIComponent(branch.name)}` as Href,
-                  )
-                }
-              />
               <NavigationMenuItem
                 icon={<SignalStream />}
                 iconBox

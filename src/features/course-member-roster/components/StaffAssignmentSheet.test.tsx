@@ -105,12 +105,10 @@ jest.mock("../queries/courseMemberRosterQueries", () => ({
 
 const schedule = {
   courseScheduleId: "schedule-1",
-  classSchedule: {
-    weekday: "MONDAY",
-    startTime: "18:00:00",
-    endTime: "19:30:00",
-    branch: { name: "Văn Quán" },
-  },
+  weekday: "MONDAY",
+  startTime: "18:00:00",
+  endTime: "19:30:00",
+  branch: { name: "Văn Quán" },
   startDate: "2026-10-01",
   endDate: null,
   status: "ACTIVE",

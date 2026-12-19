@@ -209,11 +209,15 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
   const handleToggleScheduleStatus = useCallback((target: CourseScheduleView) => {
     const nextStatus = target.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
     const today = formatDateYMD(Date.now());
+    if (!target.branchId || !target.weekday || !target.startTime || !target.endTime) return;
     void handleScheduleUpdate(
       target,
       {
-        classScheduleId: target.classScheduleId,
-          sessionType: target.sessionType ?? "STANDARD",
+        branchId: target.branchId,
+        weekday: target.weekday as import("@/features/course/constants/schedule.constants").Weekday,
+        startTime: target.startTime.slice(0, 5),
+        endTime: target.endTime.slice(0, 5),
+        sessionType: target.sessionType ?? "STANDARD",
         startDate: target.startDate,
         endDate: nextStatus === "INACTIVE"
           ? target.endDate ?? (target.startDate > today ? target.startDate : today)

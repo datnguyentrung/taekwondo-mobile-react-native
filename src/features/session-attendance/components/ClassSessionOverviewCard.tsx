@@ -20,14 +20,9 @@ export function ClassSessionOverviewCard({
   onManageTrials?: () => void;
 }) {
   const branchName =
-    classSession.course.classSchedule?.branch?.name ?? classSession.course.name;
-  const location = classSession.course.classSchedule?.location;
-  const locationName =
-    location === "OUTDOOR"
-      ? "Sân tập ngoài trời"
-      : location === "INDOOR"
-        ? "Phòng tập trong nhà"
-        : location || null;
+    classSession.course.courseSchedules?.[0]?.branch?.name ??
+    classSession.course.name;
+  const locationName: string | null = null;
   const courseLevel = `Khóa ${
     CourseLevelLabel[classSession.scheduleLevel] ?? classSession.scheduleLevel
   }`;

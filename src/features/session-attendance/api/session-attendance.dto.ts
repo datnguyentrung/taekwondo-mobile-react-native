@@ -6,7 +6,7 @@ import type {
   ScheduleLevel,
   ScheduleLocation,
   Weekday,
-} from "@/features/class-schedule/constants/class-schedule.constants";
+} from "@/features/course/constants/schedule.constants";
 import type {
   CourseStaffAssignmentResponse,
   CourseStaffAssignmentSimpleResponse,
@@ -203,15 +203,14 @@ export interface ClassSessionEvaluationResponse {
       courseId: string;
       name: string;
       level: CourseLevel;
-      classSchedule?: {
+      courseSchedules?: {
         branch?: {
           branchId: number;
           name: string;
         } | null;
         weekday?: number | string | null;
-        location?: string | null;
         status?: string | null;
-      } | null;
+      }[] | null;
     };
     scheduleLevel: CourseLevel;
     sessionDate: string;
