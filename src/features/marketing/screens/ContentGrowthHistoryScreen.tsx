@@ -32,24 +32,9 @@ function directionColor(direction: DeltaDirection): string {
   return Colors.light.textSecondary;
 }
 
-function GrowthHistorySkeleton() {
-  return (
-    <View style={styles.content}>
-      <View style={styles.skeletonTitle} />
-      <View style={styles.skeletonCard} />
-      <View style={styles.skeletonTitle} />
-      <View style={styles.skeletonPillsRow}>
-        {[0, 1, 2, 3].map((idx) => (
-          <View key={idx} style={styles.skeletonPill} />
-        ))}
-      </View>
-      <View style={[styles.skeletonCard, { height: 210 }]} />
-      <View style={styles.skeletonTitle} />
-      <View style={[styles.skeletonCard, { height: 110 }]} />
-      <View style={[styles.skeletonCard, { height: 72 }]} />
-    </View>
-  );
-}
+import {
+  MarketingGrowthHistorySkeleton,
+} from "../components/MarketingSkeletons";
 
 export function ContentGrowthHistoryScreen({
   contentId,
@@ -103,7 +88,7 @@ export function ContentGrowthHistoryScreen({
       contentContainerStyle={styles.scrollContent}
     >
       {isInitialLoading ? (
-        <GrowthHistorySkeleton />
+        <MarketingGrowthHistorySkeleton />
       ) : isInitialError ? (
         <View style={styles.stateBox}>
           <AdminEmptyState message="Không tải được lịch sử tăng trưởng. Vui lòng thử lại." />

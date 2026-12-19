@@ -42,6 +42,8 @@ export type LeadDetail = {
   birthDate: string | null;
   status: LeadStatus;
   assignedUserId: string | null;
+  assignedPersonId?: string | null;
+  assignedPersonName?: string | null;
   nextFollowUpAt: string | null;
   lastContactedAt: string | null;
   note: string | null;
@@ -195,6 +197,22 @@ export async function updateLead(
   payload: UpdateLeadPayload,
 ): Promise<LeadDetail> {
   const { data } = await apiClient.put<LeadDetail>(`/leads/${leadId}`, payload);
+  return data;
+}
+
+export type AssignLeadPayload = {
+  assignedUserId: string;
+  assignedPersonId: string;
+};
+
+export async function assignLead(
+  leadId: string,
+  payload: AssignLeadPayload,
+): Promise<LeadDetail> {
+  const { data } = await apiClient.patch<LeadDetail>(
+    `/leads/${leadId}/assignee`,
+    payload,
+  );
   return data;
 }
 

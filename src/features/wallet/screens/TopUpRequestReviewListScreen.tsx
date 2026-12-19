@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { WalletListSkeleton } from '../components/WalletSkeletons';
 
 import { Permission, useCan } from '@/features/authorization';
 import { asHref } from '@/features/student-commerce/utils/studentCommerceUtils';
@@ -29,7 +30,7 @@ export function TopUpRequestReviewListScreen() {
   return (
     <StackScreenLayout title="Duyệt nạp tiền">
       <View style={styles.content}>
-        {requests.isLoading ? <ActivityIndicator size="large" color={Colors.light.primary} /> : null}
+        {requests.isLoading ? <WalletListSkeleton count={4} /> : null}
         {requests.isError ? (
           <View style={styles.center}>
             <ThemedText type="bodySmall" style={styles.text}>Không thể tải danh sách yêu cầu.</ThemedText>

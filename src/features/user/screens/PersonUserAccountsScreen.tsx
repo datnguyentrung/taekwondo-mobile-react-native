@@ -8,9 +8,9 @@ import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
   AdminEmptyState,
-  AdminLoadingState,
   AdminSectionHeader,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { UserDetailSkeleton, UserListSkeleton } from "../components/UserSkeletons";
 import { groupPersonUserAccounts } from "../domain/personUserAccounts";
 import { UserAccountRow, userAdminStyles } from "../components/UserAdministrationPrimitives";
 
@@ -35,7 +35,7 @@ export function PersonUserAccountsScreen({
     return (
       <StackScreenLayout title={title}>
         <View style={styles.content}>
-          <AdminLoadingState />
+          <UserDetailSkeleton />
         </View>
       </StackScreenLayout>
     );
@@ -60,7 +60,7 @@ export function PersonUserAccountsScreen({
       <View style={styles.content}>
         <AdminSectionHeader title={`${accounts.length} tài khoản người dùng`} />
         {links.isPending ? (
-          <AdminLoadingState />
+          <UserListSkeleton count={3} />
         ) : links.isError ? (
           <AdminEmptyState message="Không thể tải tài khoản người dùng." />
         ) : accounts.length === 0 ? (

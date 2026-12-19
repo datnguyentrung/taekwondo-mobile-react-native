@@ -343,7 +343,6 @@ export default function AnnouncementDetailScreen({
           <NavigationMenu>
             <NavigationMenuItem
               icon={<Users />}
-              iconBox
               title="Danh sách người nhận"
               onPress={() =>
                 router.push(announcementRecipientsHref(detail.announcementId))
@@ -351,7 +350,6 @@ export default function AnnouncementDetailScreen({
             />
             <NavigationMenuItem
               icon={<Bullhorn />}
-              iconBox
               title="Xem người chưa đọc"
               count={stats.unreadRecipientCount}
               onPress={() =>

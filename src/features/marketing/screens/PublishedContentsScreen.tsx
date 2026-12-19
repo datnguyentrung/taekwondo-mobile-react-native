@@ -33,6 +33,7 @@ import type {
   MarketingTimePeriod,
 } from "../domain/marketing.types";
 import { useMarketingStore } from "../store/marketing.store";
+import { MarketingContentSkeleton } from "../components/MarketingSkeletons";
 
 type ContentSortFilter = "all" | "high" | "latest";
 
@@ -122,7 +123,9 @@ export function PublishedContentsScreen() {
         }
         contentContainerStyle={styles.scrollContent}
       >
-        {filteredContents.length === 0 ? (
+        {isLoading && filteredContents.length === 0 ? (
+          <MarketingContentSkeleton />
+        ) : filteredContents.length === 0 ? (
           <AdminEmptyState message="Chưa có nội dung nào phù hợp bộ lọc." />
         ) : (
           <View style={styles.contentList}>

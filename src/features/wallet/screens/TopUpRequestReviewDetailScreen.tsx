@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { WalletDetailSkeleton } from '../components/WalletSkeletons';
 
 import { Permission, useCan } from '@/features/authorization';
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
@@ -74,10 +75,8 @@ export function TopUpRequestReviewDetailScreen({ requestId }: { requestId?: stri
 
   if (requestQuery.isLoading) {
     return (
-      <StackScreenLayout title="Chi tiết yêu cầu" contentContainerStyle={styles.scrollCenter}>
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.light.primary} />
-        </View>
+      <StackScreenLayout title="Chi tiết yêu cầu" contentContainerStyle={styles.content}>
+        <WalletDetailSkeleton />
       </StackScreenLayout>
     );
   }

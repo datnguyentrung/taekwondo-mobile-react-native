@@ -51,7 +51,6 @@ export function AnnouncementHistoryMenuItem({
   const item = (
     <NavigationMenuItem
       icon={<Bullhorn />}
-      iconBox
       title={title}
       showDivider={showDivider}
       onPress={() =>

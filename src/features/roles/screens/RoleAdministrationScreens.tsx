@@ -5,16 +5,10 @@ import { Trash6 } from "reicon-react-native";
 
 import { Permission, useCan } from "@/features/authorization";
 import { PermissionsTabContent } from "@/features/permissions";
-import type {
-  PermissionSimpleResponse,
-} from "@/features/permissions/api/permission.dto";
+import type { PermissionSimpleResponse } from "@/features/permissions/api/permission.dto";
 import { groupPermissions } from "@/features/permissions/domain/permissionViewModel";
 import { usePermissionsCatalog } from "@/features/permissions/queries/permissionQueries";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { AppIcon } from "@/shared/ui/AppIcon";
-import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
-import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
-import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import {
   AdminButton,
   AdminCard,
@@ -22,7 +16,6 @@ import {
   AdminEmptyState,
   AdminField,
   AdminInfoBanner,
-  AdminIntro,
   AdminListRow,
   AdminLoadingState,
   AdminSearchField,
@@ -30,6 +23,10 @@ import {
   AdminTabs,
   adminStyles,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { AppIcon } from "@/shared/ui/AppIcon";
+import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
+import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
+import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import { containsSearch } from "@/shared/utils/string";
@@ -119,12 +116,11 @@ export function RoleListScreen({
           value={activeTab}
           onChange={(value) => setActiveTab(value as "roles" | "permissions")}
         />
-        <AdminIntro>
-          {activeTab === "roles"
-            ? "Quản lý vai trò và tập quyền truy cập trong hệ thống."
-            : "Danh mục quyền kỹ thuật được dùng để cấu hình các vai trò."}
-        </AdminIntro>
-        {activeTab === "roles" ? <RolesTabContent /> : <PermissionsTabContent />}
+        {activeTab === "roles" ? (
+          <RolesTabContent />
+        ) : (
+          <PermissionsTabContent />
+        )}
       </View>
     </StackScreenLayout>
   );
@@ -527,7 +523,7 @@ export function RoleEditScreen() {
 
 function RolePermissionsForm({
   role,
-  catalog
+  catalog,
 }: {
   role: RoleResponse;
   catalog: PermissionSimpleResponse[];
@@ -594,7 +590,11 @@ function RolePermissionsForm({
                 key={permission.code}
                 label={permission.action}
                 selected={selected.includes(permission.code)}
-                onPress={role.code === 'SUPER_ADMIN' ? () => {} : () => toggle(permission.code)}
+                onPress={
+                  role.code === "SUPER_ADMIN"
+                    ? () => {}
+                    : () => toggle(permission.code)
+                }
               />
             ))}
           </View>
@@ -607,7 +607,7 @@ function RolePermissionsForm({
           onPress={() => setSelected(initialCodes)}
           style={adminStyles.grow}
         />
-        {role.code !== 'SUPER_ADMIN' ? (
+        {role.code !== "SUPER_ADMIN" ? (
           <AdminButton
             label="Lưu phân quyền"
             loading={save.isPending}

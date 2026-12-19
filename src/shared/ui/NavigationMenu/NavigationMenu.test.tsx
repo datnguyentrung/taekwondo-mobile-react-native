@@ -33,7 +33,6 @@ describe("NavigationMenu", () => {
       <NavigationMenu>
         <NavigationMenuItem
           icon={<NoteText />}
-          iconBox
           title="Giao dịch gần đây"
           subtitle="Xem lịch sử thu chi của ví"
         />

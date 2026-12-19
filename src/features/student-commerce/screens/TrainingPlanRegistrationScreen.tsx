@@ -2,6 +2,7 @@ import { isScheduleSelectionValid, buildRecurringSchedules } from "@/features/tr
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { SkeletonList } from "@/shared/ui/skeleton";
 import {
   Calendar,
   ChevronDown,
@@ -757,12 +758,7 @@ function PickerSheetState({
 }) {
   if (loading)
     return (
-      <View style={styles.sheetState}>
-        <ActivityIndicator color={Colors.light.primary} />
-        <ThemedText type="bodySmall" style={styles.helper}>
-          Đang tải…
-        </ThemedText>
-      </View>
+      <SkeletonList count={4} gap={10} />
     );
   if (error)
     return (

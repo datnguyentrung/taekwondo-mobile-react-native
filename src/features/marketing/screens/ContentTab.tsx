@@ -38,6 +38,7 @@ import {
   MarketingSectionHeader,
   formatCompactVi,
 } from "../components/MarketingPrimitives";
+import { MarketingContentSkeleton } from "../components/MarketingSkeletons";
 
 export function ContentTab({
   filterSheetOpen,
@@ -48,6 +49,7 @@ export function ContentTab({
 }) {
   const router = useRouter();
   const contents = useMarketingStore((s) => s.contents);
+  const isContentsLoading = useMarketingStore((s) => s.isLoading);
   const dashboard = useMarketingOverview({ period: "this_month" });
   const weeklyData = dashboard.weekly.data;
   const weeklyGoal = weeklyData?.kpi.find(
@@ -102,6 +104,10 @@ export function ContentTab({
     });
   }, [contents]);
   const maxPlatformViews = Math.max(...platformSummary.map((p) => p.views??0), 1);
+
+  if (isContentsLoading && contents.length === 0) {
+    return <MarketingContentSkeleton />;
+  }
 
   return (
     <View style={styles.container}>

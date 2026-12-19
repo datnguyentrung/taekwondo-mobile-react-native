@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { SkeletonList } from "@/shared/ui/skeleton";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -75,7 +75,7 @@ export default function BeltExamPublishScreen() {
         ) : null}
 
         {isLoading ? (
-          <ActivityIndicator color={Colors.light.primary} />
+          <SkeletonList count={4} gap={10} />
         ) : isError ? (
           <ThemedText onPress={() => void refetch()} style={styles.errorText}>
             Không tải được danh sách kỳ thi. Chạm để thử lại.

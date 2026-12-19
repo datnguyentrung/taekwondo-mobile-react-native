@@ -19,9 +19,10 @@ import {
 import { Colors, Spacing } from "@/theme";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Bullhorn, Trash6 } from "reicon-react-native";
 import { TrainingPlanFormSheet } from "../components/TrainingPlanFormSheet";
+import { TrainingPlanDetailSkeleton } from "../components/TrainingPlanSkeletons";
 import {
   useDeleteTrainingPlan,
   useTrainingPlan,
@@ -63,7 +64,7 @@ export function TrainingPlanDetailScreen() {
     return (
       <StackScreenLayout title="Chi tiết gói học">
         <View style={styles.content}>
-          <ActivityIndicator color={Colors.light.primary} />
+          <TrainingPlanDetailSkeleton />
         </View>
       </StackScreenLayout>
     );

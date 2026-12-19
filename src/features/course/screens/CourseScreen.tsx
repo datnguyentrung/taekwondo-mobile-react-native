@@ -1,5 +1,5 @@
 import { useNetworkState } from "expo-network";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -17,6 +17,7 @@ import { usePersonCoursePurchaseHistory } from "@/features/course-purchase/queri
 import type { CourseResponse } from "@/features/course/api/course.dto";
 import { CourseCatalogSearchField } from "@/features/course/components/CourseCatalogSearchField";
 import { CourseCreateSheet } from "@/features/course/components/CourseCreateSheet";
+import { CourseLevelGroupSection } from "@/features/course/components/CourseLevelGroupSection";
 import {
   CourseCatalogListSkeleton,
   MyCoursePurchaseListSkeleton,
@@ -24,8 +25,10 @@ import {
 import { MyCoursePurchaseGroupCard } from "@/features/course/components/MyCoursePurchaseGroupCard";
 import type { CourseCatalogTab } from "@/features/course/domain/course.types";
 import { useCourseCatalog } from "@/features/course/queries/courseCatalogQueries";
-import { COURSE_CATALOG_TABS } from "@/features/course/utils/courseCatalogViewModel";
-import { CourseCatalogCard } from "@/features/student-commerce/components/StudentCommercePrimitives";
+import {
+  COURSE_CATALOG_TABS,
+  groupCoursesByLevel,
+} from "@/features/course/utils/courseCatalogViewModel";
 import { asHref } from "@/features/student-commerce/utils/studentCommerceUtils";
 import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infiniteList.config";
 import { useShortListPrefetch } from "@/infrastructure/query/useShortListPrefetch";
@@ -104,36 +107,11 @@ export function CourseCatalogScreen({
   const {
     courses,
     registerCreatedCourse,
-    isStale: isCatalogStale,
-    isFetching: isCatalogFetching,
-    refetch: refetchCatalog,
   } = coursesQuery;
 
-  const focusRef = useRef({
-    isMyCoursesMode,
-    isCatalogStale,
-    isCatalogFetching,
-    refetchCatalog,
-  });
-  focusRef.current = {
-    isMyCoursesMode,
-    isCatalogStale,
-    isCatalogFetching,
-    refetchCatalog,
-  };
-
-  useFocusEffect(
-    useCallback(() => {
-      const {
-        isMyCoursesMode: myCourses,
-        isCatalogStale: stale,
-        isCatalogFetching: fetching,
-        refetchCatalog: refetch,
-      } = focusRef.current;
-      if (!myCourses && stale && !fetching) {
-        void refetch();
-      }
-    }, []),
+  const groupedCourses = useMemo(
+    () => groupCoursesByLevel(courses),
+    [courses],
   );
 
   const myPurchasesQuery = usePersonCoursePurchaseHistory(
@@ -408,12 +386,14 @@ export function CourseCatalogScreen({
           />
         ) : (
           <FlatList
-            data={courses}
-            keyExtractor={(course) => course.courseId}
+            data={groupedCourses}
+            keyExtractor={(group) => group.key}
             renderItem={({ item }) => (
-              <CourseCatalogCard
-                course={item}
-                onPress={() => router.push(asHref(`/courses/${item.courseId}`))}
+              <CourseLevelGroupSection
+                group={item}
+                onPressCourse={(course) =>
+                  router.push(asHref(`/courses/${course.courseId}`))
+                }
               />
             )}
             showsVerticalScrollIndicator={false}

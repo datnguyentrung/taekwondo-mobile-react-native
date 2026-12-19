@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Layers, NoteText } from "reicon-react-native";
 import { type Href, useRouter } from "expo-router";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { WalletDetailSkeleton } from "../components/WalletSkeletons";
 
 import { BeltLabel, PersonStatusLabel } from "@/features/person";
 import { WalletBalanceCard, type StudentSummaryView } from "@/features/student-commerce";
@@ -69,8 +70,8 @@ function WalletOverview({ studentCode, context }: WalletOverviewProps) {
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.light.primary} />
+        <View style={styles.content}>
+          <WalletDetailSkeleton />
         </View>
       </StackScreenLayout>
     );

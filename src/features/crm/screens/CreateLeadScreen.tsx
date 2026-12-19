@@ -18,11 +18,11 @@ import {
   AdminEmptyState,
   AdminField,
   AdminListRow,
-  AdminLoadingState,
   AdminPickerField,
   AdminPickerSheet,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { LeadDetailSkeleton } from "@/features/crm/components/CrmSkeletons";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { useToast } from "@/shared/ui/Toast";
@@ -123,8 +123,8 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
 
   const referrersQuery = useUsers(
     debouncedReferrerSearch.trim()
-      ? { search: debouncedReferrerSearch.trim(), page: 0, size: 20 }
-      : { page: 0, size: 20 },
+      ? { search: debouncedReferrerSearch.trim() }
+      : undefined,
   );
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -172,7 +172,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
         ? {
             userId: lead.referredByUserId,
             displayName:
-              referrersQuery.data?.content.find(
+              referrersQuery.items.find(
                 (u) => u.userId === lead.referredByUserId,
               )?.persons?.[0]?.fullName ??
               (lead.referredByUserId === currentUser?.userId
@@ -187,7 +187,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
         ? {
             personId: lead.referredByPersonId,
             fullName:
-              referrersQuery.data?.content
+              referrersQuery.items
                 .find((u) => u.userId === lead.referredByUserId)
                 ?.persons?.find((p) => p.personId === lead.referredByPersonId)
                 ?.fullName ?? lead.referredByPersonId,
@@ -352,7 +352,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
       >
         {isEditing && detailQuery.isLoading ? (
           <View style={styles.content}>
-            <AdminLoadingState />
+            <LeadDetailSkeleton />
           </View>
         ) : (
         <View style={styles.content}>
@@ -491,12 +491,12 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
             onChangeText={setReferrerSearch}
             placeholder="Tìm theo tên hoặc SĐT..."
           />
-          {referrersQuery.isLoading ? (
+          {referrersQuery.isInitialLoading ? (
             <ActivityIndicator color={Colors.light.primary} />
-          ) : (referrersQuery.data?.content ?? []).length === 0 ? (
+          ) : referrersQuery.items.length === 0 ? (
             <AdminEmptyState message="Không tìm thấy người dùng" />
           ) : (
-            (referrersQuery.data?.content ?? []).map((item) => {
+            referrersQuery.items.map((item) => {
               const displayName =
                 item.persons?.[0]?.fullName ?? item.phoneNumber;
               return (
@@ -562,7 +562,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
         visible={referrerPersonPickerOpen}
         title="Chọn hồ sơ người giới thiệu"
         options={(
-          referrersQuery.data?.content.find(
+          referrersQuery.items.find(
             (u) => u.userId === referrer?.userId,
           )?.persons ?? []
         ).map((p) => ({
@@ -571,7 +571,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
         }))}
         selectedValue={referrerPerson?.personId}
         onSelect={(personId) => {
-          const matched = referrersQuery.data?.content
+          const matched = referrersQuery.items
             .find((u) => u.userId === referrer?.userId)
             ?.persons?.find((p) => p.personId === personId);
           setReferrerPerson(

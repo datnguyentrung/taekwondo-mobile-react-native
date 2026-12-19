@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
-import { AdminEmptyState, AdminLoadingState } from '@/shared/ui/admin/AdministrationPrimitives';
+import { AdminEmptyState } from '@/shared/ui/admin/AdministrationPrimitives';
+import { WalletListSkeleton } from '@/features/wallet/components/WalletSkeletons';
 import { PrimaryActionButton, SurfaceCard } from '@/shared/ui/commerce/CommercePrimitives';
 import { InfiniteListFooter } from '@/shared/ui/InfiniteListFooter';
 import { ThemedText } from '@/shared/ui/ThemedText';
@@ -37,7 +38,7 @@ export function PendingTopUpRequestsScreen({ studentCode, context = 'admin-stude
         contentContainerStyle={styles.content}
         alwaysBounceVertical
         refreshControl={<RefreshControl refreshing={requests.isRefreshing || person.isRefetching} onRefresh={() => void refresh()} tintColor={Colors.light.primary} colors={[Colors.light.primary]} />}
-        ListEmptyComponent={loading ? <AdminLoadingState /> : failed || !person.data ? <View style={styles.state}>
+        ListEmptyComponent={loading ? <WalletListSkeleton count={4} /> : failed || !person.data ? <View style={styles.state}>
           <AdminEmptyState message="Không thể tải yêu cầu chờ duyệt." />
           <PrimaryActionButton title="Thử lại" onPress={() => void refresh()} />
         </View> : <AdminEmptyState message="Không có yêu cầu đang chờ duyệt." />}

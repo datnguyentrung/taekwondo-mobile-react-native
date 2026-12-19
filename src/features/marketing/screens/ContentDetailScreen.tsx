@@ -3,6 +3,7 @@ import { useCan } from "@/features/authorization/hooks/useAccess";
 import { AdminButton } from "@/shared/ui/admin/AdministrationPrimitives";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Image, Linking, Pressable, StyleSheet, View } from "react-native";
+import { MarketingDetailSkeleton } from "../components/MarketingSkeletons";
 import { ArrowRightUp, ChevronRight, Trash6, User, VideoPlay } from "reicon-react-native";
 import { formatSyncReason, remainingSyncSeconds } from "../domain/manualSync";
 import { useRouter, type Href } from "expo-router";
@@ -83,14 +84,17 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
         title="Chi tiết nội dung"
         onRefresh={refresh}
         refreshing={refreshing}
+        contentContainerStyle={styles.scrollContent}
       >
-        <ThemedText type="bodySmall">
-          {data.detail.isPending
-            ? "Đang tải nội dung…"
-            : data.detail.isError
+        {data.detail.isPending ? (
+          <MarketingDetailSkeleton />
+        ) : (
+          <ThemedText type="bodySmall">
+            {data.detail.isError
               ? "Không thể tải nội dung. Kéo xuống để thử lại."
               : "Không tìm thấy nội dung."}
-        </ThemedText>
+          </ThemedText>
+        )}
       </StackScreenLayout>
     );
   }

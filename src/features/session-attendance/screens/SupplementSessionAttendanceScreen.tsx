@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { Check, ChevronRight, Plus, User } from "reicon-react-native";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { AttendanceListSkeleton } from "../components/SessionAttendanceSkeletons";
 
 import type { TrialRegistrationStatus } from "@/contract/java-enums";
 import { Permission, useCan } from "@/features/authorization";
@@ -441,9 +442,7 @@ export function SupplementSessionAttendanceScreen({
             />
 
             {calendarSessionsQuery.isFetching && groupedSessions.length === 0 ? (
-              <View style={styles.sessionSheetState}>
-                <ActivityIndicator size="small" color={Colors.light.primary} />
-              </View>
+              <AttendanceListSkeleton count={3} />
             ) : groupedSessions.length === 0 ? (
               <View style={styles.sessionSheetState}>
                 <ThemedText type="bodySmall" style={styles.personCode}>

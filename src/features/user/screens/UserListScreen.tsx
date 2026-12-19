@@ -1,106 +1,87 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
-import { useDebounce } from "@/shared/hooks/useDebounce";
 import {
-  AdminChip,
-  AdminEmptyState,
-  AdminIntro,
-  AdminLoadingState,
-  AdminSearchField,
+  UnderlineTabs,
+  type UnderlineTabItem,
+} from "@/shared/ui/UnderlineTabs";
+import {
+  AdminAddIconButton,
   AdminSectionHeader,
-  adminStyles,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import type { UserSimpleResponse } from "../api/user.dto";
-import { UserAccountRow, userAdminStyles } from "../components/UserAdministrationPrimitives";
-import type { UserStatus } from "../constants/user.constants";
+import { UserAccountList } from "../components/UserAccountList";
+import { UserStatusLabel, type UserStatus } from "../constants/user.constants";
 import { useUsers } from "../queries/userQueries";
 
 import { navigate } from "./userAdministrationShared";
 
+type UserListTabStatus = "PENDING" | "ACTIVE" | "DISABLED";
+
+const USER_STATUS_TABS: readonly { value: UserListTabStatus; label: string }[] = [
+  { value: "PENDING", label: UserStatusLabel.PENDING },
+  { value: "ACTIVE", label: UserStatusLabel.ACTIVE },
+  { value: "DISABLED", label: UserStatusLabel.DISABLED },
+];
+
 export function UserListScreen() {
   const router = useRouter();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<"ALL" | UserStatus>("ALL");
+  const [status, setStatus] = useState<UserListTabStatus>("ACTIVE");
 
-  const debouncedSearch = useDebounce(search.trim(), 400);
-  const queryParams = useMemo(
-    () => (debouncedSearch ? { search: debouncedSearch } : undefined),
-    [debouncedSearch],
-  );
-  const users = useUsers(queryParams);
-  const { refreshing, onRefresh } = useScreenRefresh([users]);
+  const pendingUsers = useUsers({ status: "PENDING" as UserStatus });
 
-  const visible = (users.data?.content ?? []).filter(
-    (user: UserSimpleResponse) =>
-      status === "ALL" || user.status === status,
+  const tabOptions = useMemo<UnderlineTabItem<UserListTabStatus>[]>(
+    () =>
+      USER_STATUS_TABS.map((tab) => ({
+        value: tab.value,
+        label: tab.label,
+        count:
+          tab.value === "PENDING" && !pendingUsers.isInitialLoading
+            ? pendingUsers.totalElements
+            : undefined,
+      })),
+    [pendingUsers.isInitialLoading, pendingUsers.totalElements],
   );
 
   return (
     <StackScreenLayout
       title="Người dùng"
-      refreshing={refreshing}
-      onRefresh={onRefresh}
+      scrollEnabled={false}
+      refreshEnabled={false}
     >
-      <View style={styles.content}>
-        <AdminIntro>
-          Quản lý tài khoản, hồ sơ liên kết và vai trò truy cập.
-        </AdminIntro>
-        <AdminSearchField
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Tìm số điện thoại hoặc tên hồ sơ"
-        />
-        <View style={adminStyles.chips}>
-          <AdminChip
-            label="Tất cả"
-            selected={status === "ALL"}
-            onPress={() => setStatus("ALL")}
+      <UserAccountList
+        status={status}
+        showAvatar={false}
+        showStatus={false}
+        onSelectUser={(user) => navigate(router, `/admin/users/${user.userId}`)}
+        contentContainerStyle={styles.listContent}
+        headerTop={
+          <UnderlineTabs
+            testID="user-status-tabs"
+            items={tabOptions}
+            value={status}
+            onChange={setStatus}
           />
-          <AdminChip
-            label="Hoạt động"
-            selected={status === "ACTIVE"}
-            onPress={() => setStatus("ACTIVE")}
+        }
+        searchRightAction={
+          <AdminAddIconButton
+            accessibilityLabel="Tạo người dùng"
+            onPress={() => navigate(router, "/admin/users/create")}
           />
-          <AdminChip
-            label="Chờ kích hoạt"
-            selected={status === "PENDING"}
-            onPress={() => setStatus("PENDING")}
-          />
-        </View>
-        <AdminSectionHeader
-          title={`${users.data?.totalElements ?? 0} người dùng`}
-          actionLabel="Tạo người dùng"
-          onAction={() => navigate(router, "/admin/users/create")}
-        />
-        {users.isPending ? (
-          <AdminLoadingState />
-        ) : visible.length === 0 ? (
-          <AdminEmptyState message="Không tìm thấy người dùng phù hợp" />
-        ) : (
-          <View style={userAdminStyles.list}>
-            {visible.map((user: UserSimpleResponse) => (
-              <UserAccountRow
-                key={user.userId}
-                user={user}
-                onPress={() => navigate(router, `/admin/users/${user.userId}`)}
-              />
-            ))}
-          </View>
+        }
+        headerBottom={(totalElements) => (
+          <AdminSectionHeader title={`${totalElements} người dùng`} />
         )}
-      </View>
+      />
     </StackScreenLayout>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    paddingTop: 16,
-    paddingHorizontal: 20,
+  listContent: {
+    paddingTop: 12,
+    paddingHorizontal: 16,
     paddingBottom: 32,
-    gap: 20,
   },
 });

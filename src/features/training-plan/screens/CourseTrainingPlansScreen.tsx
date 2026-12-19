@@ -16,6 +16,7 @@ import {
   useTrainingPlanCourseCatalog,
 } from "../queries/trainingPlanQueries";
 import { TrainingPlanFormSheet } from "../components/TrainingPlanFormSheet";
+import { TrainingPlanListSkeleton } from "../components/TrainingPlanSkeletons";
 import { PlanCard } from "../components/PlanCard";
 
 export function CourseTrainingPlansScreen() {
@@ -57,7 +58,7 @@ export function CourseTrainingPlansScreen() {
           ]}
         >
           {query.isPending ? (
-            <ThemedText type="bodySmall">Đang tải...</ThemedText>
+            <TrainingPlanListSkeleton count={3} />
           ) : query.isError ? (
             <AdminButton label="Thử lại" onPress={() => void query.refetch()} />
           ) : !query.data?.length ? (

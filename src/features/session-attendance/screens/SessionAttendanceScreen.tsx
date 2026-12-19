@@ -22,6 +22,7 @@ import { useToast } from "@/shared/ui/Toast/ToastProvider";
 import { Colors, activeEffect, effects, radii } from "@/theme";
 
 import type { EvaluationStudent } from "../api/session-attendance.dto";
+import { AttendanceSessionSkeleton } from "../components/SessionAttendanceSkeletons";
 import { AttendanceToolbar } from "../components/AttendanceToolbar";
 import { ClassSessionOverviewCard } from "../components/ClassSessionOverviewCard";
 import { EvaluationNoteSheet } from "../components/EvaluationNoteSheet";
@@ -192,11 +193,8 @@ export function SessionAttendanceScreen({
           </ThemedText>
         </View>
       ) : isLoading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={Colors.light.primary} />
-          <ThemedText type="bodySmall" style={styles.loadingText}>
-            Đang tải dữ liệu buổi tập...
-          </ThemedText>
+        <View style={styles.skeletonWrap}>
+          <AttendanceSessionSkeleton />
         </View>
       ) : isError || !data ? (
         <View style={styles.centerBox}>
@@ -360,6 +358,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 16,
     gap: 12,
+  },
+  skeletonWrap: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
   loadingText: { color: Colors.light.textSecondary, textAlign: "center" },
   emptyTitle: {

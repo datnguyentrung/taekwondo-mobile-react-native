@@ -40,7 +40,7 @@ export function CoachListScreen() {
   const router = useRouter();
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<CoachListTab>("all");
+  const [activeTab, setActiveTab] = useState<CoachListTab>("active");
 
   const [filters, setFilters] =
     useState<CoachMultiFilterState>(emptyCoachFilters);

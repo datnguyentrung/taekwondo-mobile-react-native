@@ -21,8 +21,8 @@ import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
   AdminEmptyState,
-  AdminLoadingState,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { CourseScheduleListSkeleton } from "@/features/course/components/CourseSkeletons";
 import {
   FloatingActionBar,
   type FloatingActionItem,
@@ -174,7 +174,7 @@ export function CourseScheduleEditScreen({
         ]}
       >
         {query.isPending && !schedule ? (
-          <AdminLoadingState />
+          <CourseScheduleListSkeleton count={2} />
         ) : !schedule ? (
           <AdminEmptyState message="Không tìm thấy lịch học." />
         ) : (

@@ -12,8 +12,14 @@ import type {
 } from './user.dto';
 
 export const userApi = {
-  async list(params?: UserListParams): Promise<PageResponse<UserSimpleResponse>> {
-    const response = await javaApi.get<PageResponse<UserSimpleResponse>>('/users', { params });
+  async list(
+    params?: UserListParams,
+    signal?: AbortSignal,
+  ): Promise<PageResponse<UserSimpleResponse>> {
+    const response = await javaApi.get<PageResponse<UserSimpleResponse>>('/users', {
+      params,
+      signal,
+    });
     return response.data;
   },
   async get(userId: string): Promise<UserDetail> {

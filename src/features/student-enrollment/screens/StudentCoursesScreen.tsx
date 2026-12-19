@@ -36,9 +36,9 @@ import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import {
   AdminAddIconButton,
   AdminEmptyState,
-  AdminLoadingState,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { CourseScheduleListSkeleton } from "@/features/course/components/CourseSkeletons";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
 import {
   FilterSheetActions,
@@ -448,7 +448,7 @@ export function StudentCoursesScreen({
           }
           ListEmptyComponent={
             query.isInitialLoading ? (
-              <AdminLoadingState />
+              <CourseScheduleListSkeleton count={4} />
             ) : (
               <AdminEmptyState
                 message={

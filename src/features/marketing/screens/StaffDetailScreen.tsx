@@ -15,6 +15,7 @@ import { ThemedText } from '@/shared/ui/ThemedText';
 import { UserAvatar } from '@/shared/ui/UserAvatar';
 import { Colors, hexToRgba, radii, typography } from '@/theme';
 import { StaffMonthlyBarChart } from '../components/MarketingCharts';
+import { MarketingDetailSkeleton } from '../components/MarketingSkeletons';
 import { MarketingFilterSheet } from '../components/MarketingFilterSheet';
 import { FilterPillButton, KpiMetricCard, MarketingProgressBar } from '../components/MarketingPrimitives';
 import { TIME_PERIOD_OPTIONS } from '../constants/marketing.constants';
@@ -57,7 +58,10 @@ export function StaffDetailScreen({ staffId }: { staffId: string }) {
         <ThemedText type="caption" style={styles.muted}>KPI nội dung tuần hiện tại: {overviewPercent(weeklyPercent)}</ThemedText>
       </View>
     </View>
-    {(['detail', 'currentKpi', 'performance', 'months', 'roster'] as const).map(key => q[key].isPending ? <ThemedText key={key} type="bodySmall">Đang tải {key === 'months' ? 'biểu đồ tháng' : key === 'roster' ? 'hồ sơ nhân sự' : key === 'currentKpi' ? 'KPI hiện tại' : 'hiệu suất'}…</ThemedText> : q[key].isError ? <View key={key}>
+    {(['detail', 'currentKpi', 'performance', 'months', 'roster'] as const).every(key => q[key].isPending) ? (
+      <MarketingDetailSkeleton />
+    ) : null}
+    {(['detail', 'currentKpi', 'performance', 'months', 'roster'] as const).map(key => q[key].isError ? <View key={key}>
       <ThemedText type="bodySmall" accessibilityRole="alert">Không tải được {key === 'months' ? 'biểu đồ tháng' : key === 'roster' ? 'hồ sơ nhân sự' : 'hiệu suất nhân sự'}. Vui lòng thử lại.</ThemedText>
       <AdminButton label="Thử lại" onPress={() => { void q[key].refetch(); }} />
     </View> : null)}

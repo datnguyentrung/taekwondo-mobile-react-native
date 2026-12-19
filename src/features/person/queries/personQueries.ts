@@ -104,7 +104,10 @@ export function usePerson(personId?: string) {
   });
 }
 
-export function useUserPersons(params?: UserPersonListParams) {
+export function useUserPersons(
+  params?: UserPersonListParams,
+  enabled = Boolean(params?.personId),
+) {
   return useQuery({
     queryKey: personKeys.userPersons(params),
     queryFn: () =>
@@ -113,7 +116,7 @@ export function useUserPersons(params?: UserPersonListParams) {
         sort: "createdAt,desc",
         ...params,
       }),
-    enabled: Boolean(params?.personId),
+    enabled,
   });
 }
 

@@ -65,7 +65,6 @@ export function CourseAnnouncementScopeSheet({
           <NavigationMenuItem
             key={scope}
             icon={<Bullhorn />}
-            iconBox
             title={COURSE_SCOPE_LABELS[scope].title}
             subtitle={COURSE_SCOPE_LABELS[scope].subtitle}
             onPress={() => choose(scope)}

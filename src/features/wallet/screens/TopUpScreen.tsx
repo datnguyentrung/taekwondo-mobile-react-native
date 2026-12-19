@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, BackHandler, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { BackHandler, Keyboard, Pressable, StyleSheet, View } from "react-native";
+import { WalletDetailSkeleton } from "../components/WalletSkeletons";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 
 import { Permission, useCan } from "@/features/authorization";
@@ -184,9 +185,9 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
 
   if (isLoading) {
     return (
-      <StackScreenLayout title="Nạp tiền" contentContainerStyle={styles.scrollCenter}>
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color={Colors.light.primary} />
+      <StackScreenLayout title="Nạp tiền">
+        <View style={styles.content}>
+          <WalletDetailSkeleton />
         </View>
       </StackScreenLayout>
     );

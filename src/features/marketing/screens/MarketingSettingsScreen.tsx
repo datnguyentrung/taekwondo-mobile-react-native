@@ -27,6 +27,7 @@ import {
   useUpsertTenantTarget,
 } from "../queries/marketingTargetQueries";
 import { useMarketingStore } from "../store/marketing.store";
+import { SettingRowSubtitleSkeleton } from "../components/MarketingSkeletons";
 
 type ActiveSettingModal = "paid_goal" | "content_goal" | "alerts" | "info" | null;
 
@@ -65,6 +66,7 @@ export function MarketingSettingsScreen() {
           <SettingRow
             icon={<Target />}
             title="Chỉ tiêu tuyển sinh"
+            loading={targetsQuery.isLoading}
             subtitle={
               targetsQuery.monthlyPaidTarget
                 ? `Mục tiêu tháng: ${targetsQuery.monthlyPaidTarget.targetValue} học viên`
@@ -79,6 +81,7 @@ export function MarketingSettingsScreen() {
           <SettingRow
             icon={<Video />}
             title="KPI sản xuất nội dung"
+            loading={targetsQuery.isLoading}
             subtitle={
               targetsQuery.weeklyContentTarget
                 ? `Mục tiêu tuần: ${targetsQuery.weeklyContentTarget.targetValue} nội dung`
@@ -371,12 +374,14 @@ function SettingRow({
   icon,
   title,
   subtitle,
+  loading = false,
   onPress,
   isLast = false,
 }: {
   icon: AppIconElement;
   title: string;
   subtitle: string;
+  loading?: boolean;
   onPress: () => void;
   isLast?: boolean;
 }) {
@@ -395,9 +400,13 @@ function SettingRow({
       </View>
       <View style={styles.rowCopy}>
         <ThemedText type="featureLabel">{title}</ThemedText>
-        <ThemedText type="caption" style={styles.muted}>
-          {subtitle}
-        </ThemedText>
+        {loading ? (
+          <SettingRowSubtitleSkeleton />
+        ) : (
+          <ThemedText type="caption" style={styles.muted}>
+            {subtitle}
+          </ThemedText>
+        )}
       </View>
       <AppIcon
         icon={<ChevronRight />}

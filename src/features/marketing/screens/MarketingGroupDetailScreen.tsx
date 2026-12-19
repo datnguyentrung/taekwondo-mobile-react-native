@@ -29,9 +29,9 @@ import {
   AdminEmptyState,
   AdminField,
   AdminInfoBanner,
-  AdminLoadingState,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { MarketingDetailSkeleton } from "../components/MarketingSkeletons";
 import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
 import {
   marketingApi,
@@ -475,7 +475,7 @@ export function MarketingGroupDetailScreen({ groupId }: { groupId: string }) {
     return (
       <StackScreenLayout title="Chi tiết nhóm">
         <View style={styles.stateBox}>
-          <AdminLoadingState />
+          <MarketingDetailSkeleton />
         </View>
       </StackScreenLayout>
     );

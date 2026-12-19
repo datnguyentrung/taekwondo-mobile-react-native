@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
-import { Call, Trash6 } from "reicon-react-native";
+import { Call, Trash6, UserAdd } from "reicon-react-native";
 
 import { Permission, useCan } from "@/features/authorization";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
@@ -13,15 +13,16 @@ import {
   FloatingActionBar,
   type FloatingActionItem,
 } from "@/shared/ui/FloatingActionBar";
+import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import {
   AdminButton,
   AdminCard,
   AdminEmptyState,
-  AdminLoadingState,
   AdminSectionHeader,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { LeadDetailSkeleton } from "@/features/crm/components/CrmSkeletons";
 import { Colors } from "@/theme";
 import {
   getLeadAssigneeDisplay,
@@ -196,7 +197,10 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
   const statusBadge = lead ? getLeadStatusBadge(lead.status) : null;
   const sourceLabel = lead ? getLeadSourceLabel(lead.acquisitionSource) : null;
   const assignee = lead
-    ? getLeadAssigneeDisplay(lead.assignedUserId, null)
+    ? getLeadAssigneeDisplay(
+        lead.assignedUserId,
+        lead.assignedPersonName ?? null,
+      )
     : null;
   const followUpDisplay = lead
     ? getLeadTimestampDisplay(lead.nextFollowUpAt, lead.createdAt)
@@ -213,13 +217,25 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
           hasFloating ? styles.contentWithFloating : styles.contentDefault,
         ]}
         floatingContent={
-          hasFloating ? (
-            <FloatingActionBar actions={floatingActions} />
-          ) : undefined
+          <>
+            {lead && canUpdate ? (
+              <FloatingActionButton
+                icon={<UserAdd />}
+                accessibilityLabel="Phân công người phụ trách tư vấn"
+                bottomOffset={hasFloating ? 108 : 24}
+                onPress={() =>
+                  router.push(`/marketing/leads/${lead.leadId}/assign` as Href)
+                }
+              />
+            ) : null}
+            {hasFloating ? (
+              <FloatingActionBar actions={floatingActions} />
+            ) : null}
+          </>
         }
       >
         {detailQuery.isPending ? (
-          <AdminLoadingState />
+          <LeadDetailSkeleton />
         ) : detailQuery.isError ? (
           <AdminCard style={styles.errorCard}>
             <ThemedText type="bodySmall" style={styles.muted}>

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { SkeletonList } from "@/shared/ui/skeleton";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -93,7 +93,7 @@ export default function TenantNotificationPolicyScreen() {
         />
 
         {isLoading ? (
-          <ActivityIndicator color={Colors.light.primary} />
+          <SkeletonList count={5} gap={10} />
         ) : isError ? (
           <ThemedText onPress={() => void refetch()} style={styles.errorText}>
             Không tải được danh sách cấu hình. Chạm để thử lại.

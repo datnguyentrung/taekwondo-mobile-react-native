@@ -7,8 +7,10 @@ import {
   type CreateLeadPayload,
   type CreateTrialRegistrationPayload,
   type TrialRegistrationListParams,
+  type AssignLeadPayload,
   type UpdateLeadPayload,
   type UpdateTrialRegistrationPayload,
+  assignLead,
   createLead,
   createTrialRegistration,
   deleteLead,
@@ -122,6 +124,29 @@ export function useUpdateLeadMutation() {
         queryClient.invalidateQueries({ queryKey: crmKeys.all(tenantId) }),
         queryClient.invalidateQueries({ queryKey: ["marketing", tenantId] }),
       ]);
+    },
+  });
+}
+
+export function useAssignLeadMutation() {
+  const queryClient = useQueryClient();
+  const tenantId = useCrmTenantId();
+
+  return useMutation({
+    mutationFn: ({
+      leadId,
+      payload,
+    }: {
+      leadId: string;
+      payload: AssignLeadPayload;
+    }) => assignLead(leadId, payload),
+    onSuccess: (_data, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: crmKeys.leadDetail(tenantId, variables.leadId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: crmKeys.leads(tenantId),
+      });
     },
   });
 }

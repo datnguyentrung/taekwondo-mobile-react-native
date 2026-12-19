@@ -20,6 +20,7 @@ import {
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import { Colors, Spacing } from "@/theme";
+import { TrainingPlanListSkeleton } from "../components/TrainingPlanSkeletons";
 import type {
   AddonStatus,
   TrainingPlanAddonSimpleResponse,
@@ -181,7 +182,7 @@ export function TrainingPlanConfigurationScreen() {
             Add-on chỉ tăng số buổi tiêu chuẩn mỗi tuần.
           </ThemedText>
           {query.isPending ? (
-            <ThemedText type="bodySmall">Đang tải...</ThemedText>
+            <TrainingPlanListSkeleton count={3} />
           ) : query.isError ? (
             <AdminButton label="Thử lại" onPress={() => void query.refetch()} />
           ) : !query.data?.content.length ? (

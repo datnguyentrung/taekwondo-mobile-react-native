@@ -32,8 +32,8 @@ import {
   AdminEmptyState,
   AdminField,
   AdminInfoBanner,
-  AdminLoadingState,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { MarketingDetailSkeleton } from "../components/MarketingSkeletons";
 import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
 import {
   AddChannelTeamsSheet,
@@ -338,7 +338,7 @@ export function SocialAccountDetailScreen({
     return (
       <StackScreenLayout title="Chi tiết kênh">
         <View style={styles.stateBox}>
-          <AdminLoadingState />
+          <MarketingDetailSkeleton />
         </View>
       </StackScreenLayout>
     );

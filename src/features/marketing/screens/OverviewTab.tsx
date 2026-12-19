@@ -28,6 +28,10 @@ import { UserAvatar } from "@/shared/ui/UserAvatar";
 import { Colors, activeEffect, effects, hexToRgba, radii } from "@/theme";
 import { EnrollmentTrendLineChart } from "../components/MarketingCharts";
 import {
+  MarketingOverviewSkeleton,
+  MarketingTrendSkeleton,
+} from "../components/MarketingSkeletons";
+import {
   KpiMetricCard,
   MarketingProgressBar,
   MarketingSectionHeader,
@@ -117,11 +121,22 @@ export function OverviewTab({
     ...staff.map(s => ({ value: `user:${s.id}`, label: `Nhân sự: ${s.name}`, teamId: undefined, userId: s.id })),
   ];
 
+  const isInitialDashboardLoading =
+    Object.values(dashboard).every((query) => query.isPending);
+
+  if (isInitialDashboardLoading) {
+    return (
+      <View style={styles.container}>
+        <ThemedText type="bodySmall" style={styles.mutedText}>{periodLabel} · {scopeLabel}</ThemedText>
+        <MarketingOverviewSkeleton />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <ThemedText type="bodySmall" style={styles.mutedText}>{periodLabel} · {scopeLabel}</ThemedText>
-      {Object.entries(dashboard).map(([key, query]) => query.isPending ?
-        <ThemedText key={key} type="bodySmall">Đang tải {({ overview: 'tổng quan', sources: 'nguồn ghi danh', alerts: 'cảnh báo', weekly: 'nội dung tuần', performance: 'hiệu suất nhân sự' } as Record<string, string>)[key]}…</ThemedText> : query.isError ?
+      {Object.entries(dashboard).map(([key, query]) => query.isError ?
         <View key={key}><ThemedText type="bodySmall" accessibilityRole="alert">Không tải được {({ overview: 'tổng quan', sources: 'nguồn ghi danh', alerts: 'cảnh báo', weekly: 'nội dung tuần', performance: 'hiệu suất nhân sự' } as Record<string, string>)[key]}.</ThemedText>
           <AdminButton label="Thử lại" variant="secondary" onPress={() => { void query.refetch(); }} /></View> : null)}
 
@@ -286,7 +301,7 @@ export function OverviewTab({
       <View style={styles.section}>
         <MarketingSectionHeader title="Xu hướng tuyển sinh" />
         <ThemedText type="bodySmall" style={styles.mutedText}>{periodLabel} · {scopeLabel}</ThemedText>
-        {trends.isPending && <ThemedText type="bodySmall">Đang tải xu hướng tuyển sinh…</ThemedText>}
+        {trends.isPending && <MarketingTrendSkeleton />}
         {trends.isError && <>
           <ThemedText type="bodySmall" accessibilityRole="alert">Không tải được xu hướng tuyển sinh. Vui lòng thử lại.</ThemedText>
           <AdminButton label="Thử lại biểu đồ" variant="secondary" onPress={() => { void trends.refetch(); }} />

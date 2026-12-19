@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { CourseScheduleListSkeleton } from '@/features/course/components/CourseSkeletons';
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
 import { AdminCard, AdminEmptyState, AdminIntro, AdminListRow, AdminSectionHeader } from '@/shared/ui/admin/AdministrationPrimitives';
 import { Colors, Spacing } from '@/theme';
@@ -18,7 +19,7 @@ export function StudentEnrollmentScheduleScreen({ enrollmentId }: { enrollmentId
         </AdminIntro>
         <AdminSectionHeader title="Lịch đã chốt" />
         {schedules.isPending ? (
-          <View style={styles.state}><ActivityIndicator color={Colors.light.primary} /></View>
+          <CourseScheduleListSkeleton count={3} />
         ) : schedules.isError ? (
           <AdminEmptyState message="Không thể tải lịch học." />
         ) : schedules.data?.length ? (

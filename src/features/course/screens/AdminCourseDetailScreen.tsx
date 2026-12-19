@@ -1,16 +1,18 @@
 import { useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { Bullhorn } from "reicon-react-native";
 
 import {
-  AnnouncementHistoryMenuItem,
   PostUpdateSuggestionCard,
   buildPostUpdateSuggestion,
   courseTarget,
   diffFields,
+  useAnnouncementHistoryAccess,
   usePostUpdateSuggestion,
   useCourseAnnouncementScopes,
 } from "@/features/announcement";
+import { announcementTargetHistoryHref } from "@/features/announcement/components/AnnouncementHistoryMenuItem";
 import { CourseDetailSkeleton } from "../components/CourseSkeletons";
 import type { CourseResponse } from "@/features/course/api/course.dto";
 import { CourseLevelLabel, CourseStatusLabel } from "@/features/course/constants/course.constants";
@@ -29,6 +31,7 @@ import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { resolveDetailTitle } from "@/routes/navigation/utils/screenTitle";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
+import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
 import { useToast } from "@/shared/ui/Toast";
 import { Colors } from "@/theme";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
@@ -55,6 +58,11 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
   const scheduleDeleteAbortControllerRef = useRef<AbortController | null>(null);
 
   const courseQuery = useCourseDetail(courseId);
+  const canReadAnnouncementHistory = useAnnouncementHistoryAccess(
+    courseQuery.data?.courseId
+      ? { type: "COURSE", id: courseQuery.data.courseId }
+      : null,
+  );
   const { registerCourse } = useCourseCacheActions();
   const deleteCourse = useDeleteCourse();
   const updateSchedule = useUpdateCourseSchedule();
@@ -263,7 +271,24 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
         refreshing={refreshing}
         onRefresh={onRefresh}
         floatingContent={
-          <CourseActionButtons
+          <>
+            {course && canReadAnnouncementHistory ? (
+              <FloatingActionButton
+                icon={<Bullhorn />}
+                accessibilityLabel="Thông báo của khóa học"
+                bottomOffset={108}
+                onPress={() =>
+                  router.push(
+                    announcementTargetHistoryHref(
+                      "COURSE",
+                      course.courseId,
+                      "Thông báo của khóa học",
+                    ),
+                  )
+                }
+              />
+            ) : null}
+            <CourseActionButtons
             editTitle="Chỉnh sửa"
             editAccessibilityLabel="Chỉnh sửa khóa học"
             onEditPress={() => {
@@ -287,6 +312,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
             onDeletePress={() => setIsDeleteDialogOpen(true)}
             deleteDisabled={isDeleting}
           />
+          </>
         }
       >
         <View style={styles.content}>
@@ -338,14 +364,6 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
           ) : (
             <CourseDetailSkeleton />
           )}
-          {course ? (
-            <AnnouncementHistoryMenuItem
-              standalone
-              targetType="COURSE"
-              targetId={course.courseId}
-              title="Thông báo của khóa học"
-            />
-          ) : null}
         </View>
       </StackScreenLayout>
 

@@ -13,6 +13,7 @@ import { useToast } from '@/shared/ui/Toast';
 import { Colors, radii, Spacing, typography } from '@/theme';
 
 import { deviceApi } from '../api/deviceApi';
+import { DeviceDetailSkeleton } from '../components/DeviceSkeletons';
 import type { ManagedDevice } from '../domain/device.types';
 
 export function DeviceEditScreen() {
@@ -31,7 +32,7 @@ export function DeviceEditScreen() {
   const current = device.data;
   const isFog = current?.deviceType === 'FOG_GATEWAY'; const isEsp = current?.deviceType === 'ESP32';
   const valid = Boolean(draft.displayName.trim() && (isFog || (draft.branchId && draft.fogGatewayId)) && (!isEsp || draft.pairedKioskId));
-  if (device.isLoading) return <StackScreenLayout title="Chỉnh sửa thiết bị"><View style={styles.state}><ThemedText>Đang tải thiết bị…</ThemedText></View></StackScreenLayout>;
+  if (device.isLoading) return <StackScreenLayout title="Chỉnh sửa thiết bị"><View style={styles.state}><DeviceDetailSkeleton /></View></StackScreenLayout>;
   if (!current) return <StackScreenLayout title="Chỉnh sửa thiết bị"><View style={styles.state}><ThemedText>Không tìm thấy thiết bị.</ThemedText></View></StackScreenLayout>;
   const target = current.lifecycleStatus === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
   return <StackScreenLayout title="Chỉnh sửa thiết bị" floatingContent={<FloatingActionBar actions={[{ key: 'lock', label: target === 'SUSPENDED' ? 'Khóa' : 'Mở khóa', variant: 'outline', onPress: () => setConfirmLock(true) }, { key: 'save', label: 'Lưu thay đổi', disabled: !valid || save.isPending, loading: save.isPending, onPress: () => save.mutate() }]} />}>

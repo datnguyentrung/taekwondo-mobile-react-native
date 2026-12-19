@@ -26,6 +26,7 @@ import {
 import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
+import { BranchDetailSkeleton } from "../components/BranchSkeletons";
 import {
   AdminButton,
   AdminCard,
@@ -244,7 +245,7 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
         }
       >
         {branchQuery.isPending ? (
-          <AdminLoadingState />
+          <BranchDetailSkeleton />
         ) : branchQuery.isError ? (
           <AdminCard style={styles.errorCard}>
             <ThemedText type="bodySmall" style={styles.muted}>
@@ -324,7 +325,6 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
             <NavigationMenu>
               <NavigationMenuItem
                 icon={<SignalStream />}
-                iconBox
                 title="Thiết bị"
                 onPress={() => showComingSoon(toast)}
               />

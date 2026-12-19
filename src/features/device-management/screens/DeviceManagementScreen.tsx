@@ -15,6 +15,7 @@ import { mqttClient } from '@/infrastructure/mqtt/mqttClient';
 import { DeviceProvisioningSheet } from '../components/DeviceProvisioningSheet';
 import { FogRuntimeConfigSheet } from '../components/FogRuntimeConfigSheet';
 import { DeviceDetailSheet } from '../components/DeviceDetailSheet';
+import { DeviceListSkeleton } from '../components/DeviceSkeletons';
 import { deviceApi } from "../api/deviceApi";
 import type { ManagedDevice } from "../domain/device.types";
 import { deviceProvisioningStorage } from '../services/deviceProvisioningStorage';
@@ -115,7 +116,7 @@ export function DeviceManagementScreen() {
         {tab === "devices" ? (
           <View style={styles.list}>
             {devices.isLoading ? (
-              <ThemedText>Đang tải thiết bị…</ThemedText>
+              <DeviceListSkeleton count={4} />
             ) : devices.isError ? (
               <ThemedText>Không thể tải thiết bị. Kéo để thử lại.</ThemedText>
             ) : (
@@ -161,7 +162,7 @@ export function DeviceManagementScreen() {
           </View>
         ) : (
           <View style={styles.list}>
-            {events.isLoading ? <ThemedText>Đang tải cảnh báo…</ThemedText> : null}
+            {events.isLoading ? <DeviceListSkeleton count={4} /> : null}
             {events.isError ? <ThemedText>Không thể tải cảnh báo. Kéo để thử lại.</ThemedText> : null}
             {!events.isLoading && !events.isError && !events.data?.length ? (
               <View style={styles.empty}><ThemedText type="title">Chưa có cảnh báo</ThemedText><ThemedText style={styles.muted}>Cảnh báo offline xuất hiện sau 120 giây mất heartbeat.</ThemedText></View>

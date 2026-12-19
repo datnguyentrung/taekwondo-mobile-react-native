@@ -14,11 +14,11 @@ import {
   AdminChip,
   AdminEmptyState,
   AdminListRow,
-  AdminLoadingState,
   AdminPickerField,
   AdminPickerSheet,
   AdminSectionHeader,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { UserListSkeleton } from "../components/UserSkeletons";
 import { useToast } from "@/shared/ui/Toast";
 import { LinkedPersonDetailSheet } from "../components/LinkedPersonDetailSheet";
 import { Avatar, StatusChip, userAdminStyles } from "../components/UserAdministrationPrimitives";
@@ -76,7 +76,7 @@ export function UserProfilesScreen() {
       <View style={styles.content}>
         <AdminSectionHeader title={`${linked.length} hồ sơ đã liên kết`} />
         {user.isPending ? (
-          <AdminLoadingState />
+          <UserListSkeleton count={3} />
         ) : linked.length === 0 ? (
           <AdminEmptyState message="Chưa có hồ sơ liên kết" />
         ) : (

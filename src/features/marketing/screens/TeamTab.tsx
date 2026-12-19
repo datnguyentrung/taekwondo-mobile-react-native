@@ -23,9 +23,9 @@ import {
   AdminChip,
   AdminEmptyState,
   AdminInfoBanner,
-  AdminLoadingState,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { MarketingTeamSkeleton } from "../components/MarketingSkeletons";
 import {
   Colors,
   activeEffect,
@@ -227,7 +227,7 @@ export function TeamTab({
 
         <View style={styles.staffList}>
           {isLoading && staff.length === 0 ? (
-            <AdminLoadingState />
+            <MarketingTeamSkeleton />
           ) : filteredStaff.length === 0 ? (
             <AdminEmptyState
               message={
@@ -352,7 +352,7 @@ export function TeamTab({
 
             <View style={styles.staffList}>
               {isGroupsLoading && groups.length === 0 ? (
-                <AdminLoadingState />
+                <MarketingTeamSkeleton />
               ) : groupsError && groups.length === 0 ? (
                 <AdminInfoBanner tone="warning">{groupsError}</AdminInfoBanner>
               ) : groups.length === 0 ? (

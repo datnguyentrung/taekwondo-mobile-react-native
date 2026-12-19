@@ -18,6 +18,7 @@ import {
   typography,
 } from "@/theme";
 import { MarketingProgressBar } from "../components/MarketingPrimitives";
+import { MarketingTeamSkeleton } from "../components/MarketingSkeletons";
 import { useMarketingStore } from "../store/marketing.store";
 
 export function MarketingGroupsScreen() {
@@ -61,6 +62,9 @@ export function MarketingGroupsScreen() {
       ]}
       contentContainerStyle={styles.scrollContent}
     >
+      {isLoading && groups.length === 0 ? (
+        <MarketingTeamSkeleton />
+      ) : null}
       {groups.map((group) => {
         const paidProgress =
           group.monthlyTarget > 0 ? group.monthlyPaid / group.monthlyTarget : 0;

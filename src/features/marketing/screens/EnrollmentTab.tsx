@@ -11,6 +11,7 @@ import { NavigationMenu, NavigationMenuItem } from '@/shared/ui/NavigationMenu';
 import { ThemedText } from '@/shared/ui/ThemedText';
 import { Colors, activeEffect, hexToRgba, radii } from '@/theme';
 import { KpiMetricCard, MarketingProgressBar, MarketingSectionHeader } from '../components/MarketingPrimitives';
+import { MarketingEnrollmentSkeleton } from '../components/MarketingSkeletons';
 import { TIME_PERIOD_OPTIONS } from '../constants/marketing.constants';
 import { enrollmentActions, enrollmentFunnel, enrollmentSourceOptions, type EnrollmentFilter } from '../domain/enrollmentAnalytics';
 import { overviewCount, overviewPercent } from '../domain/marketingOverview';
@@ -36,11 +37,21 @@ export function EnrollmentTab({ filterSheetOpen, onCloseFilterSheet, filter, onF
   const conversion = stats && stats.leadCount > 0 ? stats.paidEnrollmentCount / stats.leadCount * 100 : null;
   const openLeads = () => router.push({ pathname: '/marketing/leads', params: filter.acquisitionSource ? { acquisitionSource: filter.acquisitionSource } : {} } as Href);
 
+  const isInitialLoading = Object.values(analytics).every((query) => query.isPending);
+
+  if (isInitialLoading) {
+    return (
+      <View style={styles.container}>
+        <ThemedText type="bodySmall" style={styles.mutedText}>{periodLabel} · {sourceLabel}</ThemedText>
+        <MarketingEnrollmentSkeleton />
+      </View>
+    );
+  }
+
   return <View style={styles.container}>
     <ThemedText type="bodySmall" style={styles.mutedText}>{periodLabel} · {sourceLabel}</ThemedText>
     {unsupportedTbotSource && <ThemedText type="bodySmall">TBot là kênh tiếp nhận, không phải nguồn tiếp cận. Thống kê đang hiển thị tất cả nguồn tiếp cận.</ThemedText>}
-    {Object.entries(analytics).map(([key, query]) => query.isPending ?
-      <ThemedText key={key} type="bodySmall">Đang tải {key === 'funnel' ? 'phễu tuyển sinh' : key === 'sources' ? 'hiệu quả nguồn' : 'khách cần xử lý'}…</ThemedText> : query.isError ?
+    {Object.entries(analytics).map(([key, query]) => query.isError ?
       <View key={key}><ThemedText type="bodySmall" accessibilityRole="alert">Không tải được {key === 'funnel' ? 'phễu tuyển sinh' : key === 'sources' ? 'hiệu quả nguồn' : 'khách cần xử lý'}.</ThemedText>
         <AdminButton label="Thử lại" variant="secondary" onPress={() => { void query.refetch(); }} /></View> : null)}
     <View style={styles.kpiGrid}>

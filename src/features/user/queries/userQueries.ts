@@ -1,11 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 import { userRoleApi } from "@/features/roles";
 import type { UserRoleResponse } from "@/features/roles/api/user-role.dto";
 import { userPersonApi } from "@/features/person";
 import type { UserPersonCreateRequest, UserPersonResponse } from "@/features/person/api/user-person.dto";
-import type { UserCreateRequest, UserDetail, UserListParams, UserUpdateRequest } from "../api/user.dto";
+import { MOBILE_LIST_PAGE_SIZE } from "@/infrastructure/query/infiniteList.config";
+import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
+import type {
+  UserCreateRequest,
+  UserDetail,
+  UserListParams,
+  UserSimpleResponse,
+  UserUpdateRequest,
+} from "../api/user.dto";
 import { userApi } from "../api/userApi";
 
 export const USER_ADMIN_PAGE_SIZE = 200;
@@ -14,20 +22,32 @@ export const userKeys = {
   all: ["users"] as const,
   lists: () => [...userKeys.all, "list"] as const,
   list: (params?: UserListParams) =>
-    [...userKeys.lists(), { size: USER_ADMIN_PAGE_SIZE, ...params }] as const,
+    [...userKeys.lists(), params ?? {}] as const,
   detail: (id: string) => [...userKeys.all, "detail", id] as const,
   roles: ["users", "roles"] as const,
 };
 
-export function useUsers(params?: UserListParams) {
-  return useQuery({
-    queryKey: userKeys.list(params),
-    queryFn: () =>
-      userApi.list({
-        size: USER_ADMIN_PAGE_SIZE,
-        sort: "createdAt,desc",
-        ...params,
-      }),
+export function useUsers(params?: Omit<UserListParams, "page" | "size">) {
+  const queryKey = useMemo(() => userKeys.list(params), [params]);
+  const fetchPage = useCallback(
+    ({ page, size, signal }: { page: number; size: number; signal: AbortSignal }) =>
+      userApi.list(
+        {
+          page,
+          size,
+          sort: "createdAt,desc",
+          ...params,
+        },
+        signal,
+      ),
+    [params],
+  );
+
+  return useInfinitePageQuery<UserSimpleResponse>({
+    queryKey,
+    fetchPage,
+    pageSize: MOBILE_LIST_PAGE_SIZE,
+    getItemId: (item) => item.userId,
   });
 }
 

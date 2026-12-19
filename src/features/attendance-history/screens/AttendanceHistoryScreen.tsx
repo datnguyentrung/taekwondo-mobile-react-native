@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   SectionList,
   StyleSheet,
   View,
 } from "react-native";
+import { AttendanceListSkeleton } from "@/features/session-attendance/components/SessionAttendanceSkeletons";
 import { Calendar, Tuning, X } from "reicon-react-native";
 
 import { useFeatureFlag } from "@/features/activities";
@@ -404,15 +404,7 @@ export default function AttendanceHistoryScreen({
                   onSearch={handleSearch}
                 />
                 {historyActive && isLoading ? (
-                  <View style={styles.centerContainer}>
-                    <ActivityIndicator
-                      size="large"
-                      color={Colors.light.primary}
-                    />
-                    <ThemedText type="bodySmall" style={styles.loadingText}>
-                      Đang tải dữ liệu...
-                    </ThemedText>
-                  </View>
+                  <AttendanceListSkeleton count={4} />
                 ) : historyActive && isError ? (
                   <View style={styles.centerContainer}>
                     <ThemedText type="body" style={styles.emptyTitle}>
@@ -494,15 +486,7 @@ export default function AttendanceHistoryScreen({
 
             {historyActive ? (
               isLoading ? (
-                <View style={styles.centerContainer}>
-                  <ActivityIndicator
-                    size="large"
-                    color={Colors.light.primary}
-                  />
-                  <ThemedText type="bodySmall" style={styles.loadingText}>
-                    Đang tải dữ liệu...
-                  </ThemedText>
-                </View>
+                <AttendanceListSkeleton count={4} />
               ) : isError ? (
                 <View style={styles.centerContainer}>
                   <ThemedText type="body" style={styles.emptyTitle}>

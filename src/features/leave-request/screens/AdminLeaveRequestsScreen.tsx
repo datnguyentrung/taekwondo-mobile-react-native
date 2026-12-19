@@ -16,8 +16,8 @@ import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
 import {
   AdminCard,
   AdminEmptyState,
-  AdminLoadingState,
 } from '@/shared/ui/admin/AdministrationPrimitives';
+import { LeaveRequestListSkeleton } from '../components/LeaveRequestSkeletons';
 import { InfiniteListFooter } from '@/shared/ui/InfiniteListFooter';
 import { SegmentedControl } from '@/shared/ui/SegmentedControl';
 import { ThemedText } from '@/shared/ui/ThemedText';
@@ -166,7 +166,7 @@ export function AdminLeaveRequestsScreen() {
           }
           ListEmptyComponent={
             listQuery.isInitialLoading ? (
-              <AdminLoadingState />
+              <LeaveRequestListSkeleton count={4} />
             ) : listQuery.isError ? (
               <AdminCard style={styles.errorCard}>
                 <ThemedText type="bodySmall" style={styles.errorText}>

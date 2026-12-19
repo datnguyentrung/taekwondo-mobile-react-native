@@ -45,7 +45,7 @@ export function StudentListScreen() {
   const announceSelection = usePersonAnnouncementSelection("student-list");
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<StudentListTab>("all");
+  const [activeTab, setActiveTab] = useState<StudentListTab>("learning");
 
   const [filters, setFilters] =
     useState<StudentMultiFilterState>(emptyStudentFilters);

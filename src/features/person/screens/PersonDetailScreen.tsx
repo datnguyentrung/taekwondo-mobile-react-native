@@ -23,7 +23,6 @@ import {
 } from "reicon-react-native";
 
 import {
-  AnnouncementHistoryMenuItem,
   personTarget,
   useAnnouncementAction,
 } from "@/features/announcement";
@@ -58,6 +57,7 @@ import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
+import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
 import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { PersonDetailSkeleton } from "../components/PersonSkeletons";
@@ -122,10 +122,9 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
     };
   }, [person]);
 
-  // PERSON targets are students (audiences STUDENT/GUARDIAN come from validate).
   const announcementTargets = useMemo(
     () =>
-      person && personType === "student"
+      person
         ? [
             personTarget({
               personId: person.personId,
@@ -134,7 +133,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
             }),
           ]
         : [],
-    [person, personType],
+    [person],
   );
   const announce = useAnnouncementAction({
     sourceScreen: "person-detail",
@@ -285,55 +284,42 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
       refreshing={refreshing}
       onRefresh={onRefresh}
       floatingContent={
-        <FloatingActionBar
-          actions={[
-            {
-              key: "edit",
-              label: "Chỉnh sửa",
-              accessibilityLabel: "Chỉnh sửa thông tin",
-              variant: "outline" as const,
-              onPress: () => setEditVisible(true),
-            },
-            ...(canDirectTopUp
-              ? [
-                  {
-                    label: "Nạp tiền",
-                    accessibilityLabel: "Nạp tiền cho học viên",
-                    variant: "primary" as const,
-                    onPress: () =>
-                      router.push(
-                        asHref(`/students/${activeStudentId}/top-up`),
-                      ),
-                  },
-                ]
-              : []),
-            ...(announce.canSend
-              ? [
-                  {
-                    key: "notify",
-                    label: "",
-                    accessibilityLabel: "Gửi thông báo cho học viên",
-                    variant: "ghost" as const,
-                    onPress: announce.open,
-                    flex: 0,
-                    style: {
-                      width: 44,
-                      minWidth: 44,
-                      paddingHorizontal: 0,
-                      backgroundColor: "transparent",
-                      borderWidth: 0,
+        <>
+          {announce.canSend ? (
+            <FloatingActionButton
+              icon={<Bullhorn />}
+              accessibilityLabel={
+                personType === "coach"
+                  ? "Gửi thông báo cho huấn luyện viên"
+                  : "Gửi thông báo cho học viên"
+              }
+              onPress={announce.open}
+              bottomOffset={108}
+            />
+          ) : null}
+          <FloatingActionBar
+            actions={[
+              {
+                key: "edit",
+                label: "Chỉnh sửa",
+                accessibilityLabel: "Chỉnh sửa thông tin",
+                variant: "outline" as const,
+                onPress: () => setEditVisible(true),
+              },
+              ...(canDirectTopUp
+                ? [
+                    {
+                      label: "Nạp tiền",
+                      accessibilityLabel: "Nạp tiền cho học viên",
+                      variant: "primary" as const,
+                      onPress: () =>
+                        router.push(
+                          asHref(`/students/${activeStudentId}/top-up`),
+                        ),
                     },
-                    icon: (
-                      <AppIcon
-                        icon={<Bullhorn />}
-                        size={26}
-                        color={Colors.light.primary}
-                      />
-                    ),
-                  },
-                ]
-              : []),
-            ...(canDelete
+                  ]
+                : []),
+              ...(canDelete
               ? [
                   {
                     key: "delete",
@@ -364,8 +350,9 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
                   },
                 ]
               : []),
-          ]}
-        />
+            ]}
+          />
+        </>
       }
     >
       <View style={styles.content}>
@@ -376,14 +363,6 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
             onAvatarPress={() => setAvatarSheetVisible(true)}
             isAvatarUpdating={isAvatarProcessing}
             avatarUpdateStatus={avatarProcessingStep}
-          />
-        ) : null}
-        {person && personType === "student" ? (
-          <AnnouncementHistoryMenuItem
-            standalone
-            targetType="PERSON"
-            targetId={person.personId}
-            title="Thông báo gửi cho học viên"
           />
         ) : null}
 

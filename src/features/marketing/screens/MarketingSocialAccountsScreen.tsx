@@ -22,9 +22,9 @@ import {
   AdminButton,
   AdminEmptyState,
   AdminInfoBanner,
-  AdminLoadingState,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { MarketingContentSkeleton } from "../components/MarketingSkeletons";
 import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
 import type { SocialPlatform } from "../api/socialAccounts.api";
 import {
@@ -130,7 +130,7 @@ export function MarketingSocialAccountsScreen() {
       </ThemedText>
 
       {list.isInitialLoading ? (
-        <AdminLoadingState />
+        <MarketingContentSkeleton />
       ) : list.isError ? (
         <View style={styles.errorState}>
           <AdminInfoBanner tone="warning">

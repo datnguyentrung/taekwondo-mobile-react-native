@@ -28,6 +28,7 @@ import { AdminEmptyState } from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors } from "@/theme";
 
 import type { EvaluationStudent } from "../api/session-attendance.dto";
+import { AttendanceListSkeleton } from "../components/SessionAttendanceSkeletons";
 import { StudentAttendanceCard } from "../components/StudentAttendanceCard";
 import type { AttendanceStatus } from "../constants/session-attendance.constants";
 import { TrialStatusLabel } from "../domain/supplementAttendanceAdapter";
@@ -190,11 +191,8 @@ export function SessionTrialStudentsScreen({
           </ThemedText>
         </View>
       ) : isLoading ? (
-        <View style={styles.centerBox}>
-          <ActivityIndicator size="large" color={Colors.light.primary} />
-          <ThemedText type="bodySmall" style={styles.loadingText}>
-            Đang tải danh sách học viên tập thử...
-          </ThemedText>
+        <View style={styles.skeletonWrap}>
+          <AttendanceListSkeleton count={4} />
         </View>
       ) : (
         <FlatList
@@ -274,6 +272,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 16,
     gap: 12,
+  },
+  skeletonWrap: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 12,
   },
   loadingText: {
     color: Colors.light.textSecondary,

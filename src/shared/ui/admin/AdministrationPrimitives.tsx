@@ -176,7 +176,7 @@ export function AdminListRow({
   selected,
 }: {
   title: string;
-  subtitle?: string | null;
+  subtitle?: ReactNode;
   meta?: ReactNode;
   leading?: ReactNode;
   onPress?: () => void;
@@ -190,9 +190,13 @@ export function AdminListRow({
           {title}
         </ThemedText>
         {subtitle ? (
-          <ThemedText type="bodySmall" style={styles.muted} numberOfLines={2}>
-            {subtitle}
-          </ThemedText>
+          typeof subtitle === "string" ? (
+            <ThemedText type="bodySmall" style={styles.muted} numberOfLines={2}>
+              {subtitle}
+            </ThemedText>
+          ) : (
+            subtitle
+          )
         ) : null}
       </View>
       {meta}

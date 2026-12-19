@@ -20,7 +20,6 @@ import {
   Colors,
   activeEffect,
   effects,
-  hexToRgba,
   radii,
   typography,
   type AppIconElement,
@@ -34,7 +33,6 @@ export type NavigationMenuItemProps = {
   onPress?: () => void;
   showDivider?: boolean;
   showChevron?: boolean;
-  iconBox?: boolean;
   iconColor?: string;
   accessibilityLabel?: string;
   disabled?: boolean;
@@ -49,7 +47,6 @@ export function NavigationMenuItem({
   onPress,
   showDivider = false,
   showChevron = true,
-  iconBox = false,
   iconColor,
   accessibilityLabel,
   disabled = false,
@@ -74,13 +71,7 @@ export function NavigationMenuItem({
       ]}
     >
       {icon ? (
-        iconBox ? (
-          <View style={styles.iconBox}>
-            <AppIcon icon={icon} size={26} color={resolvedIconColor} />
-          </View>
-        ) : (
-          <AppIcon icon={icon} size={24} color={resolvedIconColor} />
-        )
+        <AppIcon icon={icon} size={24} color={resolvedIconColor} />
       ) : null}
 
       <View style={[styles.copy, hasSubtitle && styles.copyWithSubtitle]}>
@@ -107,9 +98,7 @@ export function NavigationMenuItem({
         />
       ) : null}
 
-      {showDivider ? (
-        <View style={[styles.divider, iconBox && styles.dividerWithBox]} />
-      ) : null}
+      {showDivider ? <View style={styles.divider} /> : null}
     </Pressable>
   );
 }
@@ -181,14 +170,6 @@ const styles = StyleSheet.create({
     minHeight: 76,
     paddingVertical: 10,
   },
-  iconBox: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.md,
-    backgroundColor: hexToRgba(Colors.light.primary, 0.08),
-  },
   copy: {
     flex: 1,
     minWidth: 0,
@@ -210,8 +191,5 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: StyleSheet.hairlineWidth,
     backgroundColor: Colors.light.divider,
-  },
-  dividerWithBox: {
-    left: 74,
   },
 });

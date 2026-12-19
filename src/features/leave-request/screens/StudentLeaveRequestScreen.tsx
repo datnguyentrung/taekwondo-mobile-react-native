@@ -1,12 +1,12 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   TextInput,
   View,
 } from "react-native";
+import { LeaveRequestDetailSkeleton } from "../components/LeaveRequestSkeletons";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { Check, ChevronRight, InfoCircle, Plus, X } from "reicon-react-native";
 
@@ -268,9 +268,7 @@ export function StudentLeaveRequestScreen({
       >
         <View style={styles.content}>
           {personQuery.isLoading ? (
-            <View style={styles.cleanCard}>
-              <ActivityIndicator size="small" color={Colors.light.primary} />
-            </View>
+            <LeaveRequestDetailSkeleton />
           ) : student ? (
             <StudentProfileSummaryCard
               student={student}

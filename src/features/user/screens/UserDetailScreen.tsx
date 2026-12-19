@@ -12,10 +12,10 @@ import {
   AdminChip,
   AdminEmptyState,
   AdminListRow,
-  AdminLoadingState,
   AdminSectionHeader,
   adminStyles,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { UserDetailSkeleton } from "../components/UserSkeletons";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
@@ -137,7 +137,7 @@ export function UserDetailScreen() {
       >
         <View style={styles.content}>
           {user.isPending ? (
-            <AdminLoadingState />
+            <UserDetailSkeleton />
           ) : !user.data ? (
             <AdminEmptyState message="Không tìm thấy người dùng" />
           ) : (

@@ -3,7 +3,8 @@ import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-nat
 
 import { useWalletPerson, WalletTransactionStatusLabel, WalletTransactionTypeLabel } from '@/features/wallet';
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
-import { AdminEmptyState, AdminLoadingState } from '@/shared/ui/admin/AdministrationPrimitives';
+import { AdminEmptyState } from '@/shared/ui/admin/AdministrationPrimitives';
+import { WalletListSkeleton } from '@/features/wallet/components/WalletSkeletons';
 import { SegmentedTabs, SurfaceCard, PrimaryActionButton } from '@/shared/ui/commerce/CommercePrimitives';
 import { InfiniteListFooter } from '@/shared/ui/InfiniteListFooter';
 import { ThemedText } from '@/shared/ui/ThemedText';
@@ -41,7 +42,7 @@ export function WalletTransactionsScreen({ studentCode, context = 'admin-student
         alwaysBounceVertical
         refreshControl={<RefreshControl refreshing={transactions.isRefreshing || person.isRefetching} onRefresh={() => void refresh()} tintColor={Colors.light.primary} colors={[Colors.light.primary]} />}
         ListHeaderComponent={<SegmentedTabs value={filter} tabs={[{ value: 'all', label: 'Tất cả' }, { value: 'credit', label: 'Tiền vào' }, { value: 'debit', label: 'Tiền ra' }]} onChange={setFilter} />}
-        ListEmptyComponent={loading ? <AdminLoadingState /> : failed || !person.data ? (
+        ListEmptyComponent={loading ? <WalletListSkeleton count={4} /> : failed || !person.data ? (
           <View style={styles.state}>
             <AdminEmptyState message="Không thể tải lịch sử giao dịch." />
             <PrimaryActionButton title="Thử lại" onPress={() => void refresh()} />

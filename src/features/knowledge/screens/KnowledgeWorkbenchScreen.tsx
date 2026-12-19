@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { SkeletonList } from "@/shared/ui/skeleton";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -219,7 +220,7 @@ export default function KnowledgeWorkbenchScreen() {
       </View>
 
       {loading ? (
-        <ActivityIndicator color={Colors.light.primary} />
+        <SkeletonList count={4} gap={10} />
       ) : items.length === 0 ? (
         <ThemedText type="bodySmall" style={styles.muted}>
           Chưa có mục tri thức nào ở trạng thái này.

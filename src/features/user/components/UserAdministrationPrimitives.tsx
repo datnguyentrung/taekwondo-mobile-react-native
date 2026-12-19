@@ -79,24 +79,58 @@ export function StatusChip({ status }: { status?: UserStatus | null }) {
 export function UserAccountRow({
   user,
   subtitle,
+  showAvatar = true,
+  showStatus = true,
+  selected,
   onPress,
 }: {
   user: UserSimpleResponse;
   subtitle?: string;
+  showAvatar?: boolean;
+  showStatus?: boolean;
+  selected?: boolean;
   onPress: () => void;
 }) {
   const person = getPrimaryPerson(user);
   const persons = user.persons ?? [];
-  const defaultSubtitle = persons.length
-    ? persons.map((item) => `• ${item.fullName}`).join("\n")
-    : "• Chưa liên kết hồ sơ";
+  const defaultSubtitleNode = persons.length ? (
+    <View style={userAdminStyles.personsList}>
+      {persons.map((item) => (
+        <View key={item.personId} style={userAdminStyles.personRow}>
+          <ThemedText
+            type="bodySmall"
+            numberOfLines={1}
+            style={userAdminStyles.personName}
+          >
+            {`• ${item.fullName}`}
+          </ThemedText>
+          {item.position?.name ? (
+            <ThemedText
+              type="bodySmall"
+              numberOfLines={1}
+              style={userAdminStyles.personPosition}
+            >
+              {item.position.name}
+            </ThemedText>
+          ) : null}
+        </View>
+      ))}
+    </View>
+  ) : (
+    "• Chưa liên kết hồ sơ"
+  );
 
   return (
     <AdminListRow
-      leading={<Avatar name={person?.fullName ?? user.phoneNumber} />}
+      leading={
+        showAvatar ? (
+          <Avatar name={person?.fullName ?? user.phoneNumber} />
+        ) : undefined
+      }
       title={user.phoneNumber}
-      subtitle={subtitle ?? defaultSubtitle}
-      meta={<StatusChip status={user.status} />}
+      subtitle={subtitle ?? defaultSubtitleNode}
+      meta={showStatus ? <StatusChip status={user.status} /> : undefined}
+      selected={selected}
       onPress={onPress}
     />
   );
@@ -115,4 +149,21 @@ export const userAdminStyles = StyleSheet.create({
     backgroundColor: Colors.light.primarySoft,
   },
   avatarText: { color: Colors.light.primary },
+  personsList: {
+    gap: 2,
+    marginTop: 2,
+  },
+  personRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  personName: {
+    flex: 1,
+    color: Colors.light.textSecondary,
+  },
+  personPosition: {
+    color: Colors.light.textSecondary,
+  },
 });

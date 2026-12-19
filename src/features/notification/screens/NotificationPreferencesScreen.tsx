@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ActivityIndicator, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ScrollView, StyleSheet, Switch, View } from "react-native";
+import { SkeletonList } from "@/shared/ui/skeleton";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -61,7 +62,7 @@ export default function NotificationPreferencesScreen() {
     <StackScreenLayout title="Cài đặt thông báo">
       <ScrollView contentContainerStyle={styles.container}>
         {isLoading ? (
-          <ActivityIndicator color={Colors.light.primary} />
+          <SkeletonList count={5} gap={10} />
         ) : isError ? (
           <ThemedText onPress={() => void refetch()} style={styles.errorText}>
             Không tải được cài đặt. Chạm để thử lại.

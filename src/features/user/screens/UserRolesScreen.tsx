@@ -11,9 +11,9 @@ import {
   AdminButton,
   AdminCard,
   AdminListRow,
-  AdminLoadingState,
   adminStyles,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { UserListSkeleton } from "../components/UserSkeletons";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 
@@ -65,7 +65,7 @@ export function UserRolesScreen() {
           </ThemedText>
         </AdminCard>
         {roles.isPending || assignments.isPending ? (
-          <AdminLoadingState />
+          <UserListSkeleton count={4} />
         ) : (
           <View style={userAdminStyles.list}>
             {(roles.data?.content ?? []).map((role) => (

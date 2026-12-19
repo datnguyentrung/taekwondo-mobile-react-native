@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { LeaveRequestDetailSkeleton } from "../components/LeaveRequestSkeletons";
 import { Check, Clock, X } from "reicon-react-native";
 
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
@@ -59,8 +60,8 @@ export function LeaveRequestDetailScreen({ leaveRequestId }: { leaveRequestId: s
 
   if (query.isLoading) {
     return (
-      <StackScreenLayout title="Chi tiết đơn xin nghỉ" contentContainerStyle={styles.center}>
-        <ActivityIndicator size="large" color={Colors.light.primary} />
+      <StackScreenLayout title="Chi tiết đơn xin nghỉ" contentContainerStyle={styles.content}>
+        <LeaveRequestDetailSkeleton />
       </StackScreenLayout>
     );
   }

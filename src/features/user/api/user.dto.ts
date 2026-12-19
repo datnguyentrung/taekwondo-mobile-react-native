@@ -80,4 +80,5 @@ export interface UserListParams {
   size?: number;
   sort?: string | string[];
   search?: string;
+  status?: UserStatus;
 }

@@ -7,7 +7,7 @@ import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
-import { AdminLoadingState } from "@/shared/ui/admin/AdministrationPrimitives";
+import { MarketingDetailSkeleton } from "../components/MarketingSkeletons";
 import { Colors, hexToRgba, radii, typography } from "@/theme";
 import { marketingApi } from "../api/marketing.api";
 import { mapTeamDtoToGroup } from "../api/marketing.mapper";
@@ -193,7 +193,7 @@ export function MarketingGroupKpiScreen({ groupId }: { groupId: string }) {
       </View>
 
       {loading ? (
-        <AdminLoadingState />
+        <MarketingDetailSkeleton />
       ) : (
         <>
           {/* KPI tuyển sinh */}

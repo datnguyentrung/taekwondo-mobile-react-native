@@ -37,6 +37,7 @@ export interface PersonBriefResponse {
   currentBelt: Belt | null;
   status: PersonStatus | null;
   faceImagePath?: string | null;
+  position?: PositionSimpleResponse | null;
 }
 
 export interface PersonSearchItem {
