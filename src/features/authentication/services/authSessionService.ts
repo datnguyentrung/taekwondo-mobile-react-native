@@ -3,7 +3,16 @@ import { isAxiosError } from 'axios';
 import { useNotificationStore } from '@/features/notification/store/notification.store';
 import { configureAuthHttp } from '@/infrastructure/http/httpClient';
 import { notificationService } from '@/infrastructure/notifications/notificationService';
+import { connectivity } from '@/infrastructure/query/connectivity';
 import { queryClient } from '@/infrastructure/query/queryClient';
+import {
+  clearQueryCache,
+  deleteQueryCacheByScope,
+} from '@/infrastructure/query/queryCacheStore';
+import {
+  buildPersonCacheScope,
+  buildTenantCacheScope,
+} from '@/infrastructure/query/sqliteQueryCache';
 import { getInstallationId } from '@/infrastructure/storage/installationId';
 
 import { authApi } from '../api/authApi';
@@ -33,6 +42,20 @@ function toSnapshot(response: AuthResponse): AuthSnapshot {
     requiresContextSelection: response.requiresContextSelection,
   };
 }
+
+// Mirrors the store flag into the shared connectivity store so the HTTP client
+// can refuse writes while the session is only the stored snapshot.
+useAuthStore.subscribe((state, previous) => {
+  if (state.offlineSession !== previous.offlineSession) {
+    connectivity.setSessionVerified(!state.offlineSession);
+  }
+});
+
+function isNetworkFailure(error: unknown): boolean {
+  return isAxiosError(error) && !error.response;
+}
+
+let verifyingOfflineSession: Promise<void> | null = null;
 
 async function applyAndPersist(
   response: AuthResponse,
@@ -115,6 +138,7 @@ async function invalidateSession(reason: SessionInvalidReason): Promise<void> {
   await Promise.allSettled([
     authSessionStorageService.clear(),
     useNotificationStore.getState().reset(),
+    clearQueryCache(),
     reason === 'logout' || reason === 'logout-all'
       ? notificationService.cleanup()
       : Promise.resolve(),
@@ -151,9 +175,11 @@ export const authSessionService = {
 
   async bootstrap(): Promise<void> {
     useAuthStore.getState().setBootstrapping();
+    let tokens: Awaited<ReturnType<typeof authSessionStorageService.tokens.read>> = null;
+    let snapshot: Awaited<ReturnType<typeof authSessionStorageService.snapshot.read>> = null;
     try {
       await authSessionStorageService.migrateLegacyKeys();
-      const [tokens, snapshot] = await Promise.all([
+      [tokens, snapshot] = await Promise.all([
         authSessionStorageService.tokens.read(),
         authSessionStorageService.snapshot.read(),
       ]);
@@ -177,6 +203,15 @@ export const authSessionService = {
 
       void syncFcm().catch(() => undefined);
     } catch (error: unknown) {
+      if (isNetworkFailure(error) && tokens && snapshot) {
+        // Offline start: trust the stored session for READING only. Writes stay
+        // blocked until the server confirms it (verifyOfflineSession).
+        useAuthStore.getState().hydrate(tokens.accessToken, snapshot);
+        if (useAuthStore.getState().status === 'authenticated') {
+          useAuthStore.getState().setOfflineSession(true);
+          return;
+        }
+      }
       if (!isAxiosError(error) || !error.response) {
         useAuthStore
           .getState()
@@ -192,6 +227,41 @@ export const authSessionService = {
     }
   },
 
+  /**
+   * Confirms an offline-opened session once the network is back. 401/403 ends the
+   * session; a network failure keeps it read-only. Never uses cached permissions
+   * to authorize anything: the server decides on every request.
+   */
+  verifyOfflineSession(): Promise<void> {
+    if (!useAuthStore.getState().offlineSession) return Promise.resolve();
+    if (verifyingOfflineSession) return verifyingOfflineSession;
+
+    verifyingOfflineSession = (async () => {
+      try {
+        const tokens = await authSessionStorageService.tokens.read();
+        if (!tokens?.refreshToken) {
+          await invalidateSession('missing-refresh-token');
+          return;
+        }
+        if (!isAccessTokenUsable(tokens.accessToken)) {
+          await refreshSession();
+        } else {
+          const account = await authApi.getAccount();
+          await applyAndPersist(account, tokens.accessToken);
+        }
+        void queryClient.refetchQueries({ type: 'active', stale: true });
+        void syncFcm().catch(() => undefined);
+      } catch (error: unknown) {
+        if (isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+          await invalidateSession('refresh-rejected');
+        }
+      } finally {
+        verifyingOfflineSession = null;
+      }
+    })();
+    return verifyingOfflineSession;
+  },
+
   async login(input: Pick<LoginRequest, 'phoneNumber' | 'password'>): Promise<AuthResponse> {
     const idDevice = await getInstallationId();
     const response = await authApi.login({
@@ -204,6 +274,11 @@ export const authSessionService = {
   },
 
   async selectTenant(request: SelectTenantRequest): Promise<AuthResponse> {
+    const previous = useAuthStore.getState();
+    const previousScope = buildTenantCacheScope(
+      previous.activeTenant?.tenantId ?? null,
+      previous.user?.userId ?? null,
+    );
     await queryClient.cancelQueries();
     const response = await authApi.selectTenant(request);
     const tokens = await authSessionStorageService.tokens.read();
@@ -219,6 +294,7 @@ export const authSessionService = {
     });
     await applyAndPersist(response, accessToken);
     queryClient.clear();
+    if (previousScope) await deleteQueryCacheByScope(previousScope);
     await useNotificationStore.getState().reset();
     lastSyncedFcmToken = null;
     void syncFcm().catch(() => undefined);
@@ -226,6 +302,12 @@ export const authSessionService = {
   },
 
   async switchContext(request: SwitchContextRequest): Promise<AuthResponse> {
+    const previous = useAuthStore.getState();
+    const previousScope = buildPersonCacheScope(
+      previous.activeTenant?.tenantId ?? null,
+      previous.user?.userId ?? null,
+      previous.activeContext?.personId ?? null,
+    );
     const response = await authApi.switchContext(request);
     const tokens = await authSessionStorageService.tokens.read();
     const accessToken = response.accessToken;
@@ -240,6 +322,7 @@ export const authSessionService = {
     });
     await applyAndPersist(response, accessToken);
     queryClient.clear();
+    if (previousScope) await deleteQueryCacheByScope(previousScope);
     return response;
   },
 

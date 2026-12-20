@@ -56,6 +56,7 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
+        {__DEV__ ? (
         <View style={styles.debugSection}>
           <Text style={styles.sectionTitle}>Bộ nhớ & Storage Debug</Text>
           <Text style={styles.sectionDescription}>
@@ -92,6 +93,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
         </View>
+        ) : null}
 
         <View style={styles.sessionSection}>
           <Text style={styles.sectionTitle}>Phiên đăng nhập</Text>

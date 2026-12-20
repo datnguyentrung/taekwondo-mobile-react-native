@@ -1,4 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 
 import { courseCatalogKeys } from "@/features/course/queries/courseCatalogQueries";
 import { personApi } from "@/features/person/api/personApi";
@@ -24,9 +27,9 @@ function useInvalidateAssignmentCaches(courseId: string) {
   const queryClient = useQueryClient();
   return async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: courseStaffAssignmentKeys.all }),
-      queryClient.invalidateQueries({ queryKey: courseCatalogKeys.detail(courseId) }),
-      queryClient.invalidateQueries({ queryKey: ["course-member-roster"] }),
+      invalidateEntity(queryClient, courseStaffAssignmentKeys.all),
+      invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
+      invalidateEntity(queryClient, ["course-member-roster"]),
     ]);
   };
 }
@@ -35,7 +38,8 @@ export function useCourseScheduleStaffAssignments(
   courseScheduleId: string | undefined,
   enabled: boolean,
 ) {
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('STANDARD', 'person'),
     queryKey: courseStaffAssignmentKeys.schedule(courseScheduleId ?? ""),
     queryFn: () =>
       courseStaffAssignmentApi.list({
@@ -52,7 +56,8 @@ export function useCourseStaffAssignmentDetail(
   assignmentId: string | undefined,
   enabled: boolean,
 ) {
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('STANDARD', 'person'),
     queryKey: courseStaffAssignmentKeys.detail(assignmentId ?? ""),
     queryFn: () => courseStaffAssignmentApi.get(assignmentId as string),
     enabled: enabled && Boolean(assignmentId),

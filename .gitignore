@@ -65,3 +65,4 @@ logs/
 # test/build output
 coverage/
 reports/
+ios/

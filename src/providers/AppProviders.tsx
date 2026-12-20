@@ -7,21 +7,27 @@ import { useAuthenticationRuntime } from '@/features/authentication';
 import { initializeDatabase } from '@/infrastructure/database/database';
 import { useMqttRuntime } from '@/infrastructure/mqtt';
 import { useKioskCheckInCommand } from '@/features/sensor';
+import { useBackendProbeRuntime, useNetworkStatusRuntime } from '@/infrastructure/query/networkStatus';
 import { queryClient } from '@/infrastructure/query/queryClient';
+import { purgeQueryCache } from '@/infrastructure/query/queryCacheStore';
 import { ToastProvider } from '@/shared/ui/Toast';
 import { OrientationRuntime } from './OrientationRuntime';
 
 function DatabaseRuntime({ children }: PropsWithChildren) {
   useEffect(() => {
-    void initializeDatabase().catch((error: unknown) => {
-      console.error('[Database] initialize failed', error);
-    });
+    void initializeDatabase()
+      .then(() => purgeQueryCache())
+      .catch((error: unknown) => {
+        console.error('[Database] initialize failed', error);
+      });
   }, []);
 
   return children;
 }
 
 function AuthRuntime({ children }: PropsWithChildren) {
+  useNetworkStatusRuntime();
+  useBackendProbeRuntime();
   useAuthenticationRuntime();
   useFeatureFlagRuntime();
   useMqttRuntime();

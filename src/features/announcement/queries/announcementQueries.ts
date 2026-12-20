@@ -3,6 +3,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 import * as Crypto from "expo-crypto";
 import { useCallback, useMemo, useRef } from "react";
 
@@ -138,9 +141,7 @@ export function useSendAnnouncement() {
   return useMutation({
     mutationFn: (request: AnnouncementRequest) => announcementApi.send(request),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: announcementKeys.histories(scope),
-      });
+      void invalidateEntity(queryClient, announcementKeys.histories(scope));
     },
   });
 }
@@ -177,6 +178,7 @@ export function useAnnouncementHistory(
     [filters],
   );
   return useInfinitePageQuery<AnnouncementHistoryItem>({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey,
     fetchPage,
     getItemId: historyItemId,
@@ -192,7 +194,8 @@ export function useAnnouncementDetail(
 ) {
   const { scope, ready } = useScope();
   const pollingEnabled = options.pollingEnabled ?? true;
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey: announcementKeys.detail(scope, announcementId ?? ""),
     queryFn: ({ signal }) =>
       announcementApi.getDetail(announcementId as string, signal),
@@ -251,12 +254,8 @@ export function useRetryAnnouncementPush(announcementId: string | undefined) {
   return useMutation({
     mutationFn: () => announcementApi.retry(announcementId as string),
     onSuccess: () => {
-      void queryClient.invalidateQueries({
-        queryKey: announcementKeys.details(scope),
-      });
-      void queryClient.invalidateQueries({
-        queryKey: announcementKeys.histories(scope),
-      });
+      void invalidateEntity(queryClient, announcementKeys.details(scope));
+      void invalidateEntity(queryClient, announcementKeys.histories(scope));
       void queryClient.invalidateQueries({
         queryKey: [...announcementKeys.all(scope), "recipients"],
       });
@@ -273,10 +272,10 @@ export function useRevokeAnnouncement(announcementId: string | undefined) {
     mutationFn: (reason: string) =>
       announcementApi.revoke(announcementId as string, reason),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: announcementKeys.details(scope) });
-      void queryClient.invalidateQueries({ queryKey: announcementKeys.histories(scope) });
+      void invalidateEntity(queryClient, announcementKeys.details(scope));
+      void invalidateEntity(queryClient, announcementKeys.histories(scope));
       // Inbox rows of this announcement are hidden/410 now: refresh the inbox + badge.
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+      void invalidateEntity(queryClient, ["notifications"]);
     },
   });
 }
@@ -309,7 +308,7 @@ export function useRemindUnreadAnnouncement(announcementId: string | undefined) 
     },
     onSettled: () => {
       // cooldown / count / unread are server state: always re-read the detail.
-      void queryClient.invalidateQueries({ queryKey: announcementKeys.details(scope) });
+      void invalidateEntity(queryClient, announcementKeys.details(scope));
     },
   });
 }
@@ -337,6 +336,7 @@ export function useScheduledAnnouncements(
     [status],
   );
   return useInfinitePageQuery<ScheduledAnnouncement>({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey,
     fetchPage,
     getItemId: scheduledItemId,
@@ -348,7 +348,8 @@ export function useScheduledAnnouncements(
 
 export function useScheduledAnnouncement(scheduleId: string | undefined) {
   const { scope, ready } = useScope();
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey: scheduledKeys.detail(scope, scheduleId ?? ""),
     queryFn: ({ signal }) => announcementApi.getScheduled(scheduleId as string, signal),
     enabled: ready && Boolean(scheduleId),
@@ -360,7 +361,7 @@ function useInvalidateScheduled() {
   const queryClient = useQueryClient();
   const { scope } = useScope();
   return useCallback(
-    () => void queryClient.invalidateQueries({ queryKey: scheduledKeys.all(scope) }),
+    () => void invalidateEntity(queryClient, scheduledKeys.all(scope)),
     [queryClient, scope],
   );
 }

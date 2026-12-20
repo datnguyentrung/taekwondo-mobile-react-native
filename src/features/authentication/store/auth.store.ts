@@ -21,6 +21,9 @@ type AuthState = {
   requiresContextSelection: boolean;
   status: AuthStatus;
   recoveryMessage: string | null;
+  /** True while running from the stored snapshot without server confirmation (opened offline). */
+  offlineSession: boolean;
+  setOfflineSession: (offlineSession: boolean) => void;
   applyResponse: (response: AuthResponse, accessToken?: string) => void;
   hydrate: (accessToken: string, snapshot: AuthSnapshot) => void;
   updatePersonFaceImage: (personId: string, faceImagePath: string | null) => void;
@@ -39,6 +42,7 @@ const EMPTY_AUTH = {
   availableContexts: [] as UserContext[],
   requiresContextSelection: false,
   recoveryMessage: null,
+  offlineSession: false,
 };
 
 export const useAuthStore = create<AuthState>()((set, get) => ({
@@ -68,6 +72,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       requiresContextSelection: response.requiresContextSelection,
       status,
       recoveryMessage: null,
+      offlineSession: false,
     });
   },
 
@@ -106,6 +111,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }));
   },
 
+  setOfflineSession: (offlineSession) => set({ offlineSession }),
   setAnonymous: () => set({ ...EMPTY_AUTH, status: 'anonymous' }),
   setRecoverableError: (recoveryMessage) =>
     set({ status: 'recoverable-error', recoveryMessage }),

@@ -1,4 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
 import { studentEnrollmentApi } from "../api/studentEnrollmentApi";
@@ -9,6 +11,7 @@ const TO = "2100-12-31";
 
 export function useStudentEnrollments(personId?: string) {
   const query = useInfinitePageQuery({
+    persistence: useQueryPersistence('STANDARD', 'person'),
     queryKey: ["student-enrollments", "by-person", personId ?? ""],
     enabled: Boolean(personId),
     fetchPage: ({ page, size, signal }) =>
@@ -20,6 +23,7 @@ export function useStudentEnrollments(personId?: string) {
 
 export function useCoachAssignments(personId?: string) {
   const query = useInfinitePageQuery({
+    persistence: useQueryPersistence('STANDARD', 'person'),
     queryKey: ["course-staff-assignments", "by-person", personId ?? ""],
     enabled: Boolean(personId),
     fetchPage: ({ page, size, signal }) => courseStaffAssignmentApi.list({ staffPersonId: personId, page, size, sort: "startDate,desc" }, { signal }),
@@ -33,8 +37,8 @@ export function useCancelStudentEnrollmentMutation() {
   return useMutation({
     mutationFn: (enrollmentId: string) => studentEnrollmentApi.remove(enrollmentId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["student-enrollments"] });
-      void queryClient.invalidateQueries({ queryKey: ["courses"] });
+      void invalidateEntity(queryClient, ["student-enrollments"]);
+      void invalidateEntity(queryClient, ["courses"]);
     },
   });
 }

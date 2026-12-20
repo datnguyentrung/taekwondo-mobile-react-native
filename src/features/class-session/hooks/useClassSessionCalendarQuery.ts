@@ -5,6 +5,8 @@ import {
   type SystemRole,
   useAuthStore,
 } from '@/features/authentication';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 import type { RelationshipType } from '@/features/authentication/domain/auth.types';
 import { selectCurrentTenantId } from '@/features/authentication/store/auth.store';
 import {
@@ -57,7 +59,8 @@ export function useClassSessionCalendarQuery(params: ClassSessionCalendarParams,
   const permissions = usePermissions();
   const personal = shouldUsePersonalTimetable(contextType, roles, permissions);
 
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey: [
       CLASS_SESSION_CALENDAR_QUERY_KEY,
       personal ? 'personal' : 'operational',

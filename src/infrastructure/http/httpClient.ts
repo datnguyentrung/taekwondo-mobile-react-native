@@ -1,12 +1,19 @@
 import {
   create,
   isAxiosError,
+  isCancel,
   type AxiosError,
   type InternalAxiosRequestConfig,
 } from 'axios';
+import { onlineManager } from '@tanstack/react-query';
 import axiosRetry, { exponentialDelay, isNetworkError } from 'axios-retry';
 
 import { env } from '@/config/env';
+import {
+  connectivity,
+  isWriteBlocked,
+  OfflineWriteError,
+} from '@/infrastructure/query/connectivity';
 
 type RetriableRequest = InternalAxiosRequestConfig & {
   _authRetried?: boolean;
@@ -74,6 +81,8 @@ axiosRetry(javaApi, {
   retryCondition: (error: AxiosError) => {
     const method = error.config?.method?.toLowerCase();
     if (method !== 'get' && method !== 'head') return false;
+    // Offline: React Query pauses and resumes; retrying here only burns battery.
+    if (!onlineManager.isOnline()) return false;
     const status = error.response?.status;
     return isNetworkError(error) || status === 429 || Boolean(status && status >= 500);
   },
@@ -85,6 +94,16 @@ javaApi.interceptors.request.use((config) => {
   }
 
   const url = config.url ?? '';
+  const method = config.method?.toLowerCase();
+  if (
+    method !== 'get' &&
+    method !== 'head' &&
+    !isAuthLifecycleRequest(url) &&
+    isWriteBlocked()
+  ) {
+    // Offline/unverified session is read-only: fail fast instead of queueing a write.
+    return Promise.reject(new OfflineWriteError());
+  }
   const token = authRuntime?.getAccessToken();
   if (token && !isAuthLifecycleRequest(url)) {
     config.headers.set('Authorization', `Bearer ${token}`);
@@ -93,8 +112,15 @@ javaApi.interceptors.request.use((config) => {
 });
 
 javaApi.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    connectivity.setBackendReachable(true);
+    return response;
+  },
   async (error: unknown) => {
+    if (isAxiosError(error) && !isCancel(error)) {
+      // Any HTTP status proves the server answered; only a missing response is a reachability failure.
+      connectivity.setBackendReachable(Boolean(error.response));
+    }
     if (!isAxiosError(error) || !error.config) throw error;
 
     const request = error.config as RetriableRequest;

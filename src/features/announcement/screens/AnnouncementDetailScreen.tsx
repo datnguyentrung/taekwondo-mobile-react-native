@@ -1,13 +1,13 @@
-import { useRouter, type Href } from "expo-router";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Bullhorn, Trash6, Users } from "reicon-react-native";
+import { Trash6, Users } from "reicon-react-native";
 
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
+import { AppIcon } from "@/shared/ui/AppIcon";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
-import { AppIcon } from "@/shared/ui/AppIcon";
 import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -346,16 +346,6 @@ export default function AnnouncementDetailScreen({
               title="Danh sách người nhận"
               onPress={() =>
                 router.push(announcementRecipientsHref(detail.announcementId))
-              }
-            />
-            <NavigationMenuItem
-              icon={<Bullhorn />}
-              title="Xem người chưa đọc"
-              count={stats.unreadRecipientCount}
-              onPress={() =>
-                router.push(
-                  `${announcementRecipientsHref(detail.announcementId) as string}?read=false` as unknown as Href,
-                )
               }
             />
           </NavigationMenu>

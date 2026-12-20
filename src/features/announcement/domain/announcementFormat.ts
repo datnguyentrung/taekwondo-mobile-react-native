@@ -53,15 +53,16 @@ export function isPublishInProgress(
 }
 
 /** `ACCEPTED` only means FCM took the message; never "đã nhận". */
-export const PUSH_STATUS_LABELS: Readonly<Record<AnnouncementPushStatus, string>> =
-  {
-    PENDING: "Chờ gửi",
-    PROCESSING: "Đang gửi",
-    ACCEPTED: "FCM tiếp nhận",
-    FAILED: "Thất bại",
-    SKIPPED: "Không push",
-    COALESCED: "Gộp theo tài khoản",
-  };
+export const PUSH_STATUS_LABELS: Readonly<
+  Record<AnnouncementPushStatus, string>
+> = {
+  PENDING: "Chờ gửi",
+  PROCESSING: "Đang gửi",
+  ACCEPTED: "Đã nhận",
+  FAILED: "Thất bại",
+  SKIPPED: "Không gửi được",
+  COALESCED: "Gộp theo tài khoản",
+};
 
 export const PUSH_ERROR_LABELS: Readonly<Record<string, string>> = {
   INVALID_TOKEN: "Thiết bị không còn hợp lệ",

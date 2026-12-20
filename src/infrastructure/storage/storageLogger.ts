@@ -112,7 +112,12 @@ export const storageLogger = {
       }
 
       for (const { name: tableName } of tablesResult) {
-        const rows = await db.getAllAsync<Record<string, unknown>>(`SELECT * FROM "${tableName}";`);
+        // Never dump cached API payloads (they contain personal data).
+        const columns =
+          tableName === 'query_cache'
+            ? 'cache_key, scope_key, size_bytes, cached_at, expires_at, policy, last_access'
+            : '*';
+        const rows = await db.getAllAsync<Record<string, unknown>>(`SELECT ${columns} FROM "${tableName}";`);
         console.log(`\n📋 Bảng: "${tableName}" (${rows.length} bản ghi)`);
         if (rows.length > 0) {
           console.table ? console.table(rows) : console.log(JSON.stringify(rows, null, 2));

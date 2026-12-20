@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
 import { useCallback, useMemo } from "react";
-import { buildScopedCacheKey } from "@/infrastructure/query/sqliteQueryCache";
 import { useQueryCacheScope } from "@/features/authentication/hooks/useQueryCacheScope";
+import { useCachedQuery } from "@/infrastructure/query/persistedQuery";
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
 import { courseApi } from "../api/courseApi";
@@ -22,7 +23,8 @@ export function useCourseCatalog(
   enabled = true,
 ) {
   const queryClient = useQueryClient();
-  const { scopeKey } = useQueryCacheScope();
+  const cacheScope = useQueryCacheScope();
+  const { scopeKey } = cacheScope;
   const tabs = useMemo(
     () => (Array.isArray(tabOrTabs) ? tabOrTabs : [tabOrTabs]) as readonly CourseCatalogTab[],
     [tabOrTabs],
@@ -35,18 +37,6 @@ export function useCourseCatalog(
         ? "ACTIVE"
         : undefined;
   const normalizedSearch = search.trim();
-  const sortedTabsKey = useMemo(() => [...tabs].sort().join(","), [tabs]);
-  const sqliteCacheKey = useMemo(
-    () =>
-      normalizedSearch
-        ? null
-        : buildScopedCacheKey(
-            scopeKey,
-            `courses:list:${sortedTabsKey}:${status ?? "all"}`,
-          ),
-    [normalizedSearch, scopeKey, sortedTabsKey, status],
-  );
-
   const query = useInfinitePageQuery({
     queryKey: [
       ...courseCatalogKeys.list(),
@@ -61,7 +51,12 @@ export function useCourseCatalog(
       ),
     getItemId: (course) => course.courseId,
     enabled,
-    sqliteCacheKey,
+    persistence: {
+      policy: "STANDARD",
+      scope: cacheScope,
+      level: "tenant",
+      disabled: Boolean(normalizedSearch),
+    },
   });
   const courses = useMemo(() => {
     const rawList = query.items.map((item) => mapCourseApiToView(item));
@@ -73,7 +68,7 @@ export function useCourseCatalog(
         courseCatalogKeys.detail(createdCourse.courseId),
         createdCourse,
       );
-      await queryClient.invalidateQueries({ queryKey: courseCatalogKeys.all });
+      await invalidateEntity(queryClient, courseCatalogKeys.all);
     },
     [queryClient],
   );
@@ -82,11 +77,13 @@ export function useCourseCatalog(
 }
 
 export function useCourseDetail(courseId?: string) {
-  return useQuery({
+  const scope = useQueryCacheScope();
+  return useCachedQuery({
     queryKey: courseCatalogKeys.detail(courseId ?? ""),
     queryFn: () => courseApi.get(courseId as string),
     enabled: Boolean(courseId),
     retry: false,
+    persistence: { policy: "STANDARD", scope, level: "tenant" },
   });
 }
 
@@ -95,7 +92,7 @@ export function useCourseCacheActions() {
   return {
     registerCourse: async (course: CourseResponse) => {
       queryClient.setQueryData(courseCatalogKeys.detail(course.courseId), course);
-      await queryClient.invalidateQueries({ queryKey: courseCatalogKeys.all });
+      await invalidateEntity(queryClient, courseCatalogKeys.all);
     },
   };
 }
@@ -106,7 +103,7 @@ export function useDeleteCourse() {
     mutationFn: ({ courseId, signal }: { courseId: string; signal?: AbortSignal }) =>
       courseApi.remove(courseId, { signal }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: courseCatalogKeys.all });
+      await invalidateEntity(queryClient, courseCatalogKeys.all);
     },
   });
 }
@@ -158,7 +155,7 @@ export function useUpdateCourseSchedule() {
         } : course,
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: courseCatalogKeys.detail(courseId) }),
+        invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
         queryClient.invalidateQueries({
           queryKey: courseCatalogKeys.list(),
           refetchType: "none",
@@ -203,7 +200,7 @@ export function useAddCourseSchedule() {
           : course,
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: courseCatalogKeys.detail(courseId) }),
+        invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
         queryClient.invalidateQueries({
           queryKey: courseCatalogKeys.list(),
           refetchType: "none",
@@ -233,7 +230,7 @@ export function useDeleteCourseSchedule() {
             }
           : course,
       );
-      void queryClient.invalidateQueries({ queryKey: courseCatalogKeys.all });
+      void invalidateEntity(queryClient, courseCatalogKeys.all);
     },
   });
 }

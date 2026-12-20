@@ -1,4 +1,4 @@
-/* eslint-disable react-hooks/rules-of-hooks -- Store and useQuery are mocked; tests inspect the query configuration directly. */
+/* eslint-disable react-hooks/rules-of-hooks -- Store and useCachedQuery are mocked; tests inspect the query configuration directly. */
 import { Permission } from '@/features/authorization';
 import { useClassSessionCalendarQuery } from './useClassSessionCalendarQuery';
 
@@ -22,7 +22,8 @@ type MockAuthState = {
 
 let mockState: MockAuthState;
 
-jest.mock('@tanstack/react-query', () => ({ useQuery: (config: unknown) => mockQuery(config) }));
+jest.mock('@/infrastructure/query/persistedQuery', () => ({ useCachedQuery: (config: unknown) => mockQuery(config) }));
+jest.mock('@/features/authentication/hooks/useQueryPersistence', () => ({ useQueryPersistence: () => ({ policy: 'SHORT' }) }));
 jest.mock('../api/classSessionApi', () => ({
   classSessionApi: { getCalendar: (...args: unknown[]) => mockCalendar(...args) },
 }));

@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios';
 
+import { isOfflineWriteError } from '@/infrastructure/query/connectivity';
 import { getAnnouncementErrorMessage } from '@/shared/domain/announcement-error-messages';
 
 export type HttpErrorStatus = 401 | 403 | 404 | 408 | 409 | 429 | 500;
@@ -19,6 +20,7 @@ export function getApiErrorCode(error: unknown): string | null {
 }
 
 export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (isOfflineWriteError(error)) return error.message;
   if (isAxiosError(error)) {
     if (!error.response) {
       return 'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.';

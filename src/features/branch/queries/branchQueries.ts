@@ -1,4 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 
 import { branchApi } from '../api/branchApi';
 import type {
@@ -27,7 +30,8 @@ export function useBranches(params: BranchListParams = {}) {
     ...params,
   };
 
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('LONG', 'tenant'),
     queryKey: branchKeys.list(resolvedParams),
     queryFn: () => branchApi.list(resolvedParams),
   });
@@ -37,7 +41,8 @@ export function useBranches(params: BranchListParams = {}) {
  * Fetches full details for a single branch.
  */
 export function useBranch(branchId?: number) {
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('LONG', 'tenant'),
     queryKey: branchKeys.detail(branchId ?? 0),
     queryFn: () => branchApi.get(branchId as number),
     enabled: typeof branchId === 'number' && Number.isFinite(branchId) && branchId > 0,
@@ -52,7 +57,7 @@ export function useCreateBranch() {
   return useMutation({
     mutationFn: (request: BranchCreateRequest) => branchApi.create(request),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: branchKeys.lists() });
+      await invalidateEntity(queryClient, branchKeys.lists());
     },
   });
 }
@@ -67,7 +72,7 @@ export function useUpdateBranch() {
       branchApi.update(branchId, request),
     onSuccess: async (updated, variables) => {
       queryClient.setQueryData(branchKeys.detail(variables.branchId), updated);
-      await queryClient.invalidateQueries({ queryKey: branchKeys.lists() });
+      await invalidateEntity(queryClient, branchKeys.lists());
     },
   });
 }
@@ -82,7 +87,7 @@ export function useDeleteBranch() {
       branchApi.remove(branchId, signal),
     onSuccess: async (_data, variables) => {
       queryClient.removeQueries({ queryKey: branchKeys.detail(variables.branchId) });
-      await queryClient.invalidateQueries({ queryKey: branchKeys.lists() });
+      await invalidateEntity(queryClient, branchKeys.lists());
     },
   });
 }

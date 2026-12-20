@@ -5,6 +5,10 @@ import {
   type InfiniteData,
   type QueryClient,
 } from '@tanstack/react-query';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { deleteQueryCacheByQueryKey } from '@/infrastructure/query/queryCacheStore';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 
 import type { PageResponse } from '@/infrastructure/http/pagination.types';
 import { useInfinitePageQuery } from '@/infrastructure/query/useInfinitePageQuery';
@@ -44,6 +48,7 @@ export function useAdminLeaveRequests(
   enabled = true,
 ) {
   return useInfinitePageQuery<LeaveRequestSimpleResponse>({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey: leaveRequestKeys.adminList(status),
     enabled,
     pageSize: ADMIN_LEAVE_PAGE_SIZE,
@@ -100,7 +105,8 @@ export function useMakeupOptions(personId?: string, classSessionId?: string) {
 }
 
 export function useLeaveRequestDetail(leaveRequestId?: string) {
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey: leaveRequestKeys.detail(leaveRequestId),
     queryFn: () => leaveRequestApi.get(leaveRequestId!),
     enabled: Boolean(leaveRequestId),
@@ -115,9 +121,9 @@ export function useCreateLeaveRequest() {
     mutationFn: (request: LeaveRequestCreateRequest) => leaveRequestApi.create(request),
     onSuccess: (created) => {
       queryClient.setQueryData(leaveRequestKeys.detail(created.leaveRequestId), created);
-      void queryClient.invalidateQueries({ queryKey: leaveRequestKeys.all, refetchType: 'active' });
-      void queryClient.invalidateQueries({ queryKey: ['class-sessions'], refetchType: 'active' });
-      void queryClient.invalidateQueries({ queryKey: ['class-session-calendar'], refetchType: 'active' });
+      void invalidateEntity(queryClient, leaveRequestKeys.all);
+      void invalidateEntity(queryClient, ['class-sessions']);
+      void invalidateEntity(queryClient, ['class-session-calendar']);
     },
   });
 }
@@ -128,9 +134,9 @@ export function useCancelLeaveRequest() {
     mutationFn: (leaveRequestId: string) => leaveRequestApi.cancel(leaveRequestId),
     onSuccess: (updated) => {
       queryClient.setQueryData(leaveRequestKeys.detail(updated.leaveRequestId), updated);
-      void queryClient.invalidateQueries({ queryKey: leaveRequestKeys.all, refetchType: 'active' });
-      void queryClient.invalidateQueries({ queryKey: ['class-sessions'], refetchType: 'active' });
-      void queryClient.invalidateQueries({ queryKey: ['class-session-calendar'], refetchType: 'active' });
+      void invalidateEntity(queryClient, leaveRequestKeys.all);
+      void invalidateEntity(queryClient, ['class-sessions']);
+      void invalidateEntity(queryClient, ['class-session-calendar']);
     },
   });
 }
@@ -184,6 +190,10 @@ export function invalidateAfterLeaveReview(
   queryClient: QueryClient,
   targetStatus: LeaveRequestStatus,
 ) {
+  // Persisted snapshots of these entities are now stale; drop them before refetch.
+  void deleteQueryCacheByQueryKey(leaveRequestKeys.all);
+  void deleteQueryCacheByQueryKey(['class-sessions']);
+  void deleteQueryCacheByQueryKey(['class-session-calendar']);
   void queryClient.invalidateQueries({
     queryKey: leaveRequestKeys.adminList('PENDING'),
     exact: true,

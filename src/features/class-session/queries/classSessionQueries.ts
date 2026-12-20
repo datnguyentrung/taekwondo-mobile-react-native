@@ -1,4 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateEntity, removeEntity } from '@/infrastructure/query/invalidateEntity';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 
 import { classSessionApi } from "../api/classSessionApi";
 import type { SessionCreateRequest } from "../api/class-session.dto";
@@ -11,7 +14,8 @@ export const classSessionKeys = {
 };
 
 export function useClassSessionDetail(classSessionId?: string) {
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey: classSessionKeys.detail(classSessionId),
     queryFn: () => classSessionApi.get(classSessionId as string),
     enabled: Boolean(classSessionId),
@@ -47,7 +51,7 @@ export function useCreateClassSession() {
   return useMutation({
     mutationFn: (request: SessionCreateRequest) => classSessionApi.create(request),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["class-sessions"] });
+      void invalidateEntity(queryClient, ["class-sessions"]);
     },
   });
 }
@@ -57,8 +61,8 @@ export function useCancelClassSession() {
   return useMutation({
     mutationFn: (classSessionId: string) => classSessionApi.cancel(classSessionId),
     onSuccess: (_data, classSessionId) => {
-      void queryClient.invalidateQueries({ queryKey: ["class-session-detail", classSessionId] });
-      void queryClient.invalidateQueries({ queryKey: ["class-sessions"] });
+      void invalidateEntity(queryClient, ["class-session-detail", classSessionId]);
+      void invalidateEntity(queryClient, ["class-sessions"]);
     },
   });
 }
@@ -68,8 +72,8 @@ export function useDeleteClassSession() {
   return useMutation({
     mutationFn: (classSessionId: string) => classSessionApi.remove(classSessionId),
     onSuccess: (_data, classSessionId) => {
-      queryClient.removeQueries({ queryKey: classSessionKeys.detail(classSessionId) });
-      void queryClient.invalidateQueries({ queryKey: [CLASS_SESSION_CALENDAR_QUERY_KEY] });
+      void removeEntity(queryClient, classSessionKeys.detail(classSessionId));
+      void invalidateEntity(queryClient, [CLASS_SESSION_CALENDAR_QUERY_KEY]);
     },
   });
 }

@@ -9,11 +9,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PageResponse } from "@/infrastructure/http/pagination.types";
 
 import { MOBILE_LIST_PAGE_SIZE } from "./infiniteList.config";
+import { getCachePolicy } from "./cachePolicy";
 import {
-  DEFAULT_SQLITE_CACHE_MAX_AGE_MS,
-  useSqliteQueryHydration,
-  writeCachedQuerySnapshot,
-} from "./sqliteQueryCache";
+  useQueryCacheHydration,
+  useQueryCacheTarget,
+  type QueryPersistence,
+} from "./persistedQuery";
+import { writeQueryCache } from "./queryCacheStore";
 
 export type InfinitePageFetcher<TItem> = (input: {
   page: number;
@@ -29,8 +31,8 @@ export type InfinitePageQueryOptions<TItem> = {
   pageSize?: number;
   staleTime?: number;
   gcTime?: number;
-  sqliteCacheKey?: string | null;
-  sqliteMaxAgeMs?: number;
+  /** Persist the first page to SQLite. Omit for memory-only lists. */
+  persistence?: QueryPersistence;
 };
 
 /**
@@ -45,22 +47,18 @@ export function useInfinitePageQuery<TItem>({
   pageSize = MOBILE_LIST_PAGE_SIZE,
   staleTime,
   gcTime,
-  sqliteCacheKey = null,
-  sqliteMaxAgeMs = DEFAULT_SQLITE_CACHE_MAX_AGE_MS,
+  persistence,
 }: InfinitePageQueryOptions<TItem>) {
   const queryClient = useQueryClient();
   const nextPagePromise = useRef<Promise<unknown> | null>(null);
   const refreshController = useRef<AbortController | null>(null);
   const [isRefreshingFirstPage, setIsRefreshingFirstPage] = useState(false);
 
-  const { isHydrating } = useSqliteQueryHydration<
+  const target = useQueryCacheTarget(queryKey, persistence);
+  const policy = persistence ? getCachePolicy(persistence.policy) : null;
+  const { isHydrating } = useQueryCacheHydration<
     InfiniteData<PageResponse<TItem>, number>
-  >({
-    queryKey,
-    cacheKey: sqliteCacheKey,
-    enabled,
-    maxAgeMs: sqliteMaxAgeMs,
-  });
+  >({ queryKey, target, enabled });
 
   const query = useInfiniteQuery({
     queryKey,
@@ -68,19 +66,19 @@ export function useInfinitePageQuery<TItem>({
     queryFn: async ({ pageParam, signal }) => {
       const page = Number(pageParam);
       const response = await fetchPage({ page, size: pageSize, signal });
-      if (page === 0 && sqliteCacheKey) {
-        void writeCachedQuerySnapshot<InfiniteData<PageResponse<TItem>, number>>(
-          sqliteCacheKey,
-          { pages: [response], pageParams: [0] },
-        );
+      if (page === 0 && target) {
+        void writeQueryCache<InfiniteData<PageResponse<TItem>, number>>(target, {
+          pages: [response],
+          pageParams: [0],
+        });
       }
       return response;
     },
     getNextPageParam: (lastPage) =>
       lastPage.last ? undefined : lastPage.pageNumber + 1,
     enabled,
-    staleTime,
-    gcTime,
+    staleTime: staleTime ?? policy?.staleTime,
+    gcTime: gcTime ?? policy?.gcTime,
   });
 
   useEffect(
@@ -138,16 +136,14 @@ export function useInfinitePageQuery<TItem>({
         queryKey,
         nextData,
       );
-      if (sqliteCacheKey) {
-        void writeCachedQuerySnapshot(sqliteCacheKey, nextData);
-      }
+      if (target) void writeQueryCache(target, nextData);
     } finally {
       if (refreshController.current === controller) {
         refreshController.current = null;
         setIsRefreshingFirstPage(false);
       }
     }
-  }, [fetchPage, pageSize, queryClient, queryKey, sqliteCacheKey]);
+  }, [fetchPage, pageSize, queryClient, queryKey, target]);
 
   const hasData = Boolean(query.data);
 
@@ -156,7 +152,9 @@ export function useInfinitePageQuery<TItem>({
     items,
     hasData,
     totalElements: query.data?.pages[0]?.totalElements ?? 0,
-    isInitialLoading: (query.isPending || isHydrating) && !query.data,
+    isInitialLoading:
+      (query.isPending || isHydrating) && !query.data && query.fetchStatus !== "paused",
+    isOfflineWithoutData: !query.data && !isHydrating && query.fetchStatus === "paused",
     isBackgroundFetching: Boolean(
       query.data &&
         query.isFetching &&

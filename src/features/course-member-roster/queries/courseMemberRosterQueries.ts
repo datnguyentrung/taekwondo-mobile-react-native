@@ -3,6 +3,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 
 import { courseStaffAssignmentApi } from "@/features/course-staff-assignment/api/courseStaffAssignmentApi";
 import type {
@@ -40,7 +43,8 @@ export function getLocalDate() {
 }
 
 export function useCourseStudents(courseId: string) {
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('STANDARD', 'person'),
     queryKey: ['student-enrollments', 'course-students', courseId],
     queryFn: ({ signal }) => studentEnrollmentApi.getStudentsByCourse(courseId, { signal }),
     enabled: Boolean(courseId),
@@ -54,6 +58,7 @@ export function useCourseStaffRoster(
 ) {
   const effectiveOn = getLocalDate();
   const query = useInfinitePageQuery<CourseStaffAssignmentSimpleResponse>({
+    persistence: useQueryPersistence('STANDARD', 'person', Boolean(search)),
     queryKey: courseMemberRosterKeys.list(courseId, memberKind, search),
     fetchPage: ({ page, size, signal }) => courseStaffAssignmentApi.list({
       courseId,
@@ -94,8 +99,8 @@ export function useCreateCourseStaffAssignment(courseId: string) {
     }) => courseStaffAssignmentApi.create(request, { signal }),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: courseMemberRosterKeys.all }),
-        queryClient.invalidateQueries({ queryKey: courseCatalogKeys.detail(courseId) }),
+        invalidateEntity(queryClient, courseMemberRosterKeys.all),
+        invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
       ]);
     },
   });

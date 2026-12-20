@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import { useNetworkState } from 'expo-network';
 import { AppState } from 'react-native';
 import { onlineManager } from '@tanstack/react-query';
 import { fetch as expoFetch } from 'expo/fetch';
@@ -13,10 +12,6 @@ import { featureSnapshotIsFresh, type FeatureSnapshot } from '../domain/featureS
 import { readFeatureSnapshot } from './featureSnapshotStorage';
 
 export function useFeatureFlagRuntime() {
-  const network = useNetworkState();
-  useEffect(() => {
-    onlineManager.setOnline(network.isConnected !== false && network.isInternetReachable !== false);
-  }, [network.isConnected, network.isInternetReachable]);
   const userId = useAuthStore(state => state.user?.userId);
   const tenantId = useAuthStore(state => state.activeTenant?.tenantId);
   const status = useAuthStore(state => state.status);

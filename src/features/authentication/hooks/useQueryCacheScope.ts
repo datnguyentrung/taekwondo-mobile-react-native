@@ -3,6 +3,8 @@ import { useMemo } from "react";
 import { useAuthStore } from "@/features/authentication/store/auth.store";
 import {
   buildPermissionSignature,
+  buildPersonCacheScope,
+  buildTenantCacheScope,
   type QueryCacheScope,
 } from "@/infrastructure/query/sqliteQueryCache";
 
@@ -26,6 +28,9 @@ export function useQueryCacheScope(): QueryCacheScope {
     return `t=${tenantId}:u=${userId}:p=${personId ?? "none"}:perm=${permissionSignature}`;
   }, [tenantId, userId, personId, permissionSignature]);
 
+  const tenantCacheScope = buildTenantCacheScope(tenantId, userId);
+  const personCacheScope = buildPersonCacheScope(tenantId, userId, personId);
+
   return {
     isAuthenticated: Boolean(scopeKey),
     tenantId,
@@ -33,5 +38,7 @@ export function useQueryCacheScope(): QueryCacheScope {
     personId,
     permissionSignature,
     scopeKey,
+    tenantCacheScope,
+    personCacheScope,
   };
 }

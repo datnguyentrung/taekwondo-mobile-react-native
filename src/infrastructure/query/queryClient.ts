@@ -9,6 +9,9 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: false,
     },
     mutations: {
+      // Never queue writes while offline: the HTTP client rejects them immediately
+      // so they cannot fire unexpectedly after reconnect.
+      networkMode: 'always',
       retry: false,
     },
   },

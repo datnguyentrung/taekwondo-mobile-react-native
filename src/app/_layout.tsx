@@ -5,6 +5,7 @@ import { useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
+import { ConnectivityBannerHost } from '@/shared/ui/ConnectivityBanner';
 import { AppProviders } from '@/providers/AppProviders';
 import { FeatureAccessGate } from '@/routes/navigation/FeatureAccessGate';
 import {
@@ -39,6 +40,7 @@ function AuthRouter() {
         : '/(app)/(tabs)';
 
   return (
+    <ConnectivityBannerHost>
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="index" />
       <Stack.Protected guard={status === 'anonymous'} redirectTo={authenticatedHome}>
@@ -54,6 +56,7 @@ function AuthRouter() {
       </Stack.Protected>
       <Stack.Screen name="(sparring)" />
     </Stack>
+    </ConnectivityBannerHost>
   );
 }
 

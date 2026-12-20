@@ -7,6 +7,9 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
+import { invalidateEntity, removeEntity } from '@/infrastructure/query/invalidateEntity';
+import { deleteQueryCacheByQueryKey } from '@/infrastructure/query/queryCacheStore';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 
 import { getApiErrorCode } from "@/infrastructure/http/httpError";
 import type { PageResponse } from "@/infrastructure/http/pagination.types";
@@ -158,6 +161,7 @@ function updateInfiniteDataAfterMarkAll(
 export function useNotifications(filters: NotificationFilters) {
   const normalizedFilters = normalizeNotificationFilters(filters);
   return useInfinitePageQuery({
+    persistence: useQueryPersistence('SHORT', 'person'),
     queryKey: notificationKeys.list(normalizedFilters),
     fetchPage: ({ page, signal }) =>
       notificationRecipientApi.getMine(
@@ -194,9 +198,9 @@ export function purgeRevokedNotification(
   queryClient: QueryClient,
   notificationRecipientId: string,
 ): void {
-  queryClient.removeQueries({
-    queryKey: notificationKeys.detail(notificationRecipientId),
-  });
+  // Revoked content must not survive in SQLite either (it would reappear offline).
+  void deleteQueryCacheByQueryKey(notificationKeys.lists());
+  void removeEntity(queryClient, notificationKeys.detail(notificationRecipientId));
   queryClient.setQueriesData<NotificationInfiniteData>(
     { queryKey: notificationKeys.lists() },
     (old) =>
@@ -294,10 +298,8 @@ export function useMarkNotificationRead() {
     },
     onSettled: (_data, _error, id) => {
       pendingMarkReadIds.delete(id);
-      void queryClient.invalidateQueries({ queryKey: notificationKeys.lists() });
-      void queryClient.invalidateQueries({
-        queryKey: notificationKeys.detail(id),
-      });
+      void invalidateEntity(queryClient, notificationKeys.lists());
+      void invalidateEntity(queryClient, notificationKeys.detail(id));
     },
   });
 }
@@ -342,10 +344,8 @@ export function useMarkAllNotificationsRead() {
       }
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: notificationKeys.lists() });
-      void queryClient.invalidateQueries({
-        queryKey: notificationKeys.details(),
-      });
+      void invalidateEntity(queryClient, notificationKeys.lists());
+      void invalidateEntity(queryClient, notificationKeys.details());
     },
   });
 }

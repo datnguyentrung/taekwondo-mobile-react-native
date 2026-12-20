@@ -9,6 +9,7 @@ import {
   type PushTapData,
 } from '@/features/notification/navigation/pushNavigation';
 import { useNotificationStore } from '@/features/notification/store/notification.store';
+import { useConnectivity } from '@/infrastructure/query/connectivity';
 import { notificationService } from '@/infrastructure/notifications/notificationService';
 
 import { authSessionService } from '../services/authSessionService';
@@ -24,10 +25,17 @@ export function useAuthenticationRuntime(): void {
   const activeTenantId = useAuthStore(
     (state) => state.activeTenant?.tenantId ?? null,
   );
+  const offlineSession = useAuthStore((state) => state.offlineSession);
+  const { deviceOnline } = useConnectivity();
   const routerRef = useRef(router);
   useEffect(() => {
     routerRef.current = router;
   }, [router]);
+
+  // Back online with a session opened from the snapshot: confirm it, then refetch.
+  useEffect(() => {
+    if (offlineSession && deviceOnline) void authSessionService.verifyOfflineSession();
+  }, [deviceOnline, offlineSession]);
 
   /** Routes one tapped push; only called while authenticated. */
   const openPushTap = useCallback((data: PushTapData) => {

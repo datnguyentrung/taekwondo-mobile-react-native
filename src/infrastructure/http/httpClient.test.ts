@@ -108,3 +108,49 @@ describe('auth HTTP interceptor', () => {
     await javaApi.post('/multipart-test', new FormData());
   });
 });
+
+describe('offline read-only guard', () => {
+  const originalAdapter = javaApi.defaults.adapter;
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { connectivity } = require('@/infrastructure/query/connectivity') as typeof import('@/infrastructure/query/connectivity');
+
+  afterEach(() => {
+    connectivity.reset();
+    javaApi.defaults.adapter = originalAdapter;
+  });
+
+  it('rejects writes locally while offline, without hitting the network', async () => {
+    const adapter = jest.fn();
+    javaApi.defaults.adapter = adapter;
+    connectivity.setDeviceOnline(false);
+
+    await expect(javaApi.post('/courses', {})).rejects.toMatchObject({ isOfflineWrite: true });
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it('rejects writes while the session is unverified but still allows reads', async () => {
+    const adapter = jest.fn(async (config: InternalAxiosRequestConfig) => ({
+      data: { ok: true }, status: 200, statusText: 'OK', headers: {}, config,
+    }));
+    javaApi.defaults.adapter = adapter;
+    connectivity.setSessionVerified(false);
+
+    await expect(javaApi.delete('/courses/1')).rejects.toMatchObject({ isOfflineWrite: true });
+    await expect(javaApi.get('/courses')).resolves.toMatchObject({ status: 200 });
+    expect(adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the backend unreachable on a network error and reachable on success', async () => {
+    javaApi.defaults.adapter = jest.fn(async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError('Network Error', 'ERR_NETWORK', config);
+    });
+    await expect(javaApi.get('/x', { 'axios-retry': { retries: 0 } } as never)).rejects.toBeDefined();
+    expect(connectivity.getSnapshot().backendReachable).toBe(false);
+
+    javaApi.defaults.adapter = jest.fn(async (config: InternalAxiosRequestConfig) => ({
+      data: {}, status: 200, statusText: 'OK', headers: {}, config,
+    }));
+    await javaApi.get('/x');
+    expect(connectivity.getSnapshot().backendReachable).toBe(true);
+  });
+});

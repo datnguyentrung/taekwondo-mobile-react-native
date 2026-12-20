@@ -56,9 +56,15 @@ export default function AnnouncementRecipientsScreen({
   initialRead,
 }: AnnouncementRecipientsScreenProps) {
   const [readFilter, setReadFilter] = useState<ReadFilter>(
-    initialRead === "false" ? "unread" : initialRead === "true" ? "read" : "all",
+    initialRead === "false"
+      ? "unread"
+      : initialRead === "true"
+        ? "read"
+        : "all",
   );
-  const [pushStatus, setPushStatus] = useState<AnnouncementPushStatus | undefined>();
+  const [pushStatus, setPushStatus] = useState<
+    AnnouncementPushStatus | undefined
+  >();
   const [audience, setAudience] = useState<
     AnnouncementRequestableAudience | undefined
   >();
@@ -115,7 +121,7 @@ export default function AnnouncementRecipientsScreen({
             />
             <View style={adminStyles.chips}>
               <AdminChip
-                label="Mọi push"
+                label="Tất cả"
                 selected={pushStatus === undefined}
                 onPress={() => setPushStatus(undefined)}
               />
@@ -141,7 +147,9 @@ export default function AnnouncementRecipientsScreen({
                   key={item}
                   label={AUDIENCE_LABELS[item]}
                   selected={audience === item}
-                  onPress={() => setAudience(audience === item ? undefined : item)}
+                  onPress={() =>
+                    setAudience(audience === item ? undefined : item)
+                  }
                 />
               ))}
             </View>
@@ -175,7 +183,12 @@ function Separator() {
 
 const styles = StyleSheet.create({
   content: { flex: 1, paddingTop: 0, paddingBottom: 0 },
-  list: { flexGrow: 1, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 32 },
+  list: {
+    flexGrow: 1,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 32,
+  },
   filters: { gap: 12, marginBottom: 12 },
   separator: { height: 10 },
 });

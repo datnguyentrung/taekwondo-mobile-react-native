@@ -1,4 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 
 import { personKeys, usePeopleByPosition } from "@/features/person/queries/personQueries";
 import { positionApi } from "../api/positionApi";
@@ -15,7 +18,8 @@ export const positionKeys = {
 };
 
 export function usePositions() {
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('STATIC', 'tenant'),
     queryKey: positionKeys.list(),
     queryFn: () =>
       positionApi.list({ size: POSITION_ADMIN_PAGE_SIZE, sort: "name,asc" }),
@@ -23,7 +27,8 @@ export function usePositions() {
 }
 
 export function usePosition(id?: string) {
-  return useQuery({
+  return useCachedQuery({
+    persistence: useQueryPersistence('STATIC', 'tenant'),
     queryKey: positionKeys.detail(id ?? ""),
     queryFn: () => positionApi.get(id as string),
     enabled: Boolean(id),
@@ -53,7 +58,7 @@ export function useCreatePosition(
   return useMutation({
     mutationFn: (request: PositionCreateRequest) => positionApi.create(request),
     onSuccess: async (data, variables) => {
-      await queryClient.invalidateQueries({ queryKey: positionKeys.lists() });
+      await invalidateEntity(queryClient, positionKeys.lists());
       await callbacks.onSuccess?.(data, variables);
     },
     onError: callbacks.onError,
@@ -68,7 +73,7 @@ export function useUpdatePosition(
     mutationFn: ({ id, request }: { id: string; request: PositionUpdateRequest }) =>
       positionApi.update(id, request),
     onSuccess: async (data, variables) => {
-      await queryClient.invalidateQueries({ queryKey: positionKeys.all });
+      await invalidateEntity(queryClient, positionKeys.all);
       await callbacks.onSuccess?.(data, variables);
     },
     onError: callbacks.onError,
@@ -82,8 +87,8 @@ export function useAssignPeopleToPosition() {
       positionApi.assignPeople(positionId, request),
     onSuccess: async () => {
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: positionKeys.all }),
-        queryClient.invalidateQueries({ queryKey: personKeys.lists() }),
+        invalidateEntity(queryClient, positionKeys.all),
+        invalidateEntity(queryClient, personKeys.lists()),
       ]);
     },
   });
@@ -103,7 +108,7 @@ export function useDeletePosition(callbacks: {
         typeof variables === "string" ? undefined : variables.signal,
       ),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: positionKeys.lists() });
+      await invalidateEntity(queryClient, positionKeys.lists());
       await callbacks.onSuccess?.();
     },
     onError: callbacks.onError,
