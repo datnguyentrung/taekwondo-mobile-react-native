@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { Permission, useCan } from '@/features/authorization';
+import { invalidateEntity, removeEntity } from '@/infrastructure/query/invalidateEntity';
+import { deleteQueryCacheByQueryKey } from '@/infrastructure/query/queryCacheStore';
 import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
 import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 
@@ -23,7 +25,8 @@ export const branchKeys = {
 /**
  * Fetches the paginated list of branches.
  */
-export function useBranches(params: BranchListParams = {}) {
+export function useBranches(params: BranchListParams = {}, options?: { enabled?: boolean }) {
+  const canRead = useCan(Permission.BRANCH_READ);
   const resolvedParams: BranchListParams = {
     size: BRANCH_LIST_PAGE_SIZE,
     sort: 'name,asc',
@@ -34,18 +37,25 @@ export function useBranches(params: BranchListParams = {}) {
     persistence: useQueryPersistence('LONG', 'tenant'),
     queryKey: branchKeys.list(resolvedParams),
     queryFn: () => branchApi.list(resolvedParams),
+    enabled: (options?.enabled ?? true) && canRead,
   });
 }
 
 /**
  * Fetches full details for a single branch.
  */
-export function useBranch(branchId?: number) {
+export function useBranch(branchId?: number, options?: { enabled?: boolean }) {
+  const canRead = useCan(Permission.BRANCH_READ);
   return useCachedQuery({
     persistence: useQueryPersistence('LONG', 'tenant'),
     queryKey: branchKeys.detail(branchId ?? 0),
     queryFn: () => branchApi.get(branchId as number),
-    enabled: typeof branchId === 'number' && Number.isFinite(branchId) && branchId > 0,
+    enabled:
+      (options?.enabled ?? true) &&
+      canRead &&
+      typeof branchId === 'number' &&
+      Number.isFinite(branchId) &&
+      branchId > 0,
   });
 }
 
@@ -71,6 +81,7 @@ export function useUpdateBranch() {
     mutationFn: ({ branchId, request }: { branchId: number; request: BranchUpdateRequest }) =>
       branchApi.update(branchId, request),
     onSuccess: async (updated, variables) => {
+      await deleteQueryCacheByQueryKey(branchKeys.detail(variables.branchId));
       queryClient.setQueryData(branchKeys.detail(variables.branchId), updated);
       await invalidateEntity(queryClient, branchKeys.lists());
     },
@@ -86,7 +97,7 @@ export function useDeleteBranch() {
     mutationFn: ({ branchId, signal }: { branchId: number; signal?: AbortSignal }) =>
       branchApi.remove(branchId, signal),
     onSuccess: async (_data, variables) => {
-      queryClient.removeQueries({ queryKey: branchKeys.detail(variables.branchId) });
+      await removeEntity(queryClient, branchKeys.detail(variables.branchId));
       await invalidateEntity(queryClient, branchKeys.lists());
     },
   });

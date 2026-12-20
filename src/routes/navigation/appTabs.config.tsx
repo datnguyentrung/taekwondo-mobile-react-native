@@ -9,7 +9,7 @@ import {
   Widget,
 } from "reicon-react-native";
 
-import type { PermissionValue } from "@/features/authorization";
+import { Permission, type PermissionValue } from "@/features/authorization";
 import type { AppIconElement } from "@/theme/icons";
 
 export type AppTabName =
@@ -33,6 +33,10 @@ export interface AppTabConfig {
    * Wire these up when the feature behind the tab has a real screen/API.
    */
   requiredPermissions?: PermissionValue[];
+  /**
+   * Alternative permissions where holding any one grants tab visibility.
+   */
+  requiredAnyPermissions?: PermissionValue[];
   display: boolean;
   centerAction?: boolean;
 }
@@ -62,6 +66,10 @@ export const APP_TABS: AppTabConfig[] = [
     href: "/check-in",
     icon: <Qr />,
     requiredPermissions: [],
+    requiredAnyPermissions: [
+      Permission.SESSION_ATTENDANCE_CREATE,
+      Permission.COACH_TIMESHEET_CREATE,
+    ],
     display: true,
     centerAction: true,
   },

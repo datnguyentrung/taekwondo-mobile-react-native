@@ -2,7 +2,9 @@ import { useRouter, type Href } from "expo-router";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { Permission, useCan, useCanAny } from "@/features/authorization";
 import { useRoles } from "@/features/roles/queries/roleQueries";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { roleCodesForUser } from "../domain/userViewModel";
 import { useReplaceUserRoles, useUser, useUserRoles } from "../queries/userQueries";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
@@ -23,9 +25,17 @@ import { userAdminStyles } from "../components/UserAdministrationPrimitives";
 export function UserRolesScreen() {
   const router = useRouter();
   const userId = useUserId();
-  const user = useUser(userId);
-  const roles = useRoles();
-  const assignments = useUserRoles();
+  const canReadUser = useCan(Permission.USER_READ);
+  const canReadRoles = useCan(Permission.ROLE_READ);
+  const canReadUserRoles = useCan(Permission.USER_ROLE_READ);
+  const canSaveUserRoles = useCanAny([
+    Permission.USER_ROLE_CREATE,
+    Permission.USER_ROLE_UPDATE,
+  ]);
+  const isReadOnly = useIsReadOnly();
+  const user = useUser(userId, { enabled: canReadUser });
+  const roles = useRoles({ enabled: canReadRoles });
+  const assignments = useUserRoles({ enabled: canReadUserRoles });
   const toast = useToast();
   const [selected, setSelected] = useState<string[]>([]);
   const { refreshing, onRefresh } = useScreenRefresh([user, roles, assignments]);
@@ -88,14 +98,17 @@ export function UserRolesScreen() {
             }
             style={adminStyles.grow}
           />
-          <AdminButton requiresNetwork
-            label="Lưu vai trò"
-            loading={save.isPending}
-            onPress={() =>
-              save.mutate({ userId: userId as string, roleCodes: selected })
-            }
-            style={adminStyles.grow}
-          />
+          {canSaveUserRoles ? (
+            <AdminButton requiresNetwork
+              label="Lưu vai trò"
+              disabled={isReadOnly}
+              loading={save.isPending}
+              onPress={() =>
+                save.mutate({ userId: userId as string, roleCodes: selected })
+              }
+              style={adminStyles.grow}
+            />
+          ) : null}
         </View>
       </View>
     </StackScreenLayout>

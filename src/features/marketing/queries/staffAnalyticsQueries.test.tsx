@@ -5,7 +5,7 @@ import { fetchMarketingRoster } from '../services/marketingRoster';
 import { useSaveStaffTarget, useStaffDetailAnalytics, useStaffDirectory } from './staffAnalyticsQueries';
 import type { StaffFilter, StaffTarget } from '../domain/staffAnalytics';
 import { recruitmentTrendParams } from '../domain/recruitmentTrends';
-const mockState = { activeTenant: { tenantId: 'tenant' }, user: { userId: 'actor' } };
+const mockState = { activeTenant: { tenantId: 'tenant' }, user: { userId: 'actor', permissions: ['MARKETING_DASHBOARD_READ', 'MARKETING_TEAM_READ'] } };
 jest.mock('@/features/authentication/store/auth.store', () => ({ useAuthStore: (select: (state: typeof mockState) => unknown) => select(mockState) }));
 jest.mock('../api/marketing.api', () => ({ marketingApi: { getStaffPerformanceRows: jest.fn(), getUserPerformance: jest.fn(), getRecruitmentTrends: jest.fn(), createTarget: jest.fn(), updateTarget: jest.fn() } }));
 jest.mock('../services/marketingRoster', () => ({ ...jest.requireActual('../services/marketingRoster'), fetchMarketingRoster: jest.fn() }));

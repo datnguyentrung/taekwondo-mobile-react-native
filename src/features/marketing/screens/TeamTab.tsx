@@ -7,6 +7,7 @@ import {
   Users2,
 } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
+import { Permission, useCan } from "@/features/authorization";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
@@ -66,6 +67,8 @@ export function TeamTab({
   onCloseFilterSheet: () => void;
 }) {
   const router = useRouter();
+  const canCreateStaff = useCan(Permission.MARKETING_TEAM_MEMBER_CREATE);
+  const canReadTeam = useCan(Permission.MARKETING_TEAM_READ);
   const staff = directory.staff;
   const groups = useMarketingStore((s) => s.groups);
   const groupsTotalCount = useMarketingStore((s) => s.groupsTotalCount);
@@ -90,12 +93,12 @@ export function TeamTab({
   const [createTeamSheetOpen, setCreateTeamSheetOpen] = useState(false);
 
   useEffect(() => {
-    if (activeSegment !== "groups") return;
+    if (activeSegment !== "groups" || !canReadTeam) return;
     const timer = setTimeout(() => {
       void fetchGroups({ keyword: groupSearchQuery.trim() || undefined });
     }, 300);
     return () => clearTimeout(timer);
-  }, [activeSegment, fetchGroups, groupSearchQuery]);
+  }, [activeSegment, canReadTeam, fetchGroups, groupSearchQuery]);
 
   const segmentOptions = useMemo<readonly SegmentedControlOption<TeamSegmentKey>[]>(
     () => [
@@ -177,18 +180,20 @@ export function TeamTab({
                 clearButtonMode="while-editing"
               />
             </View>
-            <AdminAddIconButton
-              onPress={() =>
-                router.push({
-                  pathname: "/marketing/staff/create",
-                  params:
-                    groupFilter !== "all"
-                      ? { defaultGroupId: groupFilter }
-                      : undefined,
-                } as Href)
-              }
-              accessibilityLabel="Tạo mới nhân sự"
-            />
+            {canCreateStaff ? (
+              <AdminAddIconButton
+                onPress={() =>
+                  router.push({
+                    pathname: "/marketing/staff/create",
+                    params:
+                      groupFilter !== "all"
+                        ? { defaultGroupId: groupFilter }
+                        : undefined,
+                  } as Href)
+                }
+                accessibilityLabel="Tạo mới nhân sự"
+              />
+            ) : null}
           </View>
 
       {directory.performance.isSuccess && podiumTop3.first ? <View style={styles.section}>

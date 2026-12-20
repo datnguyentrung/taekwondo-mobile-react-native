@@ -3,6 +3,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { Permission, useCan } from "@/features/authorization";
 import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
 import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
 import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
@@ -43,11 +44,12 @@ export function getLocalDate() {
 }
 
 export function useCourseStudents(courseId: string) {
+  const canRead = useCan(Permission.STUDENT_ENROLLMENT_READ);
   return useCachedQuery({
     persistence: useQueryPersistence('STANDARD', 'person'),
     queryKey: ['student-enrollments', 'course-students', courseId],
     queryFn: ({ signal }) => studentEnrollmentApi.getStudentsByCourse(courseId, { signal }),
-    enabled: Boolean(courseId),
+    enabled: Boolean(courseId) && canRead,
   });
 }
 
@@ -56,10 +58,12 @@ export function useCourseStaffRoster(
   memberKind: Exclude<CourseMemberKind, 'students'>,
   search: string,
 ) {
+  const canRead = useCan(Permission.COURSE_STAFF_ASSIGNMENT_READ);
   const effectiveOn = getLocalDate();
   const query = useInfinitePageQuery<CourseStaffAssignmentSimpleResponse>({
     persistence: useQueryPersistence('STANDARD', 'person', Boolean(search)),
     queryKey: courseMemberRosterKeys.list(courseId, memberKind, search),
+    enabled: Boolean(courseId) && canRead,
     fetchPage: ({ page, size, signal }) => courseStaffAssignmentApi.list({
       courseId,
       assignmentTypes: courseMemberConfig[memberKind].assignmentTypes,
@@ -73,6 +77,7 @@ export function useCourseStaffRoster(
 }
 
 export function useStaffCandidates(search: string, enabled: boolean) {
+  const canReadPeople = useCan(Permission.PERSON_READ);
   return useQuery({
     queryKey: ["course-member-roster", "staff-candidates", search],
     queryFn: () => personApi.list({
@@ -83,7 +88,7 @@ export function useStaffCandidates(search: string, enabled: boolean) {
       size: 100,
       sort: "fullName,asc",
     }),
-    enabled,
+    enabled: enabled && canReadPeople,
   });
 }
 

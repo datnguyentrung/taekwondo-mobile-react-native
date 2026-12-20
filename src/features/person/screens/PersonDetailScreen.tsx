@@ -49,6 +49,7 @@ import {
 import { useWalletByPerson } from "@/features/wallet/queries/walletQueries";
 import { prepareAvatarImage } from "@/features/person/utils/prepareAvatarImage";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { PersonCreateSheet } from "@/features/person/components/PersonCreateSheet";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { useDynamicDetailTitle } from "@/routes/navigation/utils/screenTitle";
@@ -81,12 +82,15 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
   const router = useRouter();
   const personQuery = usePerson(studentCode);
   const deletePerson = useDeletePerson();
+  const canUpdate = useCan(Permission.PERSON_UPDATE);
   const canDelete = useCan(Permission.PERSON_DELETE);
+  const canReadWallet = useCan(Permission.WALLET_READ);
   const canDirectTopUp = useCan(Permission.WALLET_TOP_UP_DIRECT_CREATE);
   const canReviewTopUp = useCan(Permission.WALLET_TOP_UP_REVIEW);
   const canReadUserPersons = useCan(Permission.USER_PERSON_READ);
   const canReadUsers = useCan(Permission.USER_READ);
   const canViewUserAccounts = canReadUserPersons && canReadUsers;
+  const isReadOnly = useIsReadOnly();
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editVisible, setEditVisible] = useState(false);
@@ -101,7 +105,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
   const person = personQuery.data;
   const updateFaceEmbedding = useUpdatePersonFaceEmbedding();
   const deleteFaceEmbedding = useDeletePersonFaceEmbedding();
-  const walletQuery = useWalletByPerson(person?.personId);
+  const walletQuery = useWalletByPerson(canReadWallet ? person?.personId : undefined);
   const { refreshing, onRefresh } = useScreenRefresh([
     personQuery,
     walletQuery,
@@ -299,13 +303,19 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
           ) : null}
           <FloatingActionBar
             actions={[
-              {
-                key: "edit",
-                label: "Chỉnh sửa",
-                accessibilityLabel: "Chỉnh sửa thông tin",
-                variant: "outline" as const,
-                onPress: () => setEditVisible(true),
-              },
+              ...(canUpdate
+                ? [
+                    {
+                      key: "edit",
+                      label: "Chỉnh sửa",
+                      accessibilityLabel: "Chỉnh sửa thông tin",
+                      requiresNetwork: true,
+                      disabled: isReadOnly,
+                      variant: "outline" as const,
+                      onPress: () => setEditVisible(true),
+                    },
+                  ]
+                : []),
               ...(canDirectTopUp
                 ? [
                     {
@@ -361,50 +371,58 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
           <StudentProfileSummaryCard
             student={student}
             avatarUrl={avatarUrl}
-            onAvatarPress={() => setAvatarSheetVisible(true)}
+            onAvatarPress={
+              canUpdate && !isReadOnly
+                ? () => setAvatarSheetVisible(true)
+                : avatarUrl
+                  ? () => setAvatarPreviewVisible(true)
+                  : undefined
+            }
             isAvatarUpdating={isAvatarProcessing}
             avatarUpdateStatus={avatarProcessingStep}
           />
         ) : null}
 
-        <ImageBackground
-          source={cardWallet2Image}
-          resizeMode="cover"
-          style={styles.walletCard}
-          imageStyle={styles.walletCardImage}
-          accessibilityIgnoresInvertColors
-        >
-          <View style={styles.row}>
-            <AppIcon icon={<Wallet />} size={22} color={Colors.light.surface} />
-            <ThemedText type="action" style={styles.walletHeaderTitle}>
-              Ví điện tử
-            </ThemedText>
-          </View>
-          <ThemedText selectable style={styles.walletBalanceText}>
-            {walletQuery.isLoading
-              ? "Đang tải..."
-              : walletQuery.data
-                ? formatVnd(walletQuery.data.balance)
-                : "Không có dữ liệu"}
-          </ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Xem chi tiết ví"
-            hitSlop={8}
-            onPress={() =>
-              router.push(asHref(`/students/${activeStudentId}/wallet`))
-            }
-            style={({ pressed }) => [
-              styles.walletLinkRow,
-              activeEffect(pressed, "pressed"),
-            ]}
+        {canReadWallet ? (
+          <ImageBackground
+            source={cardWallet2Image}
+            resizeMode="cover"
+            style={styles.walletCard}
+            imageStyle={styles.walletCardImage}
+            accessibilityIgnoresInvertColors
           >
-            <ThemedText style={styles.walletLinkText}>
-              Xem chi tiết ví
+            <View style={styles.row}>
+              <AppIcon icon={<Wallet />} size={22} color={Colors.light.surface} />
+              <ThemedText type="action" style={styles.walletHeaderTitle}>
+                Ví điện tử
+              </ThemedText>
+            </View>
+            <ThemedText selectable style={styles.walletBalanceText}>
+              {walletQuery.isLoading
+                ? "Đang tải..."
+                : walletQuery.data
+                  ? formatVnd(walletQuery.data.balance)
+                  : "Không có dữ liệu"}
             </ThemedText>
-            <AppIcon icon={<ChevronRight />} size={14} color={Colors.light.surface} />
-          </Pressable>
-        </ImageBackground>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Xem chi tiết ví"
+              hitSlop={8}
+              onPress={() =>
+                router.push(asHref(`/students/${activeStudentId}/wallet`))
+              }
+              style={({ pressed }) => [
+                styles.walletLinkRow,
+                activeEffect(pressed, "pressed"),
+              ]}
+            >
+              <ThemedText style={styles.walletLinkText}>
+                Xem chi tiết ví
+              </ThemedText>
+              <AppIcon icon={<ChevronRight />} size={14} color={Colors.light.surface} />
+            </Pressable>
+          </ImageBackground>
+        ) : null}
 
         <NavigationMenu>
           <NavigationMenuItem
@@ -478,30 +496,34 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
                 setAvatarPreviewVisible(true);
               }}
             />
-            <AvatarSheetOption
-              icon={<Camera />}
-              label="Chụp ảnh mới"
-              onPress={handleTakeAvatarPhoto}
-            />
-            <AvatarSheetOption
-              icon={<Gallery />}
-              label="Tải ảnh lên từ thư viện"
-              onPress={handlePickAvatarImage}
-            />
-            {avatarUrl ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Xóa ảnh đại diện"
-                onPress={handleDeleteAvatar}
-                style={({ pressed }) => [
-                  styles.avatarDeleteOption,
-                  activeEffect(pressed, "pressedScale"),
-                ]}
-              >
-                <ThemedText style={styles.avatarDeleteText}>
-                  Xóa ảnh đại diện hiện tại
-                </ThemedText>
-              </Pressable>
+            {canUpdate && !isReadOnly ? (
+              <>
+                <AvatarSheetOption
+                  icon={<Camera />}
+                  label="Chụp ảnh mới"
+                  onPress={handleTakeAvatarPhoto}
+                />
+                <AvatarSheetOption
+                  icon={<Gallery />}
+                  label="Tải ảnh lên từ thư viện"
+                  onPress={handlePickAvatarImage}
+                />
+                {avatarUrl ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Xóa ảnh đại diện"
+                    onPress={handleDeleteAvatar}
+                    style={({ pressed }) => [
+                      styles.avatarDeleteOption,
+                      activeEffect(pressed, "pressedScale"),
+                    ]}
+                  >
+                    <ThemedText style={styles.avatarDeleteText}>
+                      Xóa ảnh đại diện hiện tại
+                    </ThemedText>
+                  </Pressable>
+                ) : null}
+              </>
             ) : null}
           </View>
         </BottomSheetWindow>

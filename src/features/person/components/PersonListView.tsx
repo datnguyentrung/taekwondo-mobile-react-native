@@ -1,4 +1,5 @@
 import { useRouter, type Href } from "expo-router";
+import { Permission, useCan } from "@/features/authorization";
 import type { ReactElement, ReactNode } from "react";
 import { useState } from "react";
 import {
@@ -120,6 +121,7 @@ export function PersonListView<
   extraData,
 }: PersonListViewProps<TItem, TTab>) {
   const router = useRouter();
+  const canCreate = useCan(Permission.PERSON_CREATE);
   const [filterVisible, setFilterVisible] = useState(false);
   const [createVisible, setCreateVisible] = useState(false);
 
@@ -199,16 +201,18 @@ export function PersonListView<
                     clearButtonMode="while-editing"
                   />
                 </View>
-                <AdminAddIconButton
-                  accessibilityLabel={createAccessibilityLabel}
-                  onPress={() => {
-                    if (kind === "student") {
-                      router.push("/students/create?kind=student" as Href);
-                      return;
-                    }
-                    setCreateVisible(true);
-                  }}
-                />
+                {canCreate ? (
+                  <AdminAddIconButton
+                    accessibilityLabel={createAccessibilityLabel}
+                    onPress={() => {
+                      if (kind === "student") {
+                        router.push("/students/create?kind=student" as Href);
+                        return;
+                      }
+                      setCreateVisible(true);
+                    }}
+                  />
+                ) : null}
               </View>
             </>
           }

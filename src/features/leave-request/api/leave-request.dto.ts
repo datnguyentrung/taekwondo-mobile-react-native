@@ -44,6 +44,12 @@ export interface MakeupOptionsResponse {
   options: MakeupOption[];
 }
 
+export interface LeaveRequestCapabilities {
+  canApprove: boolean;
+  canReject: boolean;
+  canCancel: boolean;
+}
+
 export interface LeaveRequestResponse {
   leaveRequestId: string;
   person: PersonResponse;
@@ -65,6 +71,7 @@ export interface LeaveRequestResponse {
   reviewNote: string | null;
   createdAt: string;
   updatedAt: string;
+  capabilities?: LeaveRequestCapabilities;
 }
 
 export interface LeaveRequestSimpleResponse {
@@ -77,6 +84,7 @@ export interface LeaveRequestSimpleResponse {
   status: LeaveRequestStatus;
   reviewedAt: string | null;
   createdAt?: string | null;
+  capabilities?: LeaveRequestCapabilities;
 }
 
 export interface LeaveRequestListParams {

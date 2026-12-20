@@ -7,6 +7,7 @@ import { connectivity } from '@/infrastructure/query/connectivity';
 import { queryClient } from '@/infrastructure/query/queryClient';
 import {
   clearQueryCache,
+  deleteQueryCacheByPermSigMismatch,
   deleteQueryCacheByScope,
 } from '@/infrastructure/query/queryCacheStore';
 import {
@@ -55,15 +56,31 @@ function isNetworkFailure(error: unknown): boolean {
   return isAxiosError(error) && !error.response;
 }
 
+const PERMISSION_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
 let verifyingOfflineSession: Promise<void> | null = null;
+let refreshingPermissions: Promise<void> | null = null;
 
 async function applyAndPersist(
   response: AuthResponse,
   accessToken: string,
 ): Promise<void> {
+  const prevState = useAuthStore.getState();
+  const prevPermSig = prevState.permissionSignature;
+  const prevHadUser = Boolean(prevState.user);
+
   const snapshot = toSnapshot(response);
   await authSessionStorageService.snapshot.write(snapshot);
   useAuthStore.getState().applyResponse(response, accessToken);
+
+  const nextPermSig = useAuthStore.getState().permissionSignature;
+  if (prevHadUser && prevPermSig !== 'none' && prevPermSig !== nextPermSig) {
+    if (__DEV__) {
+      console.info('[AUTHZ] perm_sig_changed', { prevPermSig, nextPermSig });
+    }
+    await queryClient.cancelQueries?.();
+    queryClient.clear();
+    await deleteQueryCacheByPermSigMismatch?.(nextPermSig);
+  }
 }
 
 async function persistPersonFaceImage(
@@ -135,6 +152,7 @@ function syncFcm(options: SyncFcmOptions = {}): Promise<void> {
 
 async function invalidateSession(reason: SessionInvalidReason): Promise<void> {
   lastSyncedFcmToken = null;
+  await queryClient.cancelQueries?.();
   await Promise.allSettled([
     authSessionStorageService.clear(),
     useNotificationStore.getState().reset(),
@@ -163,13 +181,52 @@ async function refreshAccessToken(): Promise<string> {
   return refreshSession();
 }
 
+async function refreshAccountPermissions(
+  options: { force?: boolean } = {},
+): Promise<void> {
+  const state = useAuthStore.getState();
+  if (
+    !state.accessToken ||
+    (state.status !== 'authenticated' && state.status !== 'selecting-context')
+  ) {
+    return;
+  }
+  if (
+    !options.force &&
+    state.lastVerifiedAt !== null &&
+    Date.now() - state.lastVerifiedAt < PERMISSION_SYNC_COOLDOWN_MS
+  ) {
+    return;
+  }
+  if (refreshingPermissions) return refreshingPermissions;
+
+  refreshingPermissions = (async () => {
+    try {
+      const token = authStore.getAccessToken();
+      if (!token) return;
+      const account = await authApi.getAccount();
+      await applyAndPersist(account, token);
+    } catch {
+      // Background permission sync fails softly; 401 is handled by httpClient.
+    } finally {
+      refreshingPermissions = null;
+    }
+  })();
+
+  return refreshingPermissions;
+}
+
 export const authSessionService = {
   persistPersonFaceImage,
+  refreshAccountPermissions,
   configureHttp(): () => void {
     return configureAuthHttp({
       getAccessToken: authStore.getAccessToken,
       refreshAccessToken,
       invalidateSession: () => invalidateSession('refresh-rejected'),
+      onAccessDenied: () => {
+        void refreshAccountPermissions({ force: true });
+      },
     });
   },
 
@@ -308,6 +365,7 @@ export const authSessionService = {
       previous.user?.userId ?? null,
       previous.activeContext?.personId ?? null,
     );
+    await queryClient.cancelQueries?.();
     const response = await authApi.switchContext(request);
     const tokens = await authSessionStorageService.tokens.read();
     const accessToken = response.accessToken;

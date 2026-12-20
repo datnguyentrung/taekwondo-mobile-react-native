@@ -1,11 +1,13 @@
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import type { RelationshipType } from "@/features/authentication/domain/auth.types";
+import { Permission, useCan, useCanAny } from "@/features/authorization";
 import type { PersonSimpleResponse } from "@/features/person";
 import { relationshipLabel } from "@/features/person/domain/personViewModel";
 import { usePeople } from "@/features/person/queries/personQueries";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -26,13 +28,56 @@ import { useLinkUserProfile, useUser } from "../queries/userQueries";
 
 import { userRelationships, useUserId } from "./userAdministrationShared";
 
+function PeopleQueryBridge({
+  search,
+  onState,
+}: {
+  search?: string;
+  onState: (state: {
+    data: ReturnType<typeof usePeople>["data"];
+    isPending: boolean;
+    isFetching: boolean;
+    refetch: ReturnType<typeof usePeople>["refetch"];
+  }) => void;
+}) {
+  const query = usePeople({ search });
+  useEffect(() => {
+    onState({
+      data: query.data,
+      isPending: query.isPending,
+      isFetching: query.isFetching,
+      refetch: query.refetch,
+    });
+  }, [onState, query.data, query.isPending, query.isFetching, query.refetch]);
+  return null;
+}
+
 export function UserProfilesScreen() {
   const userId = useUserId();
-  const user = useUser(userId);
+  const canReadUser = useCan(Permission.USER_READ);
+  const canReadPeople = useCan(Permission.PERSON_READ);
+  const canLinkProfile = useCanAny([
+    Permission.USER_PERSON_CREATE,
+    Permission.USER_PERSON_UPDATE,
+  ]);
+  const isReadOnly = useIsReadOnly();
+  const user = useUser(userId, { enabled: canReadUser });
   const [personSearch, setPersonSearch] = useState("");
   const debouncedPersonSearch = useDebounce(personSearch, 300);
-  const people = usePeople({
-    search: debouncedPersonSearch.trim() || undefined,
+  const debouncedSearchTerm = useMemo(
+    () => debouncedPersonSearch.trim() || undefined,
+    [debouncedPersonSearch],
+  );
+  const [people, setPeople] = useState<{
+    data: ReturnType<typeof usePeople>["data"];
+    isPending: boolean;
+    isFetching: boolean;
+    refetch: ReturnType<typeof usePeople>["refetch"];
+  }>({
+    data: undefined,
+    isPending: false,
+    isFetching: false,
+    refetch: async () => ({}) as never,
   });
   const toast = useToast();
 
@@ -68,7 +113,11 @@ export function UserProfilesScreen() {
   });
 
   return (
-    <StackScreenLayout
+    <>
+      {canReadPeople ? (
+        <PeopleQueryBridge search={debouncedSearchTerm} onState={setPeople} />
+      ) : null}
+      <StackScreenLayout
       title="Hồ sơ liên kết"
       refreshing={refreshing}
       onRefresh={onRefresh}
@@ -111,24 +160,28 @@ export function UserProfilesScreen() {
             ))}
           </View>
         )}
-        <AdminSectionHeader title="Thêm liên kết" />
-        <AdminPickerField
-          label="Hồ sơ"
-          valueLabel={newlySelectedPerson?.fullName}
-          placeholder="Chọn hồ sơ chưa liên kết"
-          onPress={() => setPersonSheet(true)}
-        />
-        <AdminPickerField
-          label="Mối quan hệ"
-          valueLabel={relationshipLabel(relationship)}
-          placeholder="Chọn mối quan hệ"
-          onPress={() => setRelationshipSheet(true)}
-        />
-        <AdminButton requiresNetwork
-          label="Liên kết hồ sơ"
-          disabled={!personId}
-          onPress={() => setConfirming(true)}
-        />
+        {canLinkProfile ? (
+          <>
+            <AdminSectionHeader title="Thêm liên kết" />
+            <AdminPickerField
+              label="Hồ sơ"
+              valueLabel={newlySelectedPerson?.fullName}
+              placeholder="Chọn hồ sơ chưa liên kết"
+              onPress={() => setPersonSheet(true)}
+            />
+            <AdminPickerField
+              label="Mối quan hệ"
+              valueLabel={relationshipLabel(relationship)}
+              placeholder="Chọn mối quan hệ"
+              onPress={() => setRelationshipSheet(true)}
+            />
+            <AdminButton requiresNetwork
+              label="Liên kết hồ sơ"
+              disabled={!personId || isReadOnly}
+              onPress={() => setConfirming(true)}
+            />
+          </>
+        ) : null}
         <AdminPickerSheet
           visible={personSheet}
           title="Chọn hồ sơ"
@@ -184,6 +237,7 @@ export function UserProfilesScreen() {
         />
       </View>
     </StackScreenLayout>
+    </>
   );
 }
 

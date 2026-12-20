@@ -154,3 +154,67 @@ describe('offline read-only guard', () => {
     expect(connectivity.getSnapshot().backendReachable).toBe(true);
   });
 });
+
+describe('403 ACCESS_DENIED controlled resync', () => {
+  const originalAdapter = javaApi.defaults.adapter;
+  let disposeRuntime: (() => void) | undefined;
+
+  afterEach(() => {
+    disposeRuntime?.();
+    disposeRuntime = undefined;
+    javaApi.defaults.adapter = originalAdapter;
+  });
+
+  function forbidden(config: InternalAxiosRequestConfig, code: string | null): AxiosError {
+    return new AxiosError('Forbidden', 'ERR_BAD_REQUEST', config, undefined, {
+      data: code ? { code } : null,
+      status: 403,
+      statusText: 'Forbidden',
+      headers: {},
+      config,
+    });
+  }
+
+  it('triggers onAccessDenied at most once per 15s cooldown without retrying or logging out', async () => {
+    const refreshAccessToken = jest.fn();
+    const invalidateSession = jest.fn();
+    const onAccessDenied = jest.fn();
+
+    disposeRuntime = configureAuthHttp({
+      getAccessToken: () => 'token',
+      refreshAccessToken,
+      invalidateSession,
+      onAccessDenied,
+    });
+
+    const adapter = jest.fn(async (config: InternalAxiosRequestConfig) => {
+      throw forbidden(config, 'ACCESS_DENIED');
+    });
+    javaApi.defaults.adapter = adapter;
+
+    await expect(javaApi.post('/courses', {})).rejects.toMatchObject({ response: { status: 403 } });
+    await expect(javaApi.post('/branches', {})).rejects.toMatchObject({ response: { status: 403 } });
+
+    expect(adapter).toHaveBeenCalledTimes(2);
+    expect(onAccessDenied).toHaveBeenCalledTimes(1);
+    expect(onAccessDenied).toHaveBeenCalledWith({ url: '/courses', code: 'ACCESS_DENIED' });
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+    expect(invalidateSession).not.toHaveBeenCalled();
+  });
+
+  it('does not trigger onAccessDenied for non-ACCESS_DENIED 403 responses', async () => {
+    const onAccessDenied = jest.fn();
+    disposeRuntime = configureAuthHttp({
+      getAccessToken: () => 'token',
+      refreshAccessToken: jest.fn(),
+      invalidateSession: jest.fn(),
+      onAccessDenied,
+    });
+    javaApi.defaults.adapter = async (config) => {
+      throw forbidden(config, 'OTHER_FORBIDDEN');
+    };
+
+    await expect(javaApi.post('/courses', {})).rejects.toMatchObject({ response: { status: 403 } });
+    expect(onAccessDenied).not.toHaveBeenCalled();
+  });
+});

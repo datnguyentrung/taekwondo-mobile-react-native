@@ -186,42 +186,46 @@ export function applyReviewedLeaveRequestToCache(
   );
 }
 
-export function invalidateAfterLeaveReview(
+export async function invalidateAfterLeaveReview(
   queryClient: QueryClient,
   targetStatus: LeaveRequestStatus,
-) {
+): Promise<void> {
   // Persisted snapshots of these entities are now stale; drop them before refetch.
-  void deleteQueryCacheByQueryKey(leaveRequestKeys.all);
-  void deleteQueryCacheByQueryKey(['class-sessions']);
-  void deleteQueryCacheByQueryKey(['class-session-calendar']);
-  void queryClient.invalidateQueries({
-    queryKey: leaveRequestKeys.adminList('PENDING'),
-    exact: true,
-    refetchType: 'active',
-  });
-  void queryClient.invalidateQueries({
-    queryKey: leaveRequestKeys.adminList(targetStatus),
-    exact: true,
-    refetchType: 'active',
-  });
-  void queryClient.invalidateQueries({
-    queryKey: leaveRequestKeys.adminList(undefined),
-    exact: true,
-    refetchType: 'active',
-  });
-  void queryClient.invalidateQueries({
-    queryKey: leaveRequestKeys.pendingCount(),
-    exact: true,
-    refetchType: 'active',
-  });
-  void queryClient.invalidateQueries({
-    queryKey: ['class-sessions'],
-    refetchType: 'active',
-  });
-  void queryClient.invalidateQueries({
-    queryKey: ['class-session-calendar'],
-    refetchType: 'active',
-  });
+  await Promise.all([
+    deleteQueryCacheByQueryKey(leaveRequestKeys.all),
+    deleteQueryCacheByQueryKey(['class-sessions']),
+    deleteQueryCacheByQueryKey(['class-session-calendar']),
+  ]);
+  await Promise.all([
+    queryClient.invalidateQueries({
+      queryKey: leaveRequestKeys.adminList('PENDING'),
+      exact: true,
+      refetchType: 'active',
+    }),
+    queryClient.invalidateQueries({
+      queryKey: leaveRequestKeys.adminList(targetStatus),
+      exact: true,
+      refetchType: 'active',
+    }),
+    queryClient.invalidateQueries({
+      queryKey: leaveRequestKeys.adminList(undefined),
+      exact: true,
+      refetchType: 'active',
+    }),
+    queryClient.invalidateQueries({
+      queryKey: leaveRequestKeys.pendingCount(),
+      exact: true,
+      refetchType: 'active',
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['class-sessions'],
+      refetchType: 'active',
+    }),
+    queryClient.invalidateQueries({
+      queryKey: ['class-session-calendar'],
+      refetchType: 'active',
+    }),
+  ]);
 }
 
 export function useApproveLeaveRequest() {
@@ -232,9 +236,9 @@ export function useApproveLeaveRequest() {
         leaveRequestId,
         reviewNote?.trim() ? { reviewNote: reviewNote.trim() } : undefined,
       ),
-    onSuccess: (updated) => {
+    onSuccess: async (updated) => {
       applyReviewedLeaveRequestToCache(queryClient, updated);
-      invalidateAfterLeaveReview(queryClient, 'APPROVED');
+      await invalidateAfterLeaveReview(queryClient, 'APPROVED');
     },
   });
 }
@@ -247,9 +251,9 @@ export function useRejectLeaveRequest() {
         leaveRequestId,
         reviewNote?.trim() ? { reviewNote: reviewNote.trim() } : undefined,
       ),
-    onSuccess: (updated) => {
+    onSuccess: async (updated) => {
       applyReviewedLeaveRequestToCache(queryClient, updated);
-      invalidateAfterLeaveReview(queryClient, 'REJECTED');
+      await invalidateAfterLeaveReview(queryClient, 'REJECTED');
     },
   });
 }

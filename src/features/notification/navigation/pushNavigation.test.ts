@@ -1,6 +1,11 @@
+import { Permission } from "@/features/authorization";
+
 import { createPushTapQueue, decidePushTap } from "./pushNavigation";
 
-const ctx = { activeTenantId: "tenant-1" };
+const ctx = {
+  activeTenantId: "tenant-1",
+  permissions: [Permission.CLASS_SESSION_READ],
+};
 
 describe("decidePushTap", () => {
   it("opens the inbox detail by notificationRecipientId, never announcementId", () => {
@@ -58,12 +63,45 @@ describe("decidePushTap", () => {
     });
   });
 
-  it("keeps reference routing for other pushes", () => {
+  it("keeps reference routing for other pushes when permitted", () => {
     const decision = decidePushTap(
       { referenceType: "CLASS_SESSION", referenceId: "s-1" },
       ctx,
     );
     expect(decision).toMatchObject({ kind: "navigate", href: "/(app)/class-sessions/s-1" });
+  });
+
+  it("enforces tenant mismatch for non-announcement pushes", () => {
+    const decision = decidePushTap(
+      { referenceType: "CLASS_SESSION", referenceId: "s-1", tenantId: "tenant-2" },
+      ctx,
+    );
+    expect(decision).toMatchObject({
+      kind: "tenant-mismatch",
+      href: "/(app)/notifications",
+    });
+  });
+
+  it("enforces contextPersonId mismatch for non-announcement pushes", () => {
+    const decision = decidePushTap(
+      { referenceType: "CLASS_SESSION", referenceId: "s-1", contextPersonId: "kid-2" },
+      { ...ctx, activePersonId: "kid-1" },
+    );
+    expect(decision).toMatchObject({
+      kind: "navigate",
+      href: "/(app)/notifications",
+    });
+  });
+
+  it("falls back to inbox when user lacks destination route permission", () => {
+    const decision = decidePushTap(
+      { referenceType: "CLASS_SESSION", referenceId: "s-1" },
+      { activeTenantId: "tenant-1", permissions: [] },
+    );
+    expect(decision).toMatchObject({
+      kind: "navigate",
+      href: "/(app)/notifications",
+    });
   });
 
   it("ignores pushes it cannot route", () => {

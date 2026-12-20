@@ -63,6 +63,21 @@ export interface ReopenAttendanceRequest {
   attendanceReopenedUntil: string;
 }
 
+export interface ClassSessionCapabilities {
+  canTakeAttendance: boolean;
+  canEdit: boolean;
+  canCancel: boolean;
+  canDelete: boolean;
+  canReopenAttendance: boolean;
+  canRequestLeave: boolean;
+}
+
+export interface ClassSessionCalendarCapabilities {
+  canTakeAttendance: boolean;
+  canRequestLeave: boolean;
+  canNotify: boolean;
+}
+
 export interface SessionResponse {
   classSessionId: string;
   course: CourseResponse;
@@ -71,6 +86,9 @@ export interface SessionResponse {
   status: SessionStatus;
   attendanceClosed: boolean;
   attendanceReopenedUntil: string | null;
+  hasOperationalRecords?: boolean;
+  hasDependentData?: boolean;
+  capabilities?: ClassSessionCapabilities;
   startTime: string;
   endTime: string;
   note: string | null;
@@ -112,6 +130,7 @@ export interface ClassSessionCalendarResponse {
   endTime: string;
   status: SessionStatus;
   attendanceClosed: boolean;
+  capabilities?: ClassSessionCalendarCapabilities;
   primaryCoach?: PersonSimpleResponse | null;
 }
 

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { Permission, useCanAny } from '@/features/authorization';
+import { useIsReadOnly } from '@/infrastructure/query/connectivity';
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
 import { AdminEmptyState } from '@/shared/ui/admin/AdministrationPrimitives';
 import { WalletListSkeleton } from '@/features/wallet/components/WalletSkeletons';
@@ -16,8 +18,13 @@ import { useWalletPerson } from '../hooks/useWalletPerson';
 import { usePendingTopUpRequests } from '../queries/pendingTopUpRequestQueries';
 
 export function PendingTopUpRequestsScreen({ studentCode, context = 'admin-student' }: { studentCode?: string; context?: 'account' | 'admin-student' }) {
+  const canReadPending = useCanAny([
+    Permission.WALLET_TOP_UP_REQUEST_READ,
+    Permission.WALLET_TOP_UP_REVIEW,
+  ]);
+  const isReadOnly = useIsReadOnly();
   const person = useWalletPerson(studentCode, context);
-  const requests = usePendingTopUpRequests(person.data?.personId);
+  const requests = usePendingTopUpRequests(canReadPending ? person.data?.personId : undefined);
   const [selectedId, setSelectedId] = useState<string>();
   const toast = useToast();
   const refresh = async () => {
@@ -40,7 +47,7 @@ export function PendingTopUpRequestsScreen({ studentCode, context = 'admin-stude
         refreshControl={<RefreshControl refreshing={requests.isRefreshing || person.isRefetching} onRefresh={() => void refresh()} tintColor={Colors.light.primary} colors={[Colors.light.primary]} />}
         ListEmptyComponent={loading ? <WalletListSkeleton count={4} /> : failed || !person.data ? <View style={styles.state}>
           <AdminEmptyState message="Không thể tải yêu cầu chờ duyệt." />
-          <PrimaryActionButton title="Thử lại" onPress={() => void refresh()} />
+          <PrimaryActionButton title="Thử lại" disabled={isReadOnly} onPress={() => void refresh()} />
         </View> : <AdminEmptyState message="Không có yêu cầu đang chờ duyệt." />}
         renderItem={({ item }) => (
           <Pressable accessibilityRole="button" accessibilityLabel={`Xem yêu cầu nạp ${formatVnd(item.amount)}`} onPress={() => setSelectedId(item.topUpRequestId)} style={({ pressed }) => pressed && styles.pressed}>

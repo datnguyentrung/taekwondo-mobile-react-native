@@ -13,6 +13,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { Calendar, Chat, InfoCircle } from "reicon-react-native";
 
+import { hasPermission, Permission, type PermissionValue } from "@/features/authorization";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, effects, hexToRgba, radii } from "@/theme";
@@ -29,6 +30,7 @@ export type ChatbotRadialAction = ChatbotRadialCoord & {
   title: string;
   href: string;
   icon: AppIconElement;
+  requiredPermission?: PermissionValue;
 };
 
 /** Pure numeric coordinates only so Reanimated worklets never capture React elements/FiberNodes. */
@@ -58,9 +60,25 @@ export const CHATBOT_RADIAL_ACTIONS: readonly ChatbotRadialAction[] = [
     title: "Thông tin trung tâm",
     href: "/admin/knowledge",
     icon: <InfoCircle />,
+    requiredPermission: Permission.KNOWLEDGE_READ,
     ...CHATBOT_RADIAL_COORDS[2],
   },
 ] as const;
+
+export function getVisibleChatbotRadialActions(
+  permissions: readonly PermissionValue[] | undefined,
+): ChatbotRadialAction[] {
+  const allowed = CHATBOT_RADIAL_ACTIONS.filter(
+    (action) =>
+      !action.requiredPermission ||
+      hasPermission(permissions, action.requiredPermission),
+  );
+  const coordOffset = CHATBOT_RADIAL_COORDS.length - allowed.length;
+  return allowed.map((action, index) => ({
+    ...action,
+    ...CHATBOT_RADIAL_COORDS[coordOffset + index],
+  }));
+}
 
 const CIRCLE_SIZE = 52;
 const ITEM_ROW_WIDTH = 280;
@@ -78,8 +96,15 @@ const EASE_OUT_LINEAR = Easing.bezier(0.23, 1, 0.32, 1);
  * from the touch origin on the FAB. Nudging upward immediately selects the bottom item
  * and slides smoothly through middle -> top without needing to hit the icon directly.
  */
-export function resolveRadialSelection(dx: number, dy: number): number {
+export function resolveRadialSelection(
+  dx: number,
+  dy: number,
+  actionCount: number = CHATBOT_RADIAL_COORDS.length,
+): number {
   "worklet";
+  if (actionCount <= 0) {
+    return -1;
+  }
   const dist = Math.hypot(dx, dy);
   if (dist < 22) {
     return -1;
@@ -88,6 +113,13 @@ export function resolveRadialSelection(dx: number, dy: number): number {
   // Cancel zone if finger moves downward or far to the right away from the stack.
   if (dy > -22 || dx > 64) {
     return -1;
+  }
+
+  if (actionCount === 1) {
+    return 0;
+  }
+  if (actionCount === 2) {
+    return dy <= -122 ? 0 : 1;
   }
 
   // Midpoints between [-218, -154, -90] are -186 and -122.
@@ -101,6 +133,7 @@ export function resolveRadialSelection(dx: number, dy: number): number {
 }
 
 type ChatbotRadialMenuProps = {
+  actions?: readonly ChatbotRadialAction[];
   openProgress: SharedValue<number>;
   selectedIndex: SharedValue<number>;
   isOpen: boolean;
@@ -110,6 +143,7 @@ type ChatbotRadialMenuProps = {
 };
 
 export function ChatbotRadialMenu({
+  actions = CHATBOT_RADIAL_ACTIONS,
   openProgress,
   selectedIndex,
   isOpen,
@@ -213,12 +247,13 @@ export function ChatbotRadialMenu({
         <Animated.View style={[styles.pulseRing, pulseRing1Style]} />
         <Animated.View style={[styles.pulseRing, pulseRing2Style]} />
 
-        {/* 3 Vertical Stack Action Items */}
-        {CHATBOT_RADIAL_ACTIONS.map((action, index) => (
+        {/* Vertical Stack Action Items */}
+        {actions.map((action, index) => (
           <RadialActionItem
             key={action.id}
             action={action}
             index={index}
+            totalCount={actions.length}
             openProgress={openProgress}
             selectedIndex={selectedIndex}
             reducedMotion={Boolean(reducedMotion)}
@@ -236,6 +271,7 @@ export function ChatbotRadialMenu({
 function RadialActionItem({
   action,
   index,
+  totalCount,
   openProgress,
   selectedIndex,
   reducedMotion,
@@ -246,6 +282,7 @@ function RadialActionItem({
 }: {
   action: ChatbotRadialAction;
   index: number;
+  totalCount: number;
   openProgress: SharedValue<number>;
   selectedIndex: SharedValue<number>;
   reducedMotion: boolean;
@@ -264,7 +301,7 @@ function RadialActionItem({
     const hasSelection = currentSelected >= 0;
 
     // Staggered bottom-to-top entrance from FAB center
-    const staggerOrder = CHATBOT_RADIAL_COORDS.length - 1 - index;
+    const staggerOrder = totalCount - 1 - index;
     const staggerStart = staggerOrder * 0.08;
     const localProgress = Math.min(
       1,

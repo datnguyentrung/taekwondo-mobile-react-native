@@ -1,6 +1,8 @@
 import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
 
+import { Permission } from '@/features/authorization';
 import { BranchDetailScreen } from '@/features/branch';
+import { RequirePermission } from '@/routes/navigation/RequirePermission';
 
 export default function BranchDetailRoute() {
   const params = useLocalSearchParams<{ branchId?: string }>();
@@ -11,5 +13,9 @@ export default function BranchDetailRoute() {
     return <Redirect href={'/branches' as Href} />;
   }
 
-  return <BranchDetailScreen branchId={branchId} />;
+  return (
+    <RequirePermission permission={Permission.BRANCH_READ}>
+      <BranchDetailScreen branchId={branchId} />
+    </RequirePermission>
+  );
 }

@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ChevronRight, Tuning } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
 
-import { useAuthStore } from "@/features/authentication/store/auth.store";
 import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
@@ -38,11 +37,7 @@ export function MarketingSocialAccountsScreen() {
   const router = useRouter();
 
   const readable = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
-  const roleAdmin = useAuthStore(
-    (s) => s.user?.roles.some((r) => r === "SUPER_ADMIN" || r === "SYSTEM_ADMIN") ?? false,
-  );
-  const createPermission = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE);
-  const canCreate = roleAdmin && createPermission;
+  const canCreate = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE);
 
   const list = useSocialAccounts(undefined, readable);
 

@@ -296,10 +296,12 @@ export function useMarkNotificationRead() {
         queryClient.setQueryData(queryKey, data);
       }
     },
-    onSettled: (_data, _error, id) => {
+    onSettled: async (_data, _error, id) => {
       pendingMarkReadIds.delete(id);
-      void invalidateEntity(queryClient, notificationKeys.lists());
-      void invalidateEntity(queryClient, notificationKeys.detail(id));
+      await Promise.all([
+        invalidateEntity(queryClient, notificationKeys.lists()),
+        invalidateEntity(queryClient, notificationKeys.detail(id)),
+      ]);
     },
   });
 }
@@ -343,9 +345,11 @@ export function useMarkAllNotificationsRead() {
         queryClient.setQueryData(queryKey, data);
       }
     },
-    onSettled: () => {
-      void invalidateEntity(queryClient, notificationKeys.lists());
-      void invalidateEntity(queryClient, notificationKeys.details());
+    onSettled: async () => {
+      await Promise.all([
+        invalidateEntity(queryClient, notificationKeys.lists()),
+        invalidateEntity(queryClient, notificationKeys.details()),
+      ]);
     },
   });
 }

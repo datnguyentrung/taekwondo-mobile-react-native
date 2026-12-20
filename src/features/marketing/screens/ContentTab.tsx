@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { ChevronRight, Plus, Video, VideoPlay } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
 
-import { useAuthStore } from "@/features/authentication/store/auth.store";
 import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
 import { AppIcon } from "@/shared/ui/AppIcon";
@@ -60,11 +59,7 @@ export function ContentTab({
   const weeklyContentDone = weeklyData?.content.contentCount ?? 0;
   const weeklyContentTarget = weeklyGoal?.target.targetValue ?? 0;
   const readableChannels = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
-  const roleAdmin = useAuthStore(
-    (s) => s.user?.roles.some((r) => r === "SUPER_ADMIN" || r === "SYSTEM_ADMIN") ?? false,
-  );
-  const createChannelPerm = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE);
-  const canCreateChannel = roleAdmin && createChannelPerm;
+  const canCreateChannel = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE);
   const socialAccountsQuery = useSocialAccounts(undefined, readableChannels);
 
   const channelSummary = useMemo(() => {

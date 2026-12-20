@@ -10,8 +10,8 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 
-import { useAuthStore } from '@/features/authentication/store/auth.store';
 import { Permission, useCan } from '@/features/authorization';
+import { useIsReadOnly } from '@/infrastructure/query/connectivity';
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
 import {
   AdminCard,
@@ -39,12 +39,8 @@ import {
 
 export function AdminLeaveRequestsScreen() {
   const queryClient = useQueryClient();
-  const user = useAuthStore((state) => state.user);
-  const canReviewPermission = useCan(Permission.LEAVE_REQUEST_REVIEW);
-  const isAdminRole = Boolean(
-    user?.roles.some((role) => role === 'SUPER_ADMIN' || role === 'SYSTEM_ADMIN'),
-  );
-  const canReview = canReviewPermission || isAdminRole;
+  const canReview = useCan(Permission.LEAVE_REQUEST_REVIEW);
+  const isReadOnly = useIsReadOnly();
 
   const [activeTab, setActiveTab] = useState<AdminLeaveTab>('PENDING');
   const [selectedItem, setSelectedItem] = useState<LeaveRequestSimpleResponse>();
@@ -135,7 +131,12 @@ export function AdminLeaveRequestsScreen() {
           data={listQuery.items}
           keyExtractor={(item) => item.leaveRequestId}
           renderItem={({ item }) => (
-            <LeaveRequestCard item={item} onPress={setSelectedItem} />
+            <LeaveRequestCard
+              item={item}
+              onPress={(nextItem) => {
+                if (!isReadOnly) setSelectedItem(nextItem);
+              }}
+            />
           )}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

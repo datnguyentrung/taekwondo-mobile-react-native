@@ -1,19 +1,14 @@
-import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 
-import type { PermissionResponse } from "../api/permission.dto";
-import { groupPermissions } from "../domain/permissionViewModel";
-import {
-  usePermission,
-  usePermissionsCatalog,
-  useUpdatePermission,
-} from "../queries/permissionQueries";
+import { Permission, useCan } from "@/features/authorization";
+import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
   AdminButton,
   AdminCard,
+  AdminChip,
   AdminEmptyState,
   AdminField,
   AdminIntro,
@@ -23,10 +18,22 @@ import {
   AdminSectionHeader,
   adminStyles,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
-import { containsSearch } from "@/shared/utils/string";
-import { Colors, radii } from "@/theme";
+import { Colors } from "@/theme";
+
+import type {
+  PermissionClassification,
+  PermissionResponse,
+} from "../api/permission.dto";
+import { PermissionCatalogSkeleton } from "../components/PermissionSkeletons";
+import { filterAndGroupCatalog } from "../domain/permissionSelection";
+import {
+  usePermission,
+  usePermissionsCatalog,
+  useUpdatePermission,
+} from "../queries/permissionQueries";
 
 function go(router: ReturnType<typeof useRouter>, path: string) {
   router.push(path as Href);
@@ -39,58 +46,136 @@ function usePermissionId() {
   return Number.isFinite(id) ? id : undefined;
 }
 
-export function PermissionsTabContent() {
+function classificationBadge(classification: PermissionClassification): {
+  label: string;
+  tone: "neutral" | "info" | "warning" | "danger";
+} | null {
+  switch (classification) {
+    case "SENSITIVE":
+      return { label: "Nhạy cảm", tone: "warning" };
+    case "INTERNAL":
+      return { label: "Nội bộ", tone: "neutral" };
+    case "PLATFORM_ONLY":
+      return { label: "Hệ thống", tone: "danger" };
+    default:
+      return null;
+  }
+}
+
+export function PermissionsTabContent({
+  permissions: permissionsProp,
+}: {
+  permissions?: ReturnType<typeof usePermissionsCatalog>;
+} = {}) {
   const router = useRouter();
-  const permissions = usePermissionsCatalog();
+  const canReadPermissions = useCan(Permission.PERMISSION_READ);
+  const canUpdatePermission = useCan(Permission.PERMISSION_UPDATE);
+  const internalPermissions = usePermissionsCatalog({
+    enabled: canReadPermissions && !permissionsProp,
+  });
+  const permissions = permissionsProp ?? internalPermissions;
   const [search, setSearch] = useState("");
-  const filtered = (permissions.data?.content ?? []).filter((item) =>
-    containsSearch(search, item.code, item.model, item.action),
+
+  const categories = useMemo(
+    () => filterAndGroupCatalog(permissions.data ?? [], [], search),
+    [permissions.data, search],
   );
-  const groups = groupPermissions(filtered);
+
+  const totalMatching = useMemo(
+    () =>
+      categories.reduce(
+        (sum, cat) =>
+          sum + cat.models.reduce((mSum, model) => mSum + model.items.length, 0),
+        0,
+      ),
+    [categories],
+  );
 
   return (
     <>
       <AdminSearchField
         value={search}
         onChangeText={setSearch}
-        placeholder="Tìm theo mã, phân hệ hoặc hành động"
+        placeholder="Tìm kiếm quyền..."
+        clearButtonMode="while-editing"
       />
-      <AdminSectionHeader title={`${filtered.length} quyền`} />
+      <AdminSectionHeader title={`${totalMatching} quyền`} />
       {permissions.isPending ? (
-        <AdminLoadingState />
-      ) : Object.entries(groups).length === 0 ? (
+        <PermissionCatalogSkeleton count={4} />
+      ) : categories.length === 0 ? (
         <AdminEmptyState message="Không tìm thấy quyền phù hợp" />
       ) : (
-        Object.entries(groups).map(([model, items]) => (
-          <AdminCard key={model} style={styles.permissionGroup}>
-            <ThemedText type="title" style={styles.groupTitle}>
-              {model}
-            </ThemedText>
-            {items.map((item) => (
-              <AdminListRow
-                key={item.permissionId}
-                title={item.code}
-                subtitle={item.action}
-                onPress={() =>
-                  go(router, `/admin/permissions/${item.permissionId}/edit`)
-                }
-              />
-            ))}
-          </AdminCard>
-        ))
+        <View style={styles.categories}>
+          {categories.map((category) => (
+            <View key={category.category} style={styles.categorySection}>
+              <View style={styles.categoryHeader}>
+                <ThemedText type="caption" style={styles.categoryHeading}>
+                  {category.categoryLabel.toLocaleUpperCase("vi-VN")}
+                </ThemedText>
+                <View style={styles.categoryDivider} />
+              </View>
+              {category.models.map((modelGroup) => (
+                <AdminCard key={modelGroup.model} style={styles.permissionGroup}>
+                  <View style={styles.groupHeader}>
+                    <ThemedText type="title">{modelGroup.modelLabel}</ThemedText>
+                    {modelGroup.modelDescription ? (
+                      <ThemedText type="bodySmall" style={adminStyles.muted}>
+                        {modelGroup.modelDescription}
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                  {modelGroup.items.map((item) => {
+                    const badge = classificationBadge(item.classification);
+                    return (
+                      <AdminListRow
+                        key={item.permissionId}
+                        title={item.label}
+                        subtitle={item.description ?? undefined}
+                        meta={
+                          badge ? (
+                            <AdminChip label={badge.label} tone={badge.tone} />
+                          ) : undefined
+                        }
+                        onPress={
+                          canUpdatePermission
+                            ? () =>
+                                go(
+                                  router,
+                                  `/admin/permissions/${item.permissionId}/edit`,
+                                )
+                            : undefined
+                        }
+                      />
+                    );
+                  })}
+                </AdminCard>
+              ))}
+            </View>
+          ))}
+        </View>
       )}
     </>
   );
 }
 
 export function PermissionListScreen() {
+  const canReadPermissions = useCan(Permission.PERMISSION_READ);
+  const permissions = usePermissionsCatalog({ enabled: canReadPermissions });
+  const { refreshing, onRefresh } = useScreenRefresh(
+    canReadPermissions ? permissions : undefined,
+  );
+
   return (
-    <StackScreenLayout title="Vai trò & quyền">
+    <StackScreenLayout
+      title="Vai trò & quyền"
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+    >
       <View style={[adminStyles.screen, styles.content]}>
         <AdminIntro>
-          Danh mục quyền kỹ thuật được dùng để cấu hình các vai trò.
+          Danh mục quyền hệ thống được dùng để cấu hình các vai trò.
         </AdminIntro>
-        <PermissionsTabContent />
+        <PermissionsTabContent permissions={permissions} />
       </View>
     </StackScreenLayout>
   );
@@ -144,7 +229,8 @@ function PermissionEditForm({
         multiline
         placeholder="Mô tả phạm vi quyền"
       />
-      <AdminButton requiresNetwork
+      <AdminButton
+        requiresNetwork
         label="Lưu thay đổi"
         onPress={() => setConfirming(true)}
       />
@@ -153,7 +239,8 @@ function PermissionEditForm({
         variant="secondary"
         onPress={() => router.back()}
       />
-      <ConfirmationDialog requiresNetwork
+      <ConfirmationDialog
+        requiresNetwork
         visible={confirming}
         title="Lưu thay đổi?"
         description="Thông tin mô tả quyền sẽ được cập nhật."
@@ -179,9 +266,16 @@ function PermissionEditForm({
 export function PermissionEditScreen() {
   const permissionId = usePermissionId();
   const permission = usePermission(permissionId);
+  const { refreshing, onRefresh } = useScreenRefresh(
+    permissionId ? permission : undefined,
+  );
 
   return (
-    <StackScreenLayout title="Sửa quyền">
+    <StackScreenLayout
+      title="Sửa quyền"
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+    >
       <View style={[adminStyles.screen, styles.content]}>
         {permission.isPending ? (
           <AdminLoadingState />
@@ -200,13 +294,25 @@ export function PermissionEditScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16 },
+  categories: { gap: 20 },
+  categorySection: { gap: 10 },
+  categoryHeader: { gap: 6 },
+  categoryHeading: {
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.6,
+    color: Colors.light.textSecondary,
+  },
+  categoryDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.light.divider,
+  },
   permissionGroup: { padding: 0, overflow: "hidden" },
-  groupTitle: {
+  groupHeader: {
     padding: 14,
-    color: Colors.light.text,
+    gap: 2,
     backgroundColor: Colors.light.backgroundElement,
-    borderTopLeftRadius: radii.md,
-    borderTopRightRadius: radii.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.light.divider,
   },
 });
-

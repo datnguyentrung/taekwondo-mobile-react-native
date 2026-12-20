@@ -56,7 +56,8 @@ export function SessionDetailSheet({
   onViewDetail,
   onNotify,
   canNotify = false,
-}: SessionDetailSheetProps) {
+  isReadOnly = false,
+}: SessionDetailSheetProps & { isReadOnly?: boolean }) {
   if (!session) return null;
 
   const dateFormatted = formatDateDisplay(session.sessionDate);
@@ -105,6 +106,8 @@ export function SessionDetailSheet({
           {
             key: "request-leave",
             label: "Xin nghỉ phép",
+            requiresNetwork: true,
+            disabled: isReadOnly,
             variant: isLeaveExpired ? ("ghost" as const) : ("primary" as const),
             flex: 1,
             style: isLeaveExpired

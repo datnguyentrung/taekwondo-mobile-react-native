@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { Permission, useCan } from '@/features/authorization';
 import { useWalletPerson, WalletTransactionStatusLabel, WalletTransactionTypeLabel } from '@/features/wallet';
+import { useIsReadOnly } from '@/infrastructure/query/connectivity';
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
 import { AdminEmptyState } from '@/shared/ui/admin/AdministrationPrimitives';
 import { WalletListSkeleton } from '@/features/wallet/components/WalletSkeletons';
@@ -17,10 +19,15 @@ import type { WalletTransactionsScreenProps, TransactionFilter } from '../domain
 import { useWalletTransactions } from '../queries/walletTransactionQueries';
 
 export function WalletTransactionsScreen({ studentCode, context = 'admin-student', initialFilter = 'all' }: WalletTransactionsScreenProps) {
+  const canReadTransactions = useCan(Permission.WALLET_TRANSACTION_READ);
+  const isReadOnly = useIsReadOnly();
   const [filter, setFilter] = useState<TransactionFilter>(initialFilter);
   const [selectedId, setSelectedId] = useState<string>();
   const person = useWalletPerson(studentCode, context);
-  const transactions = useWalletTransactions(person.data?.personId, filter === 'all' ? undefined : filter === 'credit' ? 'CREDIT' : 'DEBIT');
+  const transactions = useWalletTransactions(
+    canReadTransactions ? person.data?.personId : undefined,
+    filter === 'all' ? undefined : filter === 'credit' ? 'CREDIT' : 'DEBIT',
+  );
   const toast = useToast();
   const refresh = async () => {
     try {
@@ -45,7 +52,7 @@ export function WalletTransactionsScreen({ studentCode, context = 'admin-student
         ListEmptyComponent={loading ? <WalletListSkeleton count={4} /> : failed || !person.data ? (
           <View style={styles.state}>
             <AdminEmptyState message="Không thể tải lịch sử giao dịch." />
-            <PrimaryActionButton title="Thử lại" onPress={() => void refresh()} />
+            <PrimaryActionButton title="Thử lại" disabled={isReadOnly} onPress={() => void refresh()} />
           </View>
         ) : <AdminEmptyState message="Chưa có giao dịch." />}
         renderItem={({ item }) => (

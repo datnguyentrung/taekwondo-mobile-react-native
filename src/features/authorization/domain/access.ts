@@ -1,14 +1,22 @@
 import type { PermissionValue } from './permissions';
 
+export type PermissionSource =
+  | readonly PermissionValue[]
+  | ReadonlySet<PermissionValue>
+  | undefined;
+
 export function hasPermission(
-  permissions: readonly PermissionValue[] | undefined,
+  permissions: PermissionSource,
   permission: PermissionValue,
 ): boolean {
-  return Boolean(permissions?.includes(permission));
+  if (!permissions) return false;
+  return Array.isArray(permissions)
+    ? permissions.includes(permission)
+    : (permissions as ReadonlySet<PermissionValue>).has(permission);
 }
 
 export function canAny(
-  permissions: readonly PermissionValue[] | undefined,
+  permissions: PermissionSource,
   requiredPermissions: readonly PermissionValue[],
 ): boolean {
   return requiredPermissions.some((permission) =>
@@ -17,7 +25,7 @@ export function canAny(
 }
 
 export function canAll(
-  permissions: readonly PermissionValue[] | undefined,
+  permissions: PermissionSource,
   requiredPermissions: readonly PermissionValue[],
 ): boolean {
   return requiredPermissions.every((permission) =>

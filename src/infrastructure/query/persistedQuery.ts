@@ -11,6 +11,7 @@ import { getCachePolicy, type CachePolicyName } from "./cachePolicy";
 import { isDeviceOnline } from "./networkStatus";
 import {
   readQueryCache,
+  getCacheEpoch,
   writeQueryCache,
   type QueryCacheTarget,
 } from "./queryCacheStore";
@@ -136,8 +137,9 @@ export function useCachedQuery<TData>({
     staleTime: options.staleTime ?? policy?.staleTime,
     gcTime: options.gcTime ?? policy?.gcTime,
     queryFn: async (context) => {
+      const epoch = getCacheEpoch();
       const data = await queryFn(context);
-      if (target) void writeQueryCache(target, data);
+      if (target) void writeQueryCache(target, data, epoch);
       return data;
     },
   });

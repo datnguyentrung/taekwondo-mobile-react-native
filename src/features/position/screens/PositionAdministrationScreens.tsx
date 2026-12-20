@@ -5,6 +5,7 @@ import { Trash6 } from "reicon-react-native";
 
 import { Permission, useCan } from "@/features/authorization";
 import { usePeople } from "@/features/person/queries/personQueries";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
   AdminAddIconButton,
@@ -62,6 +63,8 @@ function Avatar({ name }: { name?: string | null }) {
 
 export function PositionListScreen() {
   const router = useRouter();
+  const canCreatePosition = useCan(Permission.POSITION_CREATE);
+  const isReadOnly = useIsReadOnly();
   const positions = usePositions();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
@@ -97,8 +100,12 @@ export function PositionListScreen() {
         </View>
         <AdminSectionHeader
           title={`${visible.length} chức vụ`}
-          actionLabel="Tạo chức vụ"
-          onAction={() => navigate(router, "/admin/positions/create")}
+          actionLabel={canCreatePosition && !isReadOnly ? "Tạo chức vụ" : undefined}
+          onAction={
+            canCreatePosition && !isReadOnly
+              ? () => navigate(router, "/admin/positions/create")
+              : undefined
+          }
         />
         {positions.isPending ? (
           <AdminLoadingState />
@@ -297,14 +304,34 @@ export function PositionDetailScreen() {
   );
 }
 
+function AllPeopleQueryBridge({
+  onState,
+}: {
+  onState: (state: {
+    data: ReturnType<typeof usePeople>["data"];
+    isPending: boolean;
+  }) => void;
+}) {
+  const query = usePeople();
+  useEffect(() => {
+    onState({ data: query.data, isPending: query.isPending });
+  }, [onState, query.data, query.isPending]);
+  return null;
+}
+
 export function PositionStaffScreen() {
   const positionId = usePositionId();
   const position = usePosition(positionId);
   const people = usePositionPeople(positionId);
-  const allPeople = usePeople();
+  const canReadPeople = useCan(Permission.PERSON_READ);
+  const [allPeople, setAllPeople] = useState<{
+    data: ReturnType<typeof usePeople>["data"];
+    isPending: boolean;
+  }>({ data: undefined, isPending: false });
   const assignPeople = useAssignPeopleToPosition();
   const toast = useToast();
   const canAssign = useCan(Permission.PERSON_UPDATE);
+  const isReadOnly = useIsReadOnly();
   const [search, setSearch] = useState("");
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerSearch, setPickerSearch] = useState("");
@@ -356,6 +383,7 @@ export function PositionStaffScreen() {
 
   return (
     <>
+      {canReadPeople ? <AllPeopleQueryBridge onState={setAllPeople} /> : null}
       <StackScreenLayout title="Nhân sự theo chức vụ">
         <View style={[adminStyles.screen, styles.screenContent]}>
           <AdminCard>
@@ -377,6 +405,7 @@ export function PositionStaffScreen() {
             {canAssign ? (
               <AdminAddIconButton
                 accessibilityLabel="Thêm nhân sự"
+                requiresNetwork
                 onPress={() => setPickerVisible(true)}
               />
             ) : null}

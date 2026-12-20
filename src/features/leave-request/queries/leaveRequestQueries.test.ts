@@ -172,11 +172,11 @@ describe('leaveRequestQueries caching & prefetching', () => {
     expect(queryClient.getQueryData(leaveRequestKeys.detail('lr-1'))).toEqual(updated);
   });
 
-  it('marks inactive tabs stale without refetching them on targeted invalidation', () => {
+  it('marks inactive tabs stale without refetching them on targeted invalidation', async () => {
     const queryClient = createClient();
     const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries');
 
-    invalidateAfterLeaveReview(queryClient, 'APPROVED');
+    await invalidateAfterLeaveReview(queryClient, 'APPROVED');
     expect(invalidateSpy).toHaveBeenCalledWith({
       queryKey: ['class-session-calendar'], refetchType: 'active',
     });

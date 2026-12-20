@@ -3,6 +3,8 @@ import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { selectCurrentTenantId, useAuthStore } from "@/features/authentication/store/auth.store";
+import { Permission, useCan } from "@/features/authorization";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AdminInfoBanner, AdminIntro } from "@/shared/ui/admin/AdministrationPrimitives";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
@@ -30,6 +32,8 @@ type Props = {
 
 export default function KnowledgeFormScreen({ formType }: Props) {
   const tenantId = useAuthStore(selectCurrentTenantId);
+  const canWrite = useCan(Permission.KNOWLEDGE_WRITE);
+  const isReadOnly = useIsReadOnly();
   const router = useRouter();
   const toast = useToast();
   const meta = KNOWLEDGE_FORM_BY_ID[formType as KnowledgeFormType];
@@ -100,7 +104,7 @@ export default function KnowledgeFormScreen({ formType }: Props) {
               label: isSubmitting ? "Đang gửi..." : `Lưu ${meta.title}`,
               requiresNetwork: true,
               variant: "primary",
-              disabled: !canSubmit || isSubmitting,
+              disabled: !canWrite || isReadOnly || !canSubmit || isSubmitting,
               onPress: () => submitRef.current?.(),
             },
           ]}

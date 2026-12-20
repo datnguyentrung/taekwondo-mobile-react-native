@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Permission, useCan } from "@/features/authorization";
 import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
 import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
 import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
@@ -17,21 +18,24 @@ export const positionKeys = {
   detail: (id: string) => [...positionKeys.all, "detail", id] as const,
 };
 
-export function usePositions() {
+export function usePositions(options?: { enabled?: boolean }) {
+  const canRead = useCan(Permission.POSITION_READ);
   return useCachedQuery({
     persistence: useQueryPersistence('STATIC', 'tenant'),
     queryKey: positionKeys.list(),
     queryFn: () =>
       positionApi.list({ size: POSITION_ADMIN_PAGE_SIZE, sort: "name,asc" }),
+    enabled: (options?.enabled ?? true) && canRead,
   });
 }
 
-export function usePosition(id?: string) {
+export function usePosition(id?: string, options?: { enabled?: boolean }) {
+  const canRead = useCan(Permission.POSITION_READ);
   return useCachedQuery({
     persistence: useQueryPersistence('STATIC', 'tenant'),
     queryKey: positionKeys.detail(id ?? ""),
     queryFn: () => positionApi.get(id as string),
-    enabled: Boolean(id),
+    enabled: (options?.enabled ?? true) && canRead && Boolean(id),
   });
 }
 

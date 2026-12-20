@@ -13,7 +13,7 @@ jest.mock('../api/authApi', () => ({
 }));
 
 jest.mock('@/infrastructure/query/queryClient', () => ({
-  queryClient: { clear: jest.fn() },
+  queryClient: { clear: jest.fn(), cancelQueries: jest.fn().mockResolvedValue(undefined) },
 }));
 
 jest.mock('@react-native-async-storage/async-storage', () =>

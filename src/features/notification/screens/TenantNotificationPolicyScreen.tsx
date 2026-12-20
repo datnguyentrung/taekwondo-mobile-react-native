@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Permission, useCan } from "@/features/authorization";
 import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useState } from "react";
 import {
@@ -22,6 +23,8 @@ import {
 } from "../api/notificationPolicyApi";
 
 export default function TenantNotificationPolicyScreen() {
+  const canRead = useCan(Permission.NOTIFICATION_READ);
+  const canUpdate = useCan(Permission.NOTIFICATION_UPDATE);
   const offline = useIsReadOnly();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -31,6 +34,7 @@ export default function TenantNotificationPolicyScreen() {
   const { data: policies = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["notification-policies", "tenant"],
     queryFn: () => notificationPolicyApi.listTenantPolicies(),
+    enabled: canRead,
   });
 
   const updateMutation = useMutation({
@@ -83,6 +87,18 @@ export default function TenantNotificationPolicyScreen() {
     });
   };
 
+  if (!canRead) {
+    return (
+      <StackScreenLayout title="Cấu hình thông báo">
+        <View style={styles.container}>
+          <ThemedText style={styles.errorText}>
+            Bạn không có quyền truy cập cấu hình thông báo.
+          </ThemedText>
+        </View>
+      </StackScreenLayout>
+    );
+  }
+
   return (
     <StackScreenLayout title="Cấu hình thông báo">
       <ScrollView contentContainerStyle={styles.container}>
@@ -115,7 +131,7 @@ export default function TenantNotificationPolicyScreen() {
                 </View>
                 <Switch
                   value={item.enabled}
-                  disabled={item.mandatory || updateMutation.isPending || offline}
+                  disabled={!canUpdate || item.mandatory || updateMutation.isPending || offline}
                   onValueChange={(val) =>
                     updateMutation.mutate({
                       key: item.notificationKey,
@@ -128,6 +144,7 @@ export default function TenantNotificationPolicyScreen() {
               </View>
 
               <TextInput
+                editable={canUpdate && !offline}
                 value={editingParams[item.notificationKey] ?? item.paramsJson}
                 onChangeText={(text) =>
                   setEditingParams((prev) => ({
@@ -140,24 +157,26 @@ export default function TenantNotificationPolicyScreen() {
                 multiline
               />
 
-              <View style={styles.actionsRow}>
-                <Pressable
-                  disabled={offline}
-                  onPress={() => handleSaveParams(item)}
-                  style={styles.saveBtn}
-                >
-                  <ThemedText style={styles.saveBtnText}>Lưu tham số</ThemedText>
-                </Pressable>
-                {item.overridden ? (
+              {canUpdate ? (
+                <View style={styles.actionsRow}>
                   <Pressable
                     disabled={offline}
-                    onPress={() => resetMutation.mutate(item.notificationKey)}
-                    style={styles.resetBtn}
+                    onPress={() => handleSaveParams(item)}
+                    style={styles.saveBtn}
                   >
-                    <ThemedText style={styles.resetBtnText}>Mặc định</ThemedText>
+                    <ThemedText style={styles.saveBtnText}>Lưu tham số</ThemedText>
                   </Pressable>
-                ) : null}
-              </View>
+                  {item.overridden ? (
+                    <Pressable
+                      disabled={offline}
+                      onPress={() => resetMutation.mutate(item.notificationKey)}
+                      style={styles.resetBtn}
+                    >
+                      <ThemedText style={styles.resetBtnText}>Mặc định</ThemedText>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           ))
         )}

@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
+import { Permission, useCan } from "@/features/authorization";
 import {
   FlatList,
   RefreshControl,
@@ -174,6 +175,7 @@ export function StudentCoursesScreen({
   personType = "student",
 }: StudentRouteProps) {
   const router = useRouter();
+  const canPurchaseCourse = useCan(Permission.COURSE_PURCHASE_CREATE);
   const [tab, setTab] = useState<StudentCourseTab>("current");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterVisible, setFilterVisible] = useState(false);
@@ -430,7 +432,7 @@ export function StudentCoursesScreen({
                     placeholder="Tìm theo tên khóa học, chi nhánh..."
                   />
                 </View>
-                {personType === "student" ? (
+                {personType === "student" && canPurchaseCourse ? (
                   <AdminAddIconButton
                     accessibilityLabel="Đăng ký khóa học mới"
                     onPress={() =>

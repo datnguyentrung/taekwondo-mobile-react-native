@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { Setting, Tuning } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
 
+import { Permission, useCan } from "@/features/authorization";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -14,6 +15,7 @@ import type { StaffFilter } from '../domain/staffAnalytics';
 export function MarketingTeamScreen() {
   const router = useRouter();
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const canReadTeam = useCan(Permission.MARKETING_TEAM_READ);
 
   const [filter, setFilter] = useState<StaffFilter>({ period: 'this_month' });
   const [segment, setSegment] = useState<'staff' | 'groups'>('staff');
@@ -22,13 +24,16 @@ export function MarketingTeamScreen() {
   const fetchGroups = useMarketingStore((s) => s.fetchGroups);
 
   const handleRefresh = async () => {
-    if (segment === 'groups') { await fetchGroups(); return; }
+    if (segment === 'groups') {
+      if (canReadTeam) await fetchGroups();
+      return;
+    }
     await Promise.all([directory.roster.refetch(), directory.performance.refetch(), directory.weekly.refetch()]);
   };
 
   useEffect(() => {
-    void fetchGroups();
-  }, [fetchGroups]);
+    if (canReadTeam) void fetchGroups();
+  }, [canReadTeam, fetchGroups]);
 
   return (
     <StackScreenLayout

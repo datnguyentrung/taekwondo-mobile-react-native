@@ -77,6 +77,8 @@ export function CourseCatalogScreen({
   const canCreateCourse = useCan(Permission.COURSE_CREATE);
   const canUpdateCourse = useCan(Permission.COURSE_UPDATE);
   const canDeleteCourse = useCan(Permission.COURSE_DELETE);
+  const canCreatePurchase = useCan(Permission.COURSE_PURCHASE_CREATE);
+  const canReadPurchases = useCan(Permission.COURSE_PURCHASE_READ);
   const isReadOnlyCourseUser =
     !canCreateCourse && !canUpdateCourse && !canDeleteCourse;
 
@@ -116,7 +118,7 @@ export function CourseCatalogScreen({
 
   const myPurchasesQuery = usePersonCoursePurchaseHistory(
     activeContext?.personId,
-    isMyCoursesMode,
+    isMyCoursesMode && canReadPurchases,
   );
 
   const filteredMyPurchaseGroups = useMemo(() => {
@@ -267,7 +269,7 @@ export function CourseCatalogScreen({
       <StackScreenLayout
         title="Khóa học"
         floatingContent={
-          isMyCoursesMode && activeContext?.personCode ? (
+          isMyCoursesMode && activeContext?.personCode && canCreatePurchase ? (
             <FloatingActionButton requiresNetwork
               icon={<Plus />}
               accessibilityLabel="Đăng ký gói học"

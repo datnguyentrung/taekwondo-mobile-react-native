@@ -80,6 +80,8 @@ export function MarketingGroupDetailScreen({ groupId }: { groupId: string }) {
   const router = useRouter();
   const toast = useToast();
 
+  const canReadTeam = useCan(Permission.MARKETING_TEAM_READ);
+  const canReadChannels = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
   const canUpdateTeam = useCan(Permission.MARKETING_TEAM_UPDATE);
   const canManageMembers = useCan(Permission.MARKETING_TEAM_MEMBER_CREATE);
   const canUpdateMembers = useCan(Permission.MARKETING_TEAM_MEMBER_UPDATE);
@@ -90,7 +92,7 @@ export function MarketingGroupDetailScreen({ groupId }: { groupId: string }) {
   );
   const fetchGroups = useMarketingStore((s) => s.fetchGroups);
 
-  const channelsQuery = useSocialAccounts(undefined, true);
+  const channelsQuery = useSocialAccounts(undefined, canReadChannels);
   const channelActions = useSocialAccountActions();
 
   const [team, setTeam] = useState<MarketingGroup | null>(cachedGroup ?? null);
@@ -116,7 +118,7 @@ export function MarketingGroupDetailScreen({ groupId }: { groupId: string }) {
 
   const loadAll = useCallback(
     async (isRefresh = false) => {
-      if (!groupId) return;
+      if (!groupId || !canReadTeam) return;
       if (isRefresh) setRefreshing(true);
       else setLoading((prev) => prev);
       setLoadError(null);

@@ -37,6 +37,14 @@ describe('http error helpers', () => {
     expect(getApiErrorCode(new Error('boom'))).toBeNull();
   });
 
+  it('maps LEAVE_REQUEST_REVIEW_ADMIN_REQUIRED 403 to a scope-change message', () => {
+    const error = createAxiosError(403);
+    error.response!.data = { code: 'LEAVE_REQUEST_REVIEW_ADMIN_REQUIRED' };
+    expect(getApiErrorMessage(error, 'fallback')).toBe(
+      'Quyền truy cập hoặc phân công lớp của bạn đã thay đổi.',
+    );
+  });
+
   it('maps 401/403/404 and network failures to user-facing messages', () => {
     expect(getApiErrorMessage(createAxiosError(401), 'fallback')).toContain(
       'đăng nhập lại',

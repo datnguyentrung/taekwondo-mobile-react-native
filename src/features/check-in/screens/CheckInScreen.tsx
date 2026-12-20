@@ -1,3 +1,6 @@
+import { Permission, useCanAny } from "@/features/authorization";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
+import { ForbiddenScreen } from "@/routes/navigation/ForbiddenScreen";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -77,6 +80,11 @@ const DEFAULT_SCANNER_PRESENTATION: ScannerPresentation = {
 };
 
 export default function CheckInScreen() {
+  const canCheckIn = useCanAny([
+    Permission.SESSION_ATTENDANCE_CREATE,
+    Permission.COACH_TIMESHEET_CREATE,
+  ]);
+  const isReadOnly = useIsReadOnly();
   const { returnToClassSessionId: rawReturnToClassSessionId } =
     useLocalSearchParams<{ returnToClassSessionId?: string | string[] }>();
   const returnToAttendanceHref = useMemo(() => {
@@ -339,7 +347,11 @@ export default function CheckInScreen() {
             : "scanning";
 
   if (!isCameraEnabled) {
-    return (
+    if (!canCheckIn) {
+    return <ForbiddenScreen />;
+  }
+
+  return (
       <StackScreenLayout
         title="Điểm danh khuôn mặt"
         scrollEnabled={false}
@@ -377,6 +389,10 @@ export default function CheckInScreen() {
         </View>
       </StackScreenLayout>
     );
+  }
+
+  if (!canCheckIn) {
+    return <ForbiddenScreen />;
   }
 
   return (

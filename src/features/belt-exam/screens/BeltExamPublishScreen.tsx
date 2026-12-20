@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Permission, useCan } from "@/features/authorization";
 import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useState } from "react";
 import {
@@ -17,6 +18,8 @@ import { Colors, effects, radii } from "@/theme";
 import { beltExamApi } from "../api/beltExamApi";
 
 export default function BeltExamPublishScreen() {
+  const canRead = useCan(Permission.BELT_EXAM_READ);
+  const canUpdate = useCan(Permission.BELT_EXAM_UPDATE);
   const offline = useIsReadOnly();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -25,6 +28,7 @@ export default function BeltExamPublishScreen() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["belt-exams", "publishable"],
     queryFn: () => beltExamApi.list({ page: 0, size: 50 }),
+    enabled: canRead,
   });
 
   const exams = data?.content ?? [];
@@ -64,7 +68,7 @@ export default function BeltExamPublishScreen() {
   return (
     <StackScreenLayout title="Công bố kết quả thi đai">
       <ScrollView contentContainerStyle={styles.container}>
-        {selectedIds.length > 0 ? (
+        {canUpdate && selectedIds.length > 0 ? (
           <Pressable
             disabled={publishBatch.isPending || offline}
             onPress={() => publishBatch.mutate(selectedIds)}
@@ -103,13 +107,15 @@ export default function BeltExamPublishScreen() {
                     {isSelected ? " · [Đã chọn]" : ""}
                   </ThemedText>
                 </Pressable>
-                <Pressable
-                  disabled={publishSingle.isPending || offline}
-                  onPress={() => publishSingle.mutate(exam.beltExamId)}
-                  style={styles.publishBtn}
-                >
-                  <ThemedText style={styles.publishBtnText}>Công bố</ThemedText>
-                </Pressable>
+                {canUpdate ? (
+                  <Pressable
+                    disabled={publishSingle.isPending || offline}
+                    onPress={() => publishSingle.mutate(exam.beltExamId)}
+                    style={styles.publishBtn}
+                  >
+                    <ThemedText style={styles.publishBtnText}>Công bố</ThemedText>
+                  </Pressable>
+                ) : null}
               </View>
             );
           })

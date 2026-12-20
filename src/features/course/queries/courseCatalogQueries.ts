@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
+import { deleteQueryCacheByQueryKey } from '@/infrastructure/query/queryCacheStore';
+import { Permission, useCan } from '@/features/authorization';
 import { useCallback, useMemo } from "react";
 import { useQueryCacheScope } from "@/features/authentication/hooks/useQueryCacheScope";
 import { useCachedQuery } from "@/infrastructure/query/persistedQuery";
@@ -37,6 +39,7 @@ export function useCourseCatalog(
         ? "ACTIVE"
         : undefined;
   const normalizedSearch = search.trim();
+  const canRead = useCan(Permission.COURSE_READ);
   const query = useInfinitePageQuery({
     queryKey: [
       ...courseCatalogKeys.list(),
@@ -50,11 +53,11 @@ export function useCourseCatalog(
         { signal },
       ),
     getItemId: (course) => course.courseId,
-    enabled,
+    enabled: enabled && canRead,
     persistence: {
       policy: "STANDARD",
       scope: cacheScope,
-      level: "tenant",
+      level: "person",
       disabled: Boolean(normalizedSearch),
     },
   });
@@ -76,14 +79,15 @@ export function useCourseCatalog(
   return { ...query, courses, registerCreatedCourse };
 }
 
-export function useCourseDetail(courseId?: string) {
+export function useCourseDetail(courseId?: string, enabled = true) {
   const scope = useQueryCacheScope();
+  const canRead = useCan(Permission.COURSE_READ);
   return useCachedQuery({
     queryKey: courseCatalogKeys.detail(courseId ?? ""),
     queryFn: () => courseApi.get(courseId as string),
-    enabled: Boolean(courseId),
+    enabled: enabled && canRead && Boolean(courseId),
     retry: false,
-    persistence: { policy: "STANDARD", scope, level: "tenant" },
+    persistence: { policy: "STANDARD", scope, level: "person" },
   });
 }
 
@@ -154,6 +158,7 @@ export function useUpdateCourseSchedule() {
                 ? formatPreviousDate(variables.request.effectiveFrom) : item.endDate, successorScheduleId: schedule.courseScheduleId } : item), schedule],
         } : course,
       );
+      await deleteQueryCacheByQueryKey(courseCatalogKeys.list());
       await Promise.all([
         invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
         queryClient.invalidateQueries({
@@ -165,7 +170,7 @@ export function useUpdateCourseSchedule() {
         ['training-plan-registration'], ['student-enrollments'], ['student-enrollment-schedules'],
         ['class-sessions'], ['course-schedule-type-change-policy'],
         ['enrollment-schedule-change-options'], ['student-session-bookings'],
-      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      ].map((queryKey) => invalidateEntity(queryClient, queryKey)));
     },
   });
 }
@@ -199,6 +204,7 @@ export function useAddCourseSchedule() {
           ? { ...course, courseSchedules: [...course.courseSchedules, schedule] }
           : course,
       );
+      await deleteQueryCacheByQueryKey(courseCatalogKeys.list());
       await Promise.all([
         invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
         queryClient.invalidateQueries({
@@ -219,7 +225,7 @@ export function useDeleteCourseSchedule() {
       signal?: AbortSignal;
     }) =>
       courseApi.removeSchedule(courseScheduleId, { signal }),
-    onSuccess: (_result, { courseId, courseScheduleId }) => {
+    onSuccess: async (_result, { courseId, courseScheduleId }) => {
       queryClient.setQueryData<CourseResponse>(courseCatalogKeys.detail(courseId), (course) =>
         course
           ? {
@@ -230,7 +236,7 @@ export function useDeleteCourseSchedule() {
             }
           : course,
       );
-      void invalidateEntity(queryClient, courseCatalogKeys.all);
+      await invalidateEntity(queryClient, courseCatalogKeys.all);
     },
   });
 }

@@ -7,6 +7,7 @@ export type RolePermissionUpdateRequest = RolePermissionCreateRequest;
 
 export interface RolePermissionReplaceRequest {
   permissionCodes: string[];
+  expectedPermissionVersion?: number;
 }
 
 export interface RolePermissionResponse {

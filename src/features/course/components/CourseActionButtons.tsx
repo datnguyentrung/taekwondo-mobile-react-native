@@ -2,6 +2,7 @@ import { Bullhorn, Trash6 } from "reicon-react-native";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { Colors } from "@/theme";
 
 export interface CourseActionButtonsProps {
@@ -46,6 +47,7 @@ export function CourseActionButtons({
   onDeletePress,
   onNotifyPress,
 }: CourseActionButtonsProps) {
+  const isReadOnly = useIsReadOnly();
   const finalPackageTitle = packageTitle ?? registerTitle ?? "Gói học";
   const finalPackageAccessibilityLabel =
     packageAccessibilityLabel ?? registerAccessibilityLabel ?? "Xem gói học";
@@ -55,14 +57,19 @@ export function CourseActionButtons({
   return (
     <FloatingActionBar
       actions={[
-        {
-          label: editTitle,
-          accessibilityLabel: editAccessibilityLabel,
-          variant: "outline",
-          disabled: editDisabled,
-          onPress: onEditPress,
-          flex: 1,
-        },
+        ...(onEditPress
+          ? [
+              {
+                label: editTitle,
+                accessibilityLabel: editAccessibilityLabel,
+                requiresNetwork: true,
+                variant: "outline" as const,
+                disabled: editDisabled || isReadOnly,
+                onPress: onEditPress,
+                flex: 1,
+              },
+            ]
+          : []),
         {
           label: finalPackageTitle,
           accessibilityLabel: finalPackageAccessibilityLabel,
@@ -104,7 +111,7 @@ export function CourseActionButtons({
                 accessibilityLabel: deleteAccessibilityLabel,
                 requiresNetwork: true,
                 variant: "ghost" as const,
-                disabled: deleteDisabled,
+                disabled: deleteDisabled || isReadOnly,
                 onPress: onDeletePress,
                 flex: 0,
                 style: {

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 
+import { authSessionService } from "@/features/authentication/services/authSessionService";
+import { useAuthStore } from "@/features/authentication/store/auth.store";
 import { userRoleApi } from "@/features/roles";
 import type { UserRoleResponse } from "@/features/roles/api/user-role.dto";
 import { userPersonApi } from "@/features/person";
@@ -51,18 +53,19 @@ export function useUsers(params?: Omit<UserListParams, "page" | "size">) {
   });
 }
 
-export function useUser(id?: string) {
+export function useUser(id?: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: userKeys.detail(id ?? ""),
     queryFn: () => userApi.get(id as string),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && (options.enabled ?? true),
   });
 }
 
-export function useUserRoles() {
+export function useUserRoles(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: userKeys.roles,
     queryFn: () => userRoleApi.list({ size: USER_ADMIN_PAGE_SIZE }),
+    enabled: options.enabled ?? true,
   });
 }
 
@@ -76,8 +79,21 @@ export function useReplaceUserRoles(callbacks: {
   return useMutation({
     mutationFn: ({ userId, roleCodes }: ReplaceUserRolesVariables) =>
       userRoleApi.replaceForUser(userId, { roleCodes }),
-    onSuccess: async (data) => {
+    onSuccess: async (data, variables) => {
+      queryClient.setQueryData(userKeys.detail(variables.userId), (prev: UserDetail | undefined) => {
+        if (!prev) return prev;
+        const nextSet = new Set(data.roleCodes);
+        return {
+          ...prev,
+          roles: prev.roles?.filter((role) => nextSet.has(role.code)),
+        };
+      });
       await queryClient.invalidateQueries({ queryKey: userKeys.roles });
+      await queryClient.invalidateQueries({ queryKey: userKeys.detail(variables.userId) });
+      await queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+      if (useAuthStore.getState().user?.userId === variables.userId) {
+        void authSessionService.refreshAccountPermissions({ force: true });
+      }
       await callbacks.onSuccess?.(data);
     },
     onError: callbacks.onError,

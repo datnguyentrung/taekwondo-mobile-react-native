@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { AddCircle, ChevronRight, Users2 } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
 
+import { Permission, useCan } from "@/features/authorization";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -23,6 +24,8 @@ import { useMarketingStore } from "../store/marketing.store";
 
 export function MarketingGroupsScreen() {
   const router = useRouter();
+  const canReadTeam = useCan(Permission.MARKETING_TEAM_READ);
+  const canCreateTeam = useCan(Permission.MARKETING_TEAM_CREATE);
   const groups = useMarketingStore((s) => s.groups);
   const staff = useMarketingStore((s) => s.staff);
   const isLoading = useMarketingStore((s) => s.isLoading);
@@ -30,8 +33,8 @@ export function MarketingGroupsScreen() {
   const createGroup = useMarketingStore((s) => s.createGroup);
 
   useEffect(() => {
-    void fetchGroups();
-  }, [fetchGroups]);
+    if (canReadTeam) void fetchGroups();
+  }, [canReadTeam, fetchGroups]);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
@@ -50,14 +53,19 @@ export function MarketingGroupsScreen() {
     <StackScreenLayout
       title="Nhóm Marketing"
       refreshing={isLoading}
-      onRefresh={fetchGroups}
+      onRefresh={() => (canReadTeam ? fetchGroups() : Promise.resolve())}
       rightActions={[
-        <HeaderActionButton
-          key="create-group"
-          icon={<AddCircle />}
-          label="Tạo nhóm Marketing"
-          onPress={() => setCreateOpen(true)}
-        />,
+        ...(canCreateTeam
+          ? [
+              <HeaderActionButton
+                key="create-group"
+                requiresNetwork
+                icon={<AddCircle />}
+                label="Tạo nhóm Marketing"
+                onPress={() => setCreateOpen(true)}
+              />,
+            ]
+          : []),
         <DefaultHeaderActions key="default-header-actions" />,
       ]}
       contentContainerStyle={styles.scrollContent}

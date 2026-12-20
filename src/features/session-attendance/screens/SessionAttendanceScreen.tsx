@@ -169,19 +169,21 @@ export function SessionAttendanceScreen({
       }
       rightActions={
         <>
-          <HeaderActionButton
-            icon={<FaceScanSquare />}
-            label="Quét khuôn mặt"
-            onPress={() =>
-              router.navigate({
-                pathname: "/check-in",
-                params: classSessionId
-                  ? { returnToClassSessionId: classSessionId }
-                  : undefined,
-              })
-            }
-            testID="session-attendance-face-scan-button"
-          />
+          {canCreate ? (
+            <HeaderActionButton
+              icon={<FaceScanSquare />}
+              label="Quét khuôn mặt"
+              onPress={() =>
+                router.navigate({
+                  pathname: "/check-in",
+                  params: classSessionId
+                    ? { returnToClassSessionId: classSessionId }
+                    : undefined,
+                })
+              }
+              testID="session-attendance-face-scan-button"
+            />
+          ) : null}
           <DefaultHeaderActions />
         </>
       }

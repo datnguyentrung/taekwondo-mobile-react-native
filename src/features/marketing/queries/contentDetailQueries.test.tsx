@@ -8,7 +8,7 @@ const mockCacheContent = jest.fn();
 jest.mock('../api/marketing.api', () => ({ marketingApi: { getContentById: jest.fn(), getContentHistory: jest.fn(), syncContent: jest.fn() } }));
 jest.mock('../store/marketing.store', () => ({ useMarketingStore: { getState: () => ({ cacheContent: mockCacheContent }) } }));
 jest.mock('@/features/authentication/store/auth.store', () => {
-  const state = { activeTenant: { tenantId: 'tenant' }, user: { userId: 'actor' } };
+  const state = { activeTenant: { tenantId: 'tenant' }, user: { userId: 'actor', permissions: ['MARKETING_CONTENT_READ'] } };
   return { useAuthStore: Object.assign((select: (value: typeof state) => unknown) => select(state), { getState: () => state }) };
 });
 const dto = { marketingContentId: 'post', syncStatus: 'SUCCESS', viewCount: null, likeCount: 0, commentCount: 3, shareCount: null, contentType: 'ARTICLE', serverTime: '2026-12-08T11:30:00+07:00', nextManualSyncAt: null };

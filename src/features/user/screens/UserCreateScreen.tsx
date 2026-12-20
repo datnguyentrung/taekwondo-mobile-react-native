@@ -1,12 +1,14 @@
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { useRouter, type Href } from "expo-router";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import type { RelationshipType } from "@/features/authentication/domain/auth.types";
+import { Permission, useCan } from "@/features/authorization";
 import { relationshipLabel } from "@/features/person/domain/personViewModel";
 import { usePeople } from "@/features/person/queries/personQueries";
 import { useRoles } from "@/features/roles/queries/roleQueries";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
@@ -24,14 +26,36 @@ import { useCreateUser } from "../queries/userQueries";
 
 import { userRelationships } from "./userAdministrationShared";
 
+function PeopleQueryBridge({
+  search,
+  onState,
+}: {
+  search?: string;
+  onState: (state: {
+    data: ReturnType<typeof usePeople>["data"];
+    isPending: boolean;
+  }) => void;
+}) {
+  const query = usePeople({ search });
+  useEffect(() => {
+    onState({ data: query.data, isPending: query.isPending });
+  }, [onState, query.data, query.isPending]);
+  return null;
+}
+
 export function UserCreateScreen() {
   const router = useRouter();
+  const canReadPeople = useCan(Permission.PERSON_READ);
+  const canReadRoles = useCan(Permission.ROLE_READ);
+  const canCreateUser = useCan(Permission.USER_CREATE);
+  const isReadOnly = useIsReadOnly();
   const [personSearch, setPersonSearch] = useState("");
   const debouncedPersonSearch = useDebounce(personSearch, 300);
-  const people = usePeople({
-    search: debouncedPersonSearch.trim() || undefined,
-  });
-  const roles = useRoles();
+  const [people, setPeople] = useState<{
+    data: ReturnType<typeof usePeople>["data"];
+    isPending: boolean;
+  }>({ data: undefined, isPending: false });
+  const roles = useRoles({ enabled: canReadRoles });
   const toast = useToast();
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -63,11 +87,23 @@ export function UserCreateScreen() {
         ? current.filter((item) => item !== code)
         : [...current, code],
     );
+  const debouncedSearchTerm = useMemo(
+    () => debouncedPersonSearch.trim() || undefined,
+    [debouncedPersonSearch],
+  );
   const valid =
-    phone.trim().length >= 9 && password.length >= 6 && Boolean(personId);
+    canCreateUser &&
+    !isReadOnly &&
+    phone.trim().length >= 9 &&
+    password.length >= 6 &&
+    Boolean(personId);
 
   return (
-    <StackScreenLayout title="Tạo người dùng">
+    <>
+      {canReadPeople ? (
+        <PeopleQueryBridge search={debouncedSearchTerm} onState={setPeople} />
+      ) : null}
+      <StackScreenLayout title="Tạo người dùng">
       <View style={styles.content}>
         <AdminField
           label="Số điện thoại"
@@ -171,6 +207,7 @@ export function UserCreateScreen() {
         />
       </View>
     </StackScreenLayout>
+    </>
   );
 }
 

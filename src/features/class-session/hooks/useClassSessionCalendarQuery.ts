@@ -2,7 +2,6 @@ import {
   selectCurrentContextType,
   selectCurrentPersonId,
   selectCurrentUserId,
-  type SystemRole,
   useAuthStore,
 } from '@/features/authentication';
 import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
@@ -12,10 +11,11 @@ import { selectCurrentTenantId } from '@/features/authentication/store/auth.stor
 import {
   canAny,
   Permission,
+  type PermissionSource,
   type PermissionValue,
+  useCan,
   usePermissions,
 } from '@/features/authorization';
-import { useQuery } from '@tanstack/react-query';
 import { classSessionApi } from '../api/classSessionApi';
 import type { ClassSessionCalendarParams } from '../api/class-session.dto';
 
@@ -32,16 +32,12 @@ const OPERATIONAL_CALENDAR_PERMISSIONS: readonly PermissionValue[] = [
 
 export function shouldUsePersonalTimetable(
   relationshipType: RelationshipType | null,
-  roles?: readonly SystemRole[],
-  permissions?: readonly PermissionValue[],
+  permissions?: PermissionSource,
 ): boolean {
   if (relationshipType === 'GUARDIAN') {
     return true;
   }
   if (relationshipType === 'MANAGER') {
-    return false;
-  }
-  if (roles?.some((role) => role === 'SUPER_ADMIN' || role === 'SYSTEM_ADMIN')) {
     return false;
   }
   if (canAny(permissions, OPERATIONAL_CALENDAR_PERMISSIONS)) {
@@ -55,9 +51,9 @@ export function useClassSessionCalendarQuery(params: ClassSessionCalendarParams,
   const contextType = useAuthStore(selectCurrentContextType);
   const userId = useAuthStore(selectCurrentUserId);
   const tenantId = useAuthStore(selectCurrentTenantId);
-  const roles = useAuthStore((state) => state.user?.roles);
   const permissions = usePermissions();
-  const personal = shouldUsePersonalTimetable(contextType, roles, permissions);
+  const canRead = useCan(Permission.CLASS_SESSION_READ);
+  const personal = shouldUsePersonalTimetable(contextType, permissions);
 
   return useCachedQuery({
     persistence: useQueryPersistence('SHORT', 'person'),
@@ -72,7 +68,7 @@ export function useClassSessionCalendarQuery(params: ClassSessionCalendarParams,
       params.toDate,
     ],
     queryFn: () => classSessionApi.getCalendar(params, personal),
-    enabled: Boolean(tenantId && (!personal || personId) && params.fromDate && params.toDate && enabled),
+    enabled: Boolean(tenantId && (!personal || personId) && params.fromDate && params.toDate && enabled && canRead),
     staleTime: 60 * 1000,
   });
 }

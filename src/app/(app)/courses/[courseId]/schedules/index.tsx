@@ -1,7 +1,9 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
 
+import { Permission } from "@/features/authorization";
 import type { CourseScheduleView } from "@/features/course/domain/course.types";
 import { CourseScheduleListScreen } from "@/features/course/screens/CourseScheduleListScreen";
+import { RequireAnyPermission } from "@/routes/navigation/RequireAnyPermission";
 
 export default function CourseScheduleListRoute() {
   const params = useLocalSearchParams<{ courseId?: string; sessionType?: string; notify?: string }>();
@@ -12,5 +14,17 @@ export default function CourseScheduleListRoute() {
     rawSessionType === "REQUIRED" || rawSessionType === "STANDARD"
       ? rawSessionType
       : undefined;
-  return courseId ? <CourseScheduleListScreen courseId={courseId} sessionType={sessionType} notifyMode={notifyParam === "1"} /> : <Redirect href="/courses" />;
+  return courseId ? (
+    <RequireAnyPermission
+      permissions={[Permission.COURSE_READ, Permission.CLASS_SCHEDULE_READ]}
+    >
+      <CourseScheduleListScreen
+        courseId={courseId}
+        sessionType={sessionType}
+        notifyMode={notifyParam === "1"}
+      />
+    </RequireAnyPermission>
+  ) : (
+    <Redirect href="/courses" />
+  );
 }

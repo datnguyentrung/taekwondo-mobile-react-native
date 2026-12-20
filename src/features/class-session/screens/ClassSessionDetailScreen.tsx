@@ -84,8 +84,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
 
   const session = sessionQuery.data;
   const view = useMemo(() => (session ? buildSessionDetailView(session) : null), [session]);
-  const access = getSessionDetailAccess(permissions);
-  const canDelete = Boolean(permissions?.includes(Permission.CLASS_SESSION_DELETE));
+  const access = getSessionDetailAccess(permissions, session?.capabilities, session?.status);
   const announcementTargets = useMemo(
     () =>
       session && classSessionId
@@ -150,7 +149,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
         },
       });
     }
-    if (canDelete && session?.status !== "CANCELLED") {
+    if (access.canCancel) {
       items.push({
         key: "pause",
         label: "",
@@ -164,7 +163,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
       });
     }
     return items;
-  }, [access.canEvaluate, access.canRequestLeave, canAnnounce, announceOpen, canDelete, classSessionId, personId, router, session, toast]);
+  }, [access.canCancel, access.canEvaluate, access.canRequestLeave, canAnnounce, announceOpen, classSessionId, personId, router, session, toast]);
 
   const handleCancel = () => {
     if (!classSessionId) return;
@@ -260,7 +259,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
         onConfirm={handleDelete}
       />
     </StackScreenLayout>
-    {session && (canDelete || canAnnounce) ? (
+    {session && (access.canDelete || canAnnounce) ? (
       <FloatingActionButton
         accessibilityLabel="Thao tác buổi tập"
         icon={
@@ -282,7 +281,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
                 },
               ]
             : []),
-          ...(canDelete
+          ...(access.canDelete
             ? [
                 {
                   id: "delete",

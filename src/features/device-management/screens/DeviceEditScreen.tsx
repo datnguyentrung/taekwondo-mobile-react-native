@@ -3,7 +3,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { Permission, useCan } from '@/features/authorization';
 import { branchApi } from '@/features/branch/api/branchApi';
+import { useIsReadOnly } from '@/infrastructure/query/connectivity';
 import StackScreenLayout from '@/routes/navigation/layouts/StackScreenLayout';
 import { CancellableLoadingOverlay } from '@/shared/ui/CancellableLoadingOverlay';
 import { ConfirmationDialog } from '@/shared/ui/ConfirmationDialog';
@@ -18,10 +20,14 @@ import type { ManagedDevice } from '../domain/device.types';
 
 export function DeviceEditScreen() {
   const { deviceId } = useLocalSearchParams<{ deviceId: string }>();
+  const canRead = useCan(Permission.DEVICE_READ);
+  const canReadBranch = useCan(Permission.BRANCH_READ);
+  const canUpdate = useCan(Permission.DEVICE_UPDATE);
+  const isReadOnly = useIsReadOnly();
   const toast = useToast(); const client = useQueryClient();
-  const device = useQuery({ queryKey: ['managed-device', deviceId], queryFn: () => deviceApi.get(deviceId), enabled: Boolean(deviceId), staleTime: 30_000 });
-  const devices = useQuery({ queryKey: ['managed-devices'], queryFn: deviceApi.list, staleTime: 30_000 });
-  const branches = useQuery({ queryKey: ['branches', 'device-edit'], queryFn: () => branchApi.list({ size: 100 }) });
+  const device = useQuery({ queryKey: ['managed-device', deviceId], queryFn: () => deviceApi.get(deviceId), enabled: Boolean(deviceId) && canRead, staleTime: 30_000 });
+  const devices = useQuery({ queryKey: ['managed-devices'], queryFn: deviceApi.list, enabled: canRead, staleTime: 30_000 });
+  const branches = useQuery({ queryKey: ['branches', 'device-edit'], queryFn: () => branchApi.list({ size: 100 }), enabled: canReadBranch });
   const [draft, setDraft] = useState({ displayName: '', branchId: '', groupCode: '', areaLabel: '', locationLabel: '', fogGatewayId: '', pairedKioskId: '' });
   const [confirmLock, setConfirmLock] = useState(false);
   useEffect(() => { if (device.data) setDraft({ displayName: device.data.displayName, branchId: device.data.branchId?.toString() ?? '', groupCode: device.data.groupCode ?? '', areaLabel: device.data.areaLabel ?? '', locationLabel: device.data.locationLabel ?? '', fogGatewayId: device.data.fogGatewayId ?? '', pairedKioskId: device.data.pairedKioskId ?? '' }); }, [device.data]);
@@ -35,7 +41,7 @@ export function DeviceEditScreen() {
   if (device.isLoading) return <StackScreenLayout title="Chỉnh sửa thiết bị"><View style={styles.state}><DeviceDetailSkeleton /></View></StackScreenLayout>;
   if (!current) return <StackScreenLayout title="Chỉnh sửa thiết bị"><View style={styles.state}><ThemedText>Không tìm thấy thiết bị.</ThemedText></View></StackScreenLayout>;
   const target = current.lifecycleStatus === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
-  return <StackScreenLayout title="Chỉnh sửa thiết bị" floatingContent={<FloatingActionBar actions={[{ key: 'lock', label: target === 'SUSPENDED' ? 'Khóa' : 'Mở khóa', variant: 'outline', onPress: () => setConfirmLock(true) }, { key: 'save', label: 'Lưu thay đổi', disabled: !valid || save.isPending, loading: save.isPending, onPress: () => save.mutate() }]} />}>
+  return <StackScreenLayout title="Chỉnh sửa thiết bị" floatingContent={canUpdate ? <FloatingActionBar actions={[{ key: 'lock', label: target === 'SUSPENDED' ? 'Khóa' : 'Mở khóa', variant: 'outline', requiresNetwork: true, disabled: isReadOnly, onPress: () => setConfirmLock(true) }, { key: 'save', label: 'Lưu thay đổi', requiresNetwork: true, disabled: isReadOnly || !valid || save.isPending, loading: save.isPending, onPress: () => save.mutate() }]} /> : undefined}>
     <View style={styles.page}>
       <ThemedText type="bodySmall" style={styles.muted}>{current.deviceCode} · {current.deviceType}. Mã và loại thiết bị không thể thay đổi.</ThemedText>
       <Field label="Tên thiết bị" value={draft.displayName} onChangeText={(value) => setDraft({ ...draft, displayName: value })} />

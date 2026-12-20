@@ -35,4 +35,13 @@ describe('access helpers', () => {
     ).toBe(false);
     expect(canAll([], [])).toBe(true);
   });
+
+  it('supports ReadonlySet for O(1) lookups', () => {
+    const permSet = new Set([Permission.COURSE_READ, Permission.BRANCH_READ]);
+    expect(hasPermission(permSet, Permission.COURSE_READ)).toBe(true);
+    expect(hasPermission(permSet, Permission.COURSE_DELETE)).toBe(false);
+    expect(canAny(permSet, [Permission.COURSE_DELETE, Permission.BRANCH_READ])).toBe(true);
+    expect(canAll(permSet, [Permission.COURSE_READ, Permission.BRANCH_READ])).toBe(true);
+    expect(canAll(permSet, [Permission.COURSE_READ, Permission.COURSE_DELETE])).toBe(false);
+  });
 });

@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { authSessionService } from "@/features/authentication/services/authSessionService";
+import { useAuthStore } from "@/features/authentication/store/auth.store";
+import type { RolePermissionResponse } from "../api/role-permission.dto";
 import type { RoleCreateRequest, RoleResponse, RoleUpdateRequest } from "../api/role.dto";
 import { roleApi } from "../api/roleApi";
 import { rolePermissionApi } from "../api/rolePermissionApi";
@@ -19,26 +22,28 @@ export const roleKeys = {
   permissions: ["roles", "permissions"] as const,
 };
 
-export function useRoles() {
+export function useRoles(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: roleKeys.list(),
     queryFn: () =>
       roleApi.list({ size: ROLE_ADMIN_PAGE_SIZE, sort: "name,asc" }),
+    enabled: options.enabled ?? true,
   });
 }
 
-export function useRole(code?: string) {
+export function useRole(code?: string, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: roleKeys.detail(code ?? ""),
     queryFn: () => roleApi.get(code as string),
-    enabled: Boolean(code),
+    enabled: Boolean(code) && (options.enabled ?? true),
   });
 }
 
-export function useRolePermissions() {
+export function useRolePermissions(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: roleKeys.permissions,
     queryFn: () => rolePermissionApi.list({ size: ROLE_ADMIN_PAGE_SIZE }),
+    enabled: options.enabled ?? true,
   });
 }
 
@@ -102,17 +107,43 @@ export function useDeleteRole(
 type ReplaceRolePermissionsVariables = {
   roleCode: string;
   permissionCodes: string[];
+  expectedPermissionVersion?: number;
 };
 
 export function useReplaceRolePermissions(
-  callbacks: MutationCallbacks<unknown, ReplaceRolePermissionsVariables> = {},
+  callbacks: MutationCallbacks<RolePermissionResponse, ReplaceRolePermissionsVariables> = {},
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ roleCode, permissionCodes }: ReplaceRolePermissionsVariables) =>
-      rolePermissionApi.replaceForRole(roleCode, { permissionCodes }),
+    mutationFn: ({
+      roleCode,
+      permissionCodes,
+      expectedPermissionVersion,
+    }: ReplaceRolePermissionsVariables) =>
+      rolePermissionApi.replaceForRole(roleCode, {
+        permissionCodes,
+        ...(expectedPermissionVersion !== undefined
+          ? { expectedPermissionVersion }
+          : {}),
+      }),
     onSuccess: async (data, variables) => {
+      queryClient.setQueryData<RoleResponse | undefined>(
+        roleKeys.detail(variables.roleCode),
+        (prev) => {
+          if (!prev) return prev;
+          const nextCodes = new Set(data.permissionCodes);
+          return {
+            ...prev,
+            permissionVersion: data.permissionVersion,
+            permissions: prev.permissions?.filter((p) => nextCodes.has(p.code)),
+          };
+        },
+      );
       await queryClient.invalidateQueries({ queryKey: roleKeys.all });
+      const currentRoles = useAuthStore.getState().user?.roles ?? [];
+      if (currentRoles.includes(variables.roleCode as never)) {
+        void authSessionService.refreshAccountPermissions({ force: true });
+      }
       await callbacks.onSuccess?.(data, variables);
     },
     onError: callbacks.onError,

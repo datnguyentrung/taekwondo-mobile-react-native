@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Calendar, Check, Users2 } from "reicon-react-native";
 
+import { Permission, useCan } from "@/features/authorization";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
@@ -30,6 +32,8 @@ const QUICK_SCHEDULE_PRESETS = [
 ];
 
 export function LeadDetailScreen({ leadId }: { leadId: string }) {
+  const canUpdateLead = useCan(Permission.LEAD_UPDATE);
+  const isReadOnly = useIsReadOnly();
   const leads = useMarketingStore((s) => s.leads);
   const staff = useMarketingStore((s) => s.staff);
   const reassignLead = useMarketingStore((s) => s.reassignLead);
@@ -64,29 +68,35 @@ export function LeadDetailScreen({ leadId }: { leadId: string }) {
       title="Chi tiết ghi danh"
       contentContainerStyle={styles.scrollContent}
       floatingContent={
-        <FloatingActionBar
-          actions={[
-            {
-              label: "Đổi người phụ trách",
-              variant: "outline",
-              icon: <AppIcon icon={<Users2 />} size={18} color={Colors.light.text} />,
-              onPress: () => setReassignOpen(true),
-              style: styles.outlineActionBtn,
-              textStyle: styles.outlineActionText,
-            },
-            {
-              label: "Đặt lịch chăm sóc",
-              variant: "outline",
-              icon: <AppIcon icon={<Calendar />} size={18} color={Colors.light.text} />,
-              onPress: () => {
-                setCustomSchedule(lead.nextCareAt);
-                setScheduleOpen(true);
+        canUpdateLead ? (
+          <FloatingActionBar
+            actions={[
+              {
+                label: "Đổi người phụ trách",
+                requiresNetwork: true,
+                disabled: isReadOnly,
+                variant: "outline",
+                icon: <AppIcon icon={<Users2 />} size={18} color={Colors.light.text} />,
+                onPress: () => setReassignOpen(true),
+                style: styles.outlineActionBtn,
+                textStyle: styles.outlineActionText,
               },
-              style: styles.outlineActionBtn,
-              textStyle: styles.outlineActionText,
-            },
-          ]}
-        />
+              {
+                label: "Đặt lịch chăm sóc",
+                requiresNetwork: true,
+                disabled: isReadOnly,
+                variant: "outline",
+                icon: <AppIcon icon={<Calendar />} size={18} color={Colors.light.text} />,
+                onPress: () => {
+                  setCustomSchedule(lead.nextCareAt);
+                  setScheduleOpen(true);
+                },
+                style: styles.outlineActionBtn,
+                textStyle: styles.outlineActionText,
+              },
+            ]}
+          />
+        ) : undefined
       }
     >
       {/* Header profile */}

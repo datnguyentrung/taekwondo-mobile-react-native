@@ -1,5 +1,6 @@
 import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { AdminButton } from "@/shared/ui/admin/AdministrationPrimitives";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Image, Linking, Pressable, StyleSheet, View } from "react-native";
@@ -38,6 +39,8 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
   const updateMutation = useUpdateMarketingContent();
   const deleteMutation = useDeleteMarketingContent();
   const allowed = useCan(Permission.MARKETING_CONTENT_SYNC_UPDATE);
+  const canUpdateContent = useCan(Permission.MARKETING_CONTENT_UPDATE);
+  const isReadOnly = useIsReadOnly();
   const [syncFeedback, setSyncFeedback] = useState<{ text: string; contentId: string; status?: string } | null>(null);
   const [imageAspectRatio, setImageAspectRatio] = useState<number | null>(null);
   const [editSheetOpen, setEditSheetOpen] = useState(false);
@@ -108,13 +111,19 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
       floatingContent={
         <FloatingActionBar
           actions={[
-            {
-              key: "edit",
-              label: "Chỉnh sửa",
-              variant: "outline",
-              flex: 1,
-              onPress: () => setEditSheetOpen(true),
-            },
+            ...(canUpdateContent
+              ? [
+                  {
+                    key: "edit",
+                    label: "Chỉnh sửa",
+                    requiresNetwork: true,
+                    disabled: isReadOnly,
+                    variant: "outline" as const,
+                    flex: 1,
+                    onPress: () => setEditSheetOpen(true),
+                  },
+                ]
+              : []),
             {
               key: "open-original",
               label: "Xem bài đăng gốc",
@@ -135,29 +144,34 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
                 }
               },
             },
-            {
-              key: "delete",
-              label: "",
-              accessibilityLabel: "Xóa nội dung",
-              requiresNetwork: true,
-              variant: "ghost",
-              flex: 0,
-              icon: (
-                <AppIcon
-                  icon={<Trash6 />}
-                  size={30}
-                  color={Colors.light.error}
-                />
-              ),
-              style: {
-                width: 44,
-                minWidth: 44,
-                paddingHorizontal: 0,
-                backgroundColor: "transparent",
-                borderWidth: 0,
-              },
-              onPress: () => setDeleteDialogOpen(true),
-            },
+            ...(canUpdateContent
+              ? [
+                  {
+                    key: "delete",
+                    label: "",
+                    accessibilityLabel: "Xóa nội dung",
+                    requiresNetwork: true,
+                    disabled: isReadOnly,
+                    variant: "ghost" as const,
+                    flex: 0,
+                    icon: (
+                      <AppIcon
+                        icon={<Trash6 />}
+                        size={30}
+                        color={Colors.light.error}
+                      />
+                    ),
+                    style: {
+                      width: 44,
+                      minWidth: 44,
+                      paddingHorizontal: 0,
+                      backgroundColor: "transparent",
+                      borderWidth: 0,
+                    },
+                    onPress: () => setDeleteDialogOpen(true),
+                  },
+                ]
+              : []),
           ]}
         />
       }

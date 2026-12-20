@@ -14,6 +14,8 @@ import {
 } from "reicon-react-native";
 
 import { useAuthStore } from "@/features/authentication/store/auth.store";
+import { Permission, useCan } from "@/features/authorization";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import {
   WeekdayCode,
   WeekdayLabel,
@@ -124,7 +126,9 @@ export function TrainingPlanRegistrationScreen({
   const router = useRouter();
   const toast = useToast();
   const context = useAuthStore((state) => state.activeContext);
-  const user = useAuthStore((state) => state.user);
+  const canReadPerson = useCan(Permission.PERSON_READ);
+  const canCreateCoursePurchase = useCan(Permission.COURSE_PURCHASE_CREATE);
+  const isReadOnly = useIsReadOnly();
   // Auth store is hydrated from Secure Storage. Reuse only a complete,
   // matching profile; never substitute it for a different routed student.
   const hasCompleteContext = Boolean(
@@ -138,14 +142,7 @@ export function TrainingPlanRegistrationScreen({
   const routedStudentQuery = usePerson(
     canReuseContext ? undefined : studentCode ?? context?.personId,
   );
-  const canChooseStudent = Boolean(
-    user?.roles.some(
-      (role) =>
-        role === "SUPER_ADMIN" ||
-        role === "SYSTEM_ADMIN" ||
-        role === "ROLE_MANAGER_SENIOR",
-    ),
-  );
+  const canChooseStudent = canReadPerson && canCreateCoursePurchase;
   const contextStudent = useMemo<Student | undefined>(
     () =>
       context?.personId
@@ -265,7 +262,9 @@ export function TrainingPlanRegistrationScreen({
       "Không thể kiểm tra số dư ví. Vui lòng thử lại."
     : null;
   const canConfirm = Boolean(
-    selectedStudent &&
+    canCreateCoursePurchase &&
+      !isReadOnly &&
+      selectedStudent &&
       selectedPlan &&
       options.data &&
       validRecurring &&
@@ -314,7 +313,16 @@ export function TrainingPlanRegistrationScreen({
     }));
   };
   const submit = () => {
-    if (!selectedStudent || !selectedPlan || !options.data || !validRecurring) return;
+    if (
+      !canCreateCoursePurchase ||
+      isReadOnly ||
+      !selectedStudent ||
+      !selectedPlan ||
+      !options.data ||
+      !validRecurring
+    ) {
+      return;
+    }
     const abortController = new AbortController();
     purchaseAbortController.current = abortController;
     setConfirmingPayment(false);

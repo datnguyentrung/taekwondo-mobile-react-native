@@ -21,6 +21,7 @@ export default function RootIndex() {
       return <SessionRecoveryScreen />;
     case 'anonymous':
       return <Redirect href="/(auth)/login" />;
+    case 'selecting-tenant':
     case 'selecting-context':
       return <Redirect href="/(context)/select" />;
     case 'authenticated':

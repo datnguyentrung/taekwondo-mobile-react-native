@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Permission, useCan } from "@/features/authorization";
 import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
 import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
 import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
@@ -65,6 +66,7 @@ export function useCourseStaffAssignmentDetail(
 }
 
 export function useStaffAssignmentCandidates(search: string, enabled: boolean) {
+  const canReadPeople = useCan(Permission.PERSON_READ);
   return useQuery({
     queryKey: courseStaffAssignmentKeys.candidates(search),
     queryFn: () =>
@@ -76,7 +78,7 @@ export function useStaffAssignmentCandidates(search: string, enabled: boolean) {
         size: 100,
         sort: "fullName,asc",
       }),
-    enabled,
+    enabled: enabled && canReadPeople,
   });
 }
 

@@ -15,6 +15,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { usePermissions } from "@/features/authorization";
 import {
   FAB_DRAG_DISTANCE,
   useFloatingActionButtonDrag,
@@ -24,8 +25,8 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, effects, radii } from "@/theme";
 
 import {
-  CHATBOT_RADIAL_ACTIONS,
   ChatbotRadialMenu,
+  getVisibleChatbotRadialActions,
   resolveRadialSelection,
 } from "./ChatbotRadialMenu";
 
@@ -59,6 +60,12 @@ export function ChatbotFab({
   const openProgress = useSharedValue(0);
   const selectedIndex = useSharedValue(-1);
   const [menuOpen, setMenuOpen] = useState(false);
+  const permissions = usePermissions();
+  const radialActions = useMemo(
+    () => getVisibleChatbotRadialActions(permissions),
+    [permissions],
+  );
+  const radialActionCount = radialActions.length;
 
   useEffect(() => {
     if (reducedMotion) {
@@ -103,7 +110,7 @@ export function ChatbotFab({
   const handleCommitAction = useCallback(
     (index: number) => {
       setMenuOpen(false);
-      const action = CHATBOT_RADIAL_ACTIONS[index];
+      const action = radialActions[index];
       if (!action) return;
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       if (onSelectAction) {
@@ -112,7 +119,7 @@ export function ChatbotFab({
         onPress?.();
       }
     },
-    [onPress, onSelectAction],
+    [onPress, onSelectAction, radialActions],
   );
 
   const gesture = useMemo(() => {
@@ -172,6 +179,7 @@ export function ChatbotFab({
         const nextIndex = resolveRadialSelection(
           event.translationX * -menuSide.get(),
           event.translationY * -menuDirection.get(),
+          radialActionCount,
         );
         if (nextIndex !== selectedIndex.get()) {
           selectedIndex.set(nextIndex);
@@ -238,12 +246,14 @@ export function ChatbotFab({
     handleSelectionTick,
     openProgress,
     pressScale,
+    radialActionCount,
     selectedIndex,
   ]);
 
   return (
     <>
       <ChatbotRadialMenu
+        actions={radialActions}
         openProgress={openProgress}
         selectedIndex={selectedIndex}
         isOpen={menuOpen}

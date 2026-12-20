@@ -16,9 +16,9 @@ import {
   VideoPlay,
 } from "reicon-react-native";
 
-import { useAuthStore } from "@/features/authentication/store/auth.store";
 import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
@@ -94,17 +94,14 @@ export function SocialAccountDetailScreen({
   const toast = useToast();
 
   const readable = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
-  const roleAdmin = useAuthStore(
-    (s) =>
-      s.user?.roles.some((r) => r === "SUPER_ADMIN" || r === "SYSTEM_ADMIN") ??
-      false,
-  );
-  const updatePermission = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_UPDATE);
-  const canManageConnection = roleAdmin && updatePermission;
+  const canManageConnection = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_UPDATE);
+  const canReadContents = useCan(Permission.MARKETING_CONTENT_READ);
+  const canReadTeams = useCan(Permission.MARKETING_TEAM_READ);
+  const isReadOnly = useIsReadOnly();
 
   const accountQuery = useSocialAccountDetail(socialAccountId, readable);
   const trendQuery = useSocialAccountViewsTrend(socialAccountId, readable);
-  const teamsQuery = useMarketingTeamOptions(readable);
+  const teamsQuery = useMarketingTeamOptions(readable && canReadTeams);
   const actions = useSocialAccountActions();
 
   const contents = useMarketingStore((s) => s.contents);
@@ -113,9 +110,9 @@ export function SocialAccountDetailScreen({
   const fetchGroups = useMarketingStore((s) => s.fetchGroups);
 
   useEffect(() => {
-    if (contents.length === 0) void fetchContents();
-    if (groups.length === 0) void fetchGroups();
-  }, [contents.length, fetchContents, fetchGroups, groups.length]);
+    if (canReadContents && contents.length === 0) void fetchContents();
+    if (canReadTeams && groups.length === 0) void fetchGroups();
+  }, [canReadContents, canReadTeams, contents.length, fetchContents, fetchGroups, groups.length]);
 
   const account = accountQuery.data;
 
@@ -204,7 +201,11 @@ export function SocialAccountDetailScreen({
     TIME_PERIOD_OPTIONS.find((o) => o.value === period)?.label ?? "Tuần này";
 
   const handleRefresh = async () => {
-    await Promise.all([accountQuery.refetch(), fetchContents(), fetchGroups()]);
+    await Promise.all([
+      accountQuery.refetch(),
+      canReadContents ? fetchContents() : Promise.resolve(),
+      canReadTeams ? fetchGroups() : Promise.resolve(),
+    ]);
   };
 
   const handleVerifyConnection = async () => {
@@ -422,8 +423,9 @@ export function SocialAccountDetailScreen({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Kiểm tra kết nối"
+              accessibilityState={{ disabled: actions.busy || isReadOnly }}
               hitSlop={8}
-              disabled={actions.busy}
+              disabled={actions.busy || isReadOnly}
               onPress={() => void handleVerifyConnection()}
               style={({ pressed }) => [
                 styles.syncBtn,
@@ -455,6 +457,7 @@ export function SocialAccountDetailScreen({
           </ThemedText>
           {canManageConnection ? (
             <AdminButton
+              requiresNetwork
               label="Kết nối lại"
               variant="primary"
               disabled={actions.busy}
@@ -550,9 +553,12 @@ export function SocialAccountDetailScreen({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Thêm nhóm"
+                accessibilityState={{ disabled: actions.busy || isReadOnly }}
+                disabled={actions.busy || isReadOnly}
                 onPress={() => setAddTeamSheetOpen(true)}
                 style={({ pressed }) => [
                   styles.addTeamBtn,
+                  (actions.busy || isReadOnly) && { opacity: 0.4 },
                   activeEffect(pressed, "pressedScale"),
                 ]}
               >
@@ -598,11 +604,13 @@ export function SocialAccountDetailScreen({
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Gỡ ${team.name}`}
+                      accessibilityState={{ disabled: actions.busy || isReadOnly }}
                       hitSlop={8}
-                      disabled={actions.busy}
+                      disabled={actions.busy || isReadOnly}
                       onPress={() => handleRemoveTeam(team)}
                       style={({ pressed }) => [
                         styles.removeTeamBtn,
+                        (actions.busy || isReadOnly) && { opacity: 0.4 },
                         activeEffect(pressed, "pressed"),
                       ]}
                     >
@@ -691,6 +699,7 @@ export function SocialAccountDetailScreen({
             {canManageConnection ? (
               <View style={styles.configActions}>
                 <AdminButton
+                  requiresNetwork
                   label={isDisconnected ? "Kết nối lại" : "Cập nhật token"}
                   variant="primary"
                   disabled={actions.busy}

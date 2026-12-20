@@ -26,6 +26,7 @@ import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
 import type { CourseRouteProps } from "@/features/student-commerce/types";
 import { asHref } from "@/features/student-commerce/utils/studentCommerceUtils";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { resolveDetailTitle } from "@/routes/navigation/utils/screenTitle";
@@ -68,6 +69,8 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
   const updateSchedule = useUpdateCourseSchedule();
   const deleteSchedule = useDeleteCourseSchedule();
   const canUpdateCourse = useCan(Permission.COURSE_UPDATE);
+  const canDeleteCourse = useCan(Permission.COURSE_DELETE);
+  const isReadOnly = useIsReadOnly();
   const canReadAssignments = useCan(Permission.COURSE_STAFF_ASSIGNMENT_READ);
   const canCreateAssignments = useCan(Permission.COURSE_STAFF_ASSIGNMENT_CREATE);
   const canUpdateAssignments = useCan(Permission.COURSE_STAFF_ASSIGNMENT_UPDATE);
@@ -291,10 +294,15 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
             <CourseActionButtons
             editTitle="Chỉnh sửa"
             editAccessibilityLabel="Chỉnh sửa khóa học"
-            onEditPress={() => {
-              editBaselineRef.current = editInitialData;
-              setIsEditSheetVisible(true);
-            }}
+            editDisabled={isReadOnly}
+            onEditPress={
+              canUpdateCourse
+                ? () => {
+                    editBaselineRef.current = editInitialData;
+                    setIsEditSheetVisible(true);
+                  }
+                : undefined
+            }
             onNotifyPress={
               announcementScopes.length > 0
                 ? () => setIsScopeSheetOpen(true)
@@ -309,8 +317,10 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
                 router.push(asHref(`/courses/${targetId}/packages`));
               }
             }}
-            onDeletePress={() => setIsDeleteDialogOpen(true)}
-            deleteDisabled={isDeleting}
+            onDeletePress={
+              canDeleteCourse ? () => setIsDeleteDialogOpen(true) : undefined
+            }
+            deleteDisabled={isDeleting || isReadOnly}
           />
           </>
         }

@@ -28,6 +28,7 @@ jest.mock('@/infrastructure/query/queryClient', () => ({
 jest.mock('@/infrastructure/query/queryCacheStore', () => ({
   clearQueryCache: jest.fn().mockResolvedValue(undefined),
   deleteQueryCacheByScope: jest.fn().mockResolvedValue(undefined),
+  deleteQueryCacheByPermSigMismatch: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('./authSessionStorageService', () => ({
   authSessionStorageService: {
@@ -41,6 +42,7 @@ jest.mock('../domain/isAccessTokenUsable', () => ({ isAccessTokenUsable: () => t
 
 import {
   clearQueryCache,
+  deleteQueryCacheByPermSigMismatch,
   deleteQueryCacheByScope,
 } from '@/infrastructure/query/queryCacheStore';
 import { queryClient } from '@/infrastructure/query/queryClient';
@@ -124,5 +126,50 @@ describe('session change → SQLite cache cleanup', () => {
     await authSessionService.switchContext({ personId: 'p8' } as never);
     expect(deleteQueryCacheByScope).toHaveBeenCalledWith('t=t1:u=u2:p=p7');
     expect(deleteQueryCacheByScope).not.toHaveBeenCalledWith(expect.stringContaining('u=u1'));
+  });
+
+  it('cancels in-flight queries before clearing caches on logout and switchContext', async () => {
+    (authApi.logout as jest.Mock).mockResolvedValue(undefined);
+    await authSessionService.logout();
+    expect(queryClient.cancelQueries).toHaveBeenCalledTimes(1);
+    expect(queryClient.clear).toHaveBeenCalledTimes(1);
+
+    jest.clearAllMocks();
+    signedInAs('u1', 't1', 'p1');
+    (authApi.switchContext as jest.Mock).mockResolvedValue({
+      ...sessionOf('u1', 't1', 'p2'),
+      accessToken: 'b',
+    });
+    await authSessionService.switchContext({ personId: 'p2' } as never);
+    expect(queryClient.cancelQueries).toHaveBeenCalledTimes(1);
+    expect(queryClient.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears RAM and mismatched SQLite rows only when permissionSignature changes', async () => {
+    useAuthStore.getState().applyResponse(sessionOf('u1', 't1', 'p1') as never, 'a');
+    jest.clearAllMocks();
+
+    // Same permissions -> no cache clear
+    (authApi.getAccount as jest.Mock).mockResolvedValue(sessionOf('u1', 't1', 'p1'));
+    await authSessionService.refreshAccountPermissions({ force: true });
+    expect(queryClient.clear).not.toHaveBeenCalled();
+    expect(deleteQueryCacheByPermSigMismatch).not.toHaveBeenCalled();
+
+    // Changed permissions -> clears RAM & mismatched SQLite rows
+    (authApi.getAccount as jest.Mock).mockResolvedValue({
+      ...sessionOf('u1', 't1', 'p1'),
+      user: { userId: 'u1', permissions: ['COURSE_READ', 'COURSE_CREATE'], roles: [] },
+    });
+    await authSessionService.refreshAccountPermissions({ force: true });
+    expect(queryClient.cancelQueries).toHaveBeenCalledTimes(1);
+    expect(queryClient.clear).toHaveBeenCalledTimes(1);
+    expect(deleteQueryCacheByPermSigMismatch).toHaveBeenCalledTimes(1);
+  });
+
+  it('respects the 5-minute cooldown for background permission sync', async () => {
+    useAuthStore.getState().applyResponse(sessionOf('u1', 't1', 'p1') as never, 'a');
+    (authApi.getAccount as jest.Mock).mockResolvedValue(sessionOf('u1', 't1', 'p1'));
+    await authSessionService.refreshAccountPermissions();
+    expect(authApi.getAccount).not.toHaveBeenCalled();
   });
 });

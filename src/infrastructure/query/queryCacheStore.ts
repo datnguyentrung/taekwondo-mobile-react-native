@@ -23,6 +23,43 @@ type Row = {
 };
 
 const writeChains = new Map<string, Promise<unknown>>();
+let maintenanceChain: Promise<void> = Promise.resolve();
+
+/**
+ * Bumped whenever rows are deleted for a session/scope change. A request that started
+ * before the bump (logout, tenant/person switch) must not write its result afterwards,
+ * otherwise the previous user's data would reappear in SQLite after cleanup.
+ */
+let cacheEpoch = 0;
+export function getCacheEpoch(): number {
+  return cacheEpoch;
+}
+
+function bumpCacheEpoch(reason: string): void {
+  cacheEpoch += 1;
+  if (__DEV__) {
+    console.info('[AUTHZ] cache_epoch_bumped', { cacheEpoch, reason });
+  }
+}
+
+/**
+ * Serializes delete/clear operations against each other and waits for any in-flight
+ * writes to finish before running the DELETE SQL, preventing stale writes from
+ * resurrecting deleted rows.
+ */
+function runSerializedMaintenance(operation: () => Promise<void>): Promise<void> {
+  const next = maintenanceChain
+    .catch(() => undefined)
+    .then(async () => {
+      const pendingWrites = [...writeChains.values()];
+      if (pendingWrites.length > 0) {
+        await Promise.allSettled(pendingWrites);
+      }
+      await operation();
+    });
+  maintenanceChain = next;
+  return next;
+}
 
 function warn(operation: string, error: unknown): void {
   // Never log payloads or keys: they carry tenant/user identifiers.
@@ -81,19 +118,25 @@ export async function readQueryCache<T>(
 }
 
 /** Writes are serialized per key and never move cached_at backwards. */
-export function writeQueryCache<T>(target: QueryCacheTarget, data: T): Promise<void> {
+export function writeQueryCache<T>(
+  target: QueryCacheTarget,
+  data: T,
+  epoch: number = cacheEpoch,
+): Promise<void> {
   const policy = getCachePolicy(target.policy);
-  if (policy.persistTtlMs <= 0) return Promise.resolve();
+  if (policy.persistTtlMs <= 0 || epoch !== cacheEpoch) return Promise.resolve();
 
   const previous = writeChains.get(target.cacheKey) ?? Promise.resolve();
   const next = previous
     .catch(() => undefined)
     .then(async () => {
+      if (epoch !== cacheEpoch) return;
       const payload = JSON.stringify({ v: ENVELOPE_VERSION, data });
       const size = payload.length;
       if (size > MAX_PAYLOAD_BYTES) return;
       const now = Date.now();
       const db = await database();
+      if (epoch !== cacheEpoch) return;
       await db.runAsync(
         `INSERT INTO query_cache(cache_key, scope_key, perm_sig, payload, size_bytes, cached_at, expires_at, policy, last_access)
          VALUES (?,?,?,?,?,?,?,?,?)
@@ -115,54 +158,86 @@ export function writeQueryCache<T>(target: QueryCacheTarget, data: T): Promise<v
 }
 
 /** Deletes every row whose scope equals `scopeKey` or is nested below it (`scopeKey:...`). */
-export async function deleteQueryCacheByScope(scopeKey: string): Promise<void> {
-  try {
-    const db = await database();
-    await db.runAsync(
-      "DELETE FROM query_cache WHERE scope_key = ?1 OR substr(scope_key, 1, length(?1) + 1) = ?1 || ':'",
-      scopeKey,
-    );
-  } catch (error) {
-    warn('deleteByScope', error);
-  }
+export function deleteQueryCacheByScope(scopeKey: string): Promise<void> {
+  bumpCacheEpoch('scope_change');
+  return runSerializedMaintenance(async () => {
+    try {
+      const db = await database();
+      await db.runAsync(
+        "DELETE FROM query_cache WHERE scope_key = ?1 OR substr(scope_key, 1, length(?1) + 1) = ?1 || ':'",
+        scopeKey,
+      );
+    } catch (error) {
+      warn('deleteByScope', error);
+    }
+  });
 }
 
 /** Removes rows whose cache key starts with `keyPrefix` (entity-level invalidation). */
-export async function deleteQueryCacheByKeyPrefix(keyPrefix: string): Promise<void> {
-  try {
-    const db = await database();
-    await db.runAsync(
-      'DELETE FROM query_cache WHERE substr(cache_key, 1, length(?1)) = ?1',
-      keyPrefix,
-    );
-  } catch (error) {
-    warn('deleteByKeyPrefix', error);
-  }
+export function deleteQueryCacheByKeyPrefix(keyPrefix: string): Promise<void> {
+  return runSerializedMaintenance(async () => {
+    try {
+      const db = await database();
+      await db.runAsync(
+        'DELETE FROM query_cache WHERE substr(cache_key, 1, length(?1)) = ?1',
+        keyPrefix,
+      );
+    } catch (error) {
+      warn('deleteByKeyPrefix', error);
+    }
+  });
 }
 
 /**
  * Removes every row whose query key starts with `queryKey` (any scope). Cache keys are
- * `qc1|<scope>|<json(queryKey)>`, so the JSON prefix (without its closing bracket)
- * preceded by `|` identifies the entity without LIKE-escaping problems.
+ * `qc1|<scope>|<json(queryKey)>`, so matching the JSON prefix followed by `,` or `]`
+ * enforces element boundaries (e.g. `["courses"]` never deletes `["courses-archive"]`).
  */
-export async function deleteQueryCacheByQueryKey(queryKey: readonly unknown[]): Promise<void> {
+export function deleteQueryCacheByQueryKey(queryKey: readonly unknown[]): Promise<void> {
   const json = JSON.stringify(queryKey);
-  const needle = `|${json.slice(0, -1)}`;
-  try {
-    const db = await database();
-    await db.runAsync('DELETE FROM query_cache WHERE instr(cache_key, ?) > 0', needle);
-  } catch (error) {
-    warn('deleteByQueryKey', error);
-  }
+  const exactNeedle = `|${json}`;
+  const prefixNeedle = queryKey.length > 0 ? `|${json.slice(0, -1)},` : null;
+  return runSerializedMaintenance(async () => {
+    try {
+      const db = await database();
+      if (prefixNeedle) {
+        await db.runAsync(
+          'DELETE FROM query_cache WHERE instr(cache_key, ?1) > 0 OR instr(cache_key, ?2) > 0',
+          exactNeedle,
+          prefixNeedle,
+        );
+      } else {
+        await db.runAsync('DELETE FROM query_cache WHERE instr(cache_key, ?) > 0', exactNeedle);
+      }
+    } catch (error) {
+      warn('deleteByQueryKey', error);
+    }
+  });
 }
 
-export async function clearQueryCache(): Promise<void> {
-  try {
-    const db = await database();
-    await db.runAsync('DELETE FROM query_cache');
-  } catch (error) {
-    warn('clear', error);
-  }
+/** Deletes rows written under a different permission signature after a permission change. */
+export function deleteQueryCacheByPermSigMismatch(permSig: string): Promise<void> {
+  bumpCacheEpoch('perm_sig_changed');
+  return runSerializedMaintenance(async () => {
+    try {
+      const db = await database();
+      await db.runAsync('DELETE FROM query_cache WHERE perm_sig != ?', permSig);
+    } catch (error) {
+      warn('deleteByPermSigMismatch', error);
+    }
+  });
+}
+
+export function clearQueryCache(): Promise<void> {
+  bumpCacheEpoch('clear');
+  return runSerializedMaintenance(async () => {
+    try {
+      const db = await database();
+      await db.runAsync('DELETE FROM query_cache');
+    } catch (error) {
+      warn('clear', error);
+    }
+  });
 }
 
 /** Removes expired rows, then trims least-recently-used rows past the row/size budget. */

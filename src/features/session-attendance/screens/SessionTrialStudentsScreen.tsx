@@ -82,6 +82,7 @@ export function SessionTrialStudentsScreen({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const canReadTrials = useCan(Permission.TRIAL_REGISTRATION_READ);
   const canCreateTrials = useCan(Permission.TRIAL_REGISTRATION_CREATE);
   const canUpdateTrials = useCan(Permission.TRIAL_REGISTRATION_UPDATE);
   const [updatingTrialId, setUpdatingTrialId] = useState<string | null>(null);
@@ -96,7 +97,7 @@ export function SessionTrialStudentsScreen({
       toDate: session?.sessionDate,
       size: 100,
     },
-    Boolean(session?.course.courseId && session?.sessionDate),
+    Boolean(canReadTrials && session?.course.courseId && session?.sessionDate),
   );
   const updateTrialMutation = useUpdateTrialRegistrationMutation();
 

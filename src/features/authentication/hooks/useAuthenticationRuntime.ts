@@ -9,7 +9,8 @@ import {
   type PushTapData,
 } from '@/features/notification/navigation/pushNavigation';
 import { useNotificationStore } from '@/features/notification/store/notification.store';
-import { useConnectivity } from '@/infrastructure/query/connectivity';
+import { connectivity, useConnectivity } from '@/infrastructure/query/connectivity';
+import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
 import { notificationService } from '@/infrastructure/notifications/notificationService';
 
 import { authSessionService } from '../services/authSessionService';
@@ -80,7 +81,7 @@ export function useAuthenticationRuntime(): void {
         }
         void notificationService.presentForegroundNotification(message);
         useNotificationStore.getState().incrementUnread();
-        void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        void invalidateEntity(queryClient, ['notifications']);
       });
 
     return () => {
@@ -125,6 +126,9 @@ export function useAuthenticationRuntime(): void {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void authSessionService.syncFcm().catch(() => undefined);
+        if (connectivity.getSnapshot().deviceOnline) {
+          void authSessionService.refreshAccountPermissions().catch(() => undefined);
+        }
       }
     });
     return () => subscription.remove();

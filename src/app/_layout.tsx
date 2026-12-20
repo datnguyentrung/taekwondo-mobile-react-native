@@ -35,7 +35,7 @@ function AuthRouter() {
   const authenticatedHome =
     status === 'anonymous'
       ? '/(auth)/login'
-      : status === 'selecting-context'
+      : status === 'selecting-tenant' || status === 'selecting-context'
         ? '/(context)/select'
         : '/(app)/(tabs)';
 
@@ -47,14 +47,18 @@ function AuthRouter() {
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
       <Stack.Protected
-        guard={status === 'selecting-context' || status === 'authenticated'}
+        guard={
+          status === 'selecting-tenant' ||
+          status === 'selecting-context' ||
+          status === 'authenticated'
+        }
         redirectTo={authenticatedHome}>
         <Stack.Screen name="(context)" />
       </Stack.Protected>
       <Stack.Protected guard={status === 'authenticated'} redirectTo={authenticatedHome}>
         <Stack.Screen name="(app)" />
+        <Stack.Screen name="(sparring)" />
       </Stack.Protected>
-      <Stack.Screen name="(sparring)" />
     </Stack>
     </ConnectivityBannerHost>
   );

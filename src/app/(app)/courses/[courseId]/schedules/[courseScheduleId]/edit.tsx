@@ -1,6 +1,8 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
 
+import { Permission } from "@/features/authorization";
 import { CourseScheduleEditScreen } from "@/features/course/screens/CourseScheduleEditScreen";
+import { RequireAnyPermission } from "@/routes/navigation/RequireAnyPermission";
 
 export default function CourseScheduleEditRoute() {
   const params = useLocalSearchParams<{
@@ -15,10 +17,14 @@ export default function CourseScheduleEditRoute() {
     : params.courseScheduleId;
 
   return courseId && courseScheduleId ? (
-    <CourseScheduleEditScreen
-      courseId={courseId}
-      courseScheduleId={courseScheduleId}
-    />
+    <RequireAnyPermission
+      permissions={[Permission.COURSE_UPDATE, Permission.CLASS_SCHEDULE_UPDATE]}
+    >
+      <CourseScheduleEditScreen
+        courseId={courseId}
+        courseScheduleId={courseScheduleId}
+      />
+    </RequireAnyPermission>
   ) : (
     <Redirect href="/courses" />
   );

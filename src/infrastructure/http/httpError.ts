@@ -40,6 +40,9 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
       return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
     }
     if (status === 403) {
+      if (code === 'LEAVE_REQUEST_REVIEW_ADMIN_REQUIRED') {
+        return 'Quyền truy cập hoặc phân công lớp của bạn đã thay đổi.';
+      }
       return 'Bạn không có quyền thực hiện thao tác này.';
     }
     if (status === 404) {

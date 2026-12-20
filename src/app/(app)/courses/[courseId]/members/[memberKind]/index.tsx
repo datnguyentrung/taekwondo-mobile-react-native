@@ -1,9 +1,11 @@
 import { Redirect, useLocalSearchParams } from "expo-router";
 
+import { Permission } from "@/features/authorization";
 import {
   CourseMemberRosterScreen,
   isCourseMemberKind,
 } from "@/features/course-member-roster";
+import { RequireAnyPermission } from "@/routes/navigation/RequireAnyPermission";
 
 export default function CourseMemberRosterRoute() {
   const params = useLocalSearchParams<{ courseId?: string; memberKind?: string }>();
@@ -14,5 +16,14 @@ export default function CourseMemberRosterRoute() {
     return <Redirect href="/courses" />;
   }
 
-  return <CourseMemberRosterScreen courseId={courseId} memberKind={memberKind} />;
+  return (
+    <RequireAnyPermission
+      permissions={[
+        Permission.STUDENT_ENROLLMENT_READ,
+        Permission.COURSE_STAFF_ASSIGNMENT_READ,
+      ]}
+    >
+      <CourseMemberRosterScreen courseId={courseId} memberKind={memberKind} />
+    </RequireAnyPermission>
+  );
 }

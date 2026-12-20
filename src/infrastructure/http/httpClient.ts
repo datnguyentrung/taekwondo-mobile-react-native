@@ -23,16 +23,32 @@ export type AuthHttpRuntime = {
   getAccessToken: () => string | null;
   refreshAccessToken: () => Promise<string>;
   invalidateSession: () => Promise<void>;
+  onAccessDenied?: (context: {
+    url: string;
+    code: string | null;
+  }) => void | Promise<void>;
 };
+
+const FORBIDDEN_SYNC_COOLDOWN_MS = 15_000;
 
 let authRuntime: AuthHttpRuntime | null = null;
 let refreshPromise: Promise<string> | null = null;
+let last403SyncAt = 0;
 
 export function configureAuthHttp(runtime: AuthHttpRuntime): () => void {
   authRuntime = runtime;
+  last403SyncAt = 0;
   return () => {
     if (authRuntime === runtime) authRuntime = null;
   };
+}
+
+function extractErrorCode(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null || !('code' in data)) {
+    return null;
+  }
+  const code = (data as { code?: unknown }).code;
+  return typeof code === 'string' ? code : null;
 }
 
 function isAuthLifecycleRequest(url: string): boolean {
@@ -126,8 +142,31 @@ javaApi.interceptors.response.use(
     const request = error.config as RetriableRequest;
     const url = request.url ?? '';
     const runtime = authRuntime;
+    const status = error.response?.status;
+
+    if (status === 403) {
+      const code = extractErrorCode(error.response?.data);
+      if (__DEV__) {
+        console.warn('[AUTHZ] http_403', { url, code });
+      }
+      if (
+        code === 'ACCESS_DENIED' &&
+        !isAuthLifecycleRequest(url) &&
+        runtime?.onAccessDenied
+      ) {
+        const now = Date.now();
+        if (now - last403SyncAt >= FORBIDDEN_SYNC_COOLDOWN_MS) {
+          last403SyncAt = now;
+          void Promise.resolve(runtime.onAccessDenied({ url, code })).catch(
+            () => undefined,
+          );
+        }
+      }
+      throw error;
+    }
+
     if (
-      error.response?.status !== 401 ||
+      status !== 401 ||
       request._authRetried ||
       isAuthLifecycleRequest(url) ||
       !runtime

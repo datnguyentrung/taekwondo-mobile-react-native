@@ -13,6 +13,15 @@ const mockUseCheckInCamera = jest.fn();
 const mockUseFaceCheckInSession = jest.fn();
 const mockLoadVisionCamera = jest.fn();
 const mockUseLocalSearchParams = jest.fn();
+const mockUseCanAny = jest.fn(() => true);
+
+jest.mock("@/features/authorization", () => {
+  const actual = jest.requireActual("@/features/authorization");
+  return {
+    ...actual,
+    useCanAny: () => mockUseCanAny(),
+  };
+});
 
 function MockVisionCamera(props: {
   onReady: () => void;

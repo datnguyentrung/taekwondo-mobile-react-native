@@ -58,6 +58,40 @@ function formatSessionDateLabel(dateStr?: string): string {
   return year && month && day ? `${day}/${month}/${year}` : dateStr;
 }
 
+function PeopleQueryBridge({
+  params,
+  onState,
+}: {
+  params: Parameters<typeof usePeople>[0];
+  onState: (state: {
+    data: ReturnType<typeof usePeople>["data"];
+    isFetching: boolean;
+  }) => void;
+}) {
+  const query = usePeople(params);
+  useEffect(() => {
+    onState({ data: query.data, isFetching: query.isFetching });
+  }, [onState, query.data, query.isFetching]);
+  return null;
+}
+
+function LeadsQueryBridge({
+  params,
+  onState,
+}: {
+  params: Parameters<typeof useLeadsQuery>[0];
+  onState: (state: {
+    data: ReturnType<typeof useLeadsQuery>["data"];
+    isFetching: boolean;
+  }) => void;
+}) {
+  const query = useLeadsQuery(params);
+  useEffect(() => {
+    onState({ data: query.data, isFetching: query.isFetching });
+  }, [onState, query.data, query.isFetching]);
+  return null;
+}
+
 export function SupplementSessionAttendanceScreen({
   classSessionId,
   initialLeadId,
@@ -71,6 +105,8 @@ export function SupplementSessionAttendanceScreen({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const canReadPeople = useCan(Permission.PERSON_READ);
+  const canReadLeads = useCan(Permission.LEAD_READ);
   const canCreateTrial = useCan(Permission.TRIAL_REGISTRATION_CREATE);
 
   const [participantKind, setParticipantKind] = useState<ParticipantKind>(
@@ -128,17 +164,32 @@ export function SupplementSessionAttendanceScreen({
     });
   }, [initialLeadId, leadDetailQuery.data]);
 
-  const peopleQuery = usePeople({
-    isStudent: true,
-    search: debouncedPersonSearch.trim() || undefined,
-    size: 200,
-    sort: "fullName,asc",
-  });
-  const leadsQuery = useLeadsQuery({
-    search: debouncedPersonSearch.trim() || undefined,
-    page: 0,
-    size: 100,
-  });
+  const [peopleQuery, setPeopleQuery] = useState<{
+    data: ReturnType<typeof usePeople>["data"];
+    isFetching: boolean;
+  }>({ data: undefined, isFetching: false });
+  const [leadsQuery, setLeadsQuery] = useState<{
+    data: ReturnType<typeof useLeadsQuery>["data"];
+    isFetching: boolean;
+  }>({ data: undefined, isFetching: false });
+
+  const peopleParams = useMemo(
+    () => ({
+      isStudent: true,
+      search: debouncedPersonSearch.trim() || undefined,
+      size: 200,
+      sort: "fullName,asc",
+    }),
+    [debouncedPersonSearch],
+  );
+  const leadsParams = useMemo(
+    () => ({
+      search: debouncedPersonSearch.trim() || undefined,
+      page: 0,
+      size: 100,
+    }),
+    [debouncedPersonSearch],
+  );
 
   const createAttendance = useCreateSessionAttendance();
   const createTrialRegistration = useCreateTrialRegistrationMutation();
@@ -276,7 +327,14 @@ export function SupplementSessionAttendanceScreen({
         : undefined;
 
   return (
-    <StackScreenLayout
+    <>
+      {canReadPeople ? (
+        <PeopleQueryBridge params={peopleParams} onState={setPeopleQuery} />
+      ) : null}
+      {canReadLeads ? (
+        <LeadsQueryBridge params={leadsParams} onState={setLeadsQuery} />
+      ) : null}
+      <StackScreenLayout
       title="Bổ sung điểm danh"
       refreshEnabled={false}
       floatingContent={
@@ -641,6 +699,7 @@ export function SupplementSessionAttendanceScreen({
         </BottomSheetWindow>
       </View>
     </StackScreenLayout>
+    </>
   );
 }
 

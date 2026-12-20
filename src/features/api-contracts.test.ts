@@ -115,7 +115,7 @@ const contracts = [
     ],
   ],
   [authSessionApi, ["list", "get", "create", "update", "remove"]],
-  [permissionApi, ["list", "get", "create", "update", "remove"]],
+  [permissionApi, ["list", "getCatalog", "get", "create", "update", "remove"]],
   [roleApi, ["list", "get", "create", "update", "remove"]],
   [rolePermissionApi, ["list", "get", "create", "remove", "replaceForRole"]],
   [userApi, ["list", "get", "create", "update", "remove"]],

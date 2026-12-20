@@ -4,7 +4,9 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { LeaveRequestDetailSkeleton } from "../components/LeaveRequestSkeletons";
 import { Check, Clock, X } from "reicon-react-native";
 
+import { Permission, useCan } from "@/features/authorization";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
@@ -37,12 +39,20 @@ function formatSessionLine(
 export function LeaveRequestDetailScreen({ leaveRequestId }: { leaveRequestId: string }) {
   const router = useRouter();
   const toast = useToast();
-  const query = useLeaveRequestDetail(leaveRequestId);
+  const canRead = useCan(Permission.LEAVE_REQUEST_READ);
+  const canUpdate = useCan(Permission.LEAVE_REQUEST_UPDATE);
+  const isReadOnly = useIsReadOnly();
+  const query = useLeaveRequestDetail(canRead ? leaveRequestId : undefined);
   const cancelMutation = useCancelLeaveRequest();
   const { refreshing, onRefresh } = useScreenRefresh(query);
   const [confirmCancelVisible, setConfirmCancelVisible] = useState(false);
 
   const request = query.data;
+  const canCancelRequest = Boolean(
+    request &&
+      request.status === "PENDING" &&
+      (request.capabilities?.canCancel ?? canUpdate),
+  );
 
   const handleCancelConfirm = async () => {
     try {
@@ -131,11 +141,13 @@ export function LeaveRequestDetailScreen({ leaveRequestId }: { leaveRequestId: s
           <FloatingActionBar
             placement="screen"
             actions={[
-              isPending
+              canCancelRequest
                 ? {
                     key: "cancel-leave",
                     label: "Hủy đơn xin nghỉ",
                     variant: "outline",
+                    requiresNetwork: true,
+                    disabled: isReadOnly,
                     loading: cancelMutation.isPending,
                     onPress: () => setConfirmCancelVisible(true),
                   }

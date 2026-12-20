@@ -12,6 +12,8 @@
  * mirroring by hand.
  */
 export const Permission = {
+  ANALYTICS_READ: 'ANALYTICS_READ',
+
   BRANCH_READ: 'BRANCH_READ',
   BRANCH_CREATE: 'BRANCH_CREATE',
   BRANCH_UPDATE: 'BRANCH_UPDATE',

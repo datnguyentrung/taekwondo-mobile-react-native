@@ -16,6 +16,11 @@ import {
 
 import { useAuthSession, useLogout } from "@/features/authentication";
 import { useAnnouncementAccess } from "@/features/announcement";
+import {
+  Permission,
+  useCan,
+  useIsPlatformOwner,
+} from "@/features/authorization";
 import { deviceProvisioningStorage } from "@/features/device-management";
 import { mqttClient } from "@/infrastructure/mqtt/mqttClient";
 import SideDrawerWindow from "@/routes/navigation/layouts/SideDrawerWindow";
@@ -57,6 +62,9 @@ export function AccountDrawer({
   const announcementAccess = useAnnouncementAccess();
   const canOpenAnnouncements = isAuthenticated && announcementAccess.canAccess;
   const canSendAnnouncements = announcementAccess.canSend;
+  const canReadNotificationPolicies = useCan(Permission.NOTIFICATION_READ);
+  const canReadBeltExams = useCan(Permission.BELT_EXAM_READ);
+  const isPlatformOwner = useIsPlatformOwner();
   const logout = useLogout();
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [confirmingKioskUnregister, setConfirmingKioskUnregister] =
@@ -137,15 +145,38 @@ export function AccountDrawer({
           router.push(canSendAnnouncements ? ("/announcements/create" as Href) : ("/notifications" as Href)),
       });
     }
-    if (user?.roles?.includes("SYSTEM_ADMIN")) {
-      items.push(
-        { label: "Cấu hình thông báo", icon: <Bell />, onPress: () => router.push("/admin/notification-policies" as Href) },
-        { label: "Công bố kết quả thi đai", icon: <Verified />, onPress: () => router.push("/admin/belt-exams" as Href) },
-        { label: "Tính năng phát triển", icon: <Setting />, onPress: () => router.push("/account/development-features" as Href) },
-      );
+    if (canReadNotificationPolicies) {
+      items.push({
+        label: "Cấu hình thông báo",
+        icon: <Bell />,
+        onPress: () => router.push("/admin/notification-policies" as Href),
+      });
+    }
+    if (canReadBeltExams) {
+      items.push({
+        label: "Công bố kết quả thi đai",
+        icon: <Verified />,
+        onPress: () => router.push("/admin/belt-exams" as Href),
+      });
+    }
+    if (isPlatformOwner) {
+      items.push({
+        label: "Tính năng phát triển",
+        icon: <Setting />,
+        onPress: () => router.push("/account/development-features" as Href),
+      });
     }
     return items;
-  }, [canOpenAnnouncements, canOpenNotifications, canSendAnnouncements, router, toast, user?.roles]);
+  }, [
+    canOpenAnnouncements,
+    canOpenNotifications,
+    canReadBeltExams,
+    canReadNotificationPolicies,
+    canSendAnnouncements,
+    isPlatformOwner,
+    router,
+    toast,
+  ]);
 
   const switchAccount = () => {
     router.push({ pathname: "/(context)/select", params: { mode: "switch" } });

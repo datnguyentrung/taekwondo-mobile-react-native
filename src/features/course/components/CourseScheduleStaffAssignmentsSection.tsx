@@ -33,6 +33,7 @@ import {
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { ThemedText } from "@/shared/ui/ThemedText";
+import { Permission, useCan } from "@/features/authorization";
 import { useToast } from "@/shared/ui/Toast";
 import { Colors, effects, radii, Spacing } from "@/theme";
 
@@ -114,8 +115,9 @@ export function CourseScheduleStaffAssignmentsSection({
   const [attempted, setAttempted] = useState(false);
   const [deleteConfirmationVisible, setDeleteConfirmationVisible] = useState(false);
   const saveAssignmentRef = useRef<() => void>(() => {});
-  const detailQuery = useCourseStaffAssignmentDetail(editingId, Boolean(editingId));
-  const candidatesQuery = useStaffAssignmentCandidates(search, (isCreating || Boolean(editingId)) && (canRead || canCreate));
+  const canReadPeople = useCan(Permission.PERSON_READ);
+  const detailQuery = useCourseStaffAssignmentDetail(editingId, Boolean(editingId) && canRead);
+  const candidatesQuery = useStaffAssignmentCandidates(search, (isCreating || Boolean(editingId)) && (canRead || canCreate) && canReadPeople);
   const isEditing = Boolean(editingId);
   const busy = createAssignment.isPending || updateAssignment.isPending || deleteAssignmentMutation.isPending;
 

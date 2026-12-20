@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/features/authentication/store/auth.store';
+import { Permission, useCan } from '@/features/authorization';
 import { useInfinitePageQuery } from '@/infrastructure/query/useInfinitePageQuery';
 import { marketingApi } from '../api/marketing.api';
 import { mapContentDtoToItem } from '../api/marketing.mapper';
@@ -14,6 +15,7 @@ const detailKey = (tenant: string | undefined, actor: string | undefined, id: st
 export function useMarketingContentDetail(id: string) {
   const tenant = useAuthStore(s => s.activeTenant?.tenantId);
   const actor = useAuthStore(s => s.user?.userId);
+  const canRead = useCan(Permission.MARKETING_CONTENT_READ);
   const [active, setActive] = useState(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
   const polling = useRef({ id, since: 0 });
   useEffect(() => { polling.current = { id, since: Date.now() }; }, [id]);
@@ -23,13 +25,13 @@ export function useMarketingContentDetail(id: string) {
   }, []);
   const detail = useQuery({
     queryKey: detailKey(tenant, actor, id),
-    enabled: !!tenant && !!id && active,
+    enabled: !!tenant && !!id && active && canRead,
     queryFn: async ({ signal }): Promise<Detail> => ({ dto: await marketingApi.getContentById(id, signal), receivedAt: Date.now() }),
     refetchInterval: query => query.state.data?.dto.syncStatus === 'PENDING' && Date.now() - polling.current.since < 180_000 ? 2500 : false,
   });
   const history = useQuery({
     queryKey: ['marketing-content-history', tenant, actor, id],
-    enabled: !!tenant && !!id && active,
+    enabled: !!tenant && !!id && active && canRead,
     queryFn: ({ signal }) => marketingApi.getContentHistory(id, signal),
   });
   useEffect(() => {

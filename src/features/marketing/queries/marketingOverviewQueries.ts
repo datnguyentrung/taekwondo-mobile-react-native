@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/features/authentication/store/auth.store';
+import { Permission, useCan } from '@/features/authorization';
 import { marketingApi } from '../api/marketing.api';
 import { acquisitionSources } from '../domain/marketingOverview';
 import { recruitmentTrendParams, type RecruitmentTrendFilter } from '../domain/recruitmentTrends';
@@ -7,8 +8,9 @@ import { recruitmentTrendParams, type RecruitmentTrendFilter } from '../domain/r
 export function useMarketingOverview(filter: RecruitmentTrendFilter) {
   const tenant = useAuthStore(s => s.activeTenant?.tenantId);
   const actor = useAuthStore(s => s.user?.userId);
+  const canRead = useCan(Permission.MARKETING_DASHBOARD_READ);
   const params = { ...recruitmentTrendParams(filter), comparePreviousPeriod: true };
-  const enabled = !!tenant && !!actor;
+  const enabled = !!tenant && !!actor && canRead;
   const summary = useQuery({
     queryKey: ['marketing-dashboard-summary', tenant, actor, params],
     enabled,

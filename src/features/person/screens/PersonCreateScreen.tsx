@@ -14,7 +14,9 @@ import {
   useCreatePosition,
   usePositions,
 } from "@/features/position/queries/positionQueries";
+import { Permission, useCan } from "@/features/authorization";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
@@ -47,9 +49,12 @@ export function PersonCreateScreen({
 }: PersonCreateScreenProps) {
   const router = useRouter();
   const toast = useToast();
+  const canReadPositions = useCan(Permission.POSITION_READ);
+  const canCreatePosition = useCan(Permission.POSITION_CREATE);
+  const isReadOnly = useIsReadOnly();
   const createPerson = useCreatePerson();
   const createPosition = useCreatePosition();
-  const positions = usePositions();
+  const positions = usePositions({ enabled: canReadPositions });
 
   const [form, setForm] = useState<{
     fullName: string;
@@ -331,17 +336,21 @@ export function PersonCreateScreen({
                 placeholder="Tìm chức vụ..."
               />
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Thêm chức vụ mới"
-              onPress={() => setQuickCreateOpen((v) => !v)}
-              style={styles.positionAddBtn}
-            >
-              <AppIcon icon={<Plus />} size={20} color={Colors.light.surface} />
-            </Pressable>
+            {canCreatePosition ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Thêm chức vụ mới"
+                accessibilityState={{ disabled: isReadOnly }}
+                disabled={isReadOnly}
+                onPress={() => setQuickCreateOpen((v) => !v)}
+                style={[styles.positionAddBtn, isReadOnly && { opacity: 0.4 }]}
+              >
+                <AppIcon icon={<Plus />} size={20} color={Colors.light.surface} />
+              </Pressable>
+            ) : null}
           </View>
 
-          {quickCreateOpen ? (
+          {canCreatePosition && quickCreateOpen ? (
             <View style={styles.quickCreateBox}>
               <AdminField
                 label="Tên chức vụ mới"

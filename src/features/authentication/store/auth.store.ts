@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 
+import type { PermissionValue } from '@/features/authorization/domain/permissions';
+import { buildPermissionSignature } from '@/infrastructure/query/sqliteQueryCache';
+
 import type { AuthResponse } from '../api/auth.dto';
 import { deriveAuthStatus } from '../domain/deriveAuthStatus';
 import type {
@@ -10,9 +13,16 @@ import type {
   UserContext,
 } from '../domain/auth.types';
 
+export type AuthzStatus = 'unknown' | 'loading' | 'ready' | 'stale';
+
 type AuthState = {
   accessToken: string | null;
   user: AuthUser | null;
+  permissionSet: ReadonlySet<PermissionValue>;
+  permissionSignature: string;
+  authzStatus: AuthzStatus;
+  platformOwner: boolean;
+  lastVerifiedAt: number | null;
   activeTenant: TenantInfo | null;
   availableTenants: TenantInfo[];
   requiresTenantSelection: boolean;
@@ -32,9 +42,36 @@ type AuthState = {
   setBootstrapping: () => void;
 };
 
+const EMPTY_PERMISSION_SET: ReadonlySet<PermissionValue> = new Set();
+
+function deriveAuthzFields(
+  user: AuthUser | null,
+  authzStatus: AuthzStatus,
+  lastVerifiedAt: number | null,
+) {
+  const permissions = user?.permissions ?? [];
+  return {
+    permissionSet:
+      permissions.length > 0
+        ? new Set<PermissionValue>(permissions)
+        : EMPTY_PERMISSION_SET,
+    permissionSignature: buildPermissionSignature(permissions),
+    authzStatus,
+    platformOwner: Boolean(
+      (user as (AuthUser & { platformOwner?: boolean }) | null)?.platformOwner,
+    ),
+    lastVerifiedAt,
+  };
+}
+
 const EMPTY_AUTH = {
   accessToken: null,
   user: null,
+  permissionSet: EMPTY_PERMISSION_SET,
+  permissionSignature: 'none',
+  authzStatus: 'unknown' as AuthzStatus,
+  platformOwner: false,
+  lastVerifiedAt: null as number | null,
   activeTenant: null,
   availableTenants: [] as TenantInfo[],
   requiresTenantSelection: false,
@@ -64,6 +101,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({
       accessToken,
       user: response.user,
+      ...deriveAuthzFields(response.user, 'ready', Date.now()),
       activeTenant,
       availableTenants: response.availableTenants ?? [],
       requiresTenantSelection,
@@ -82,6 +120,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({
       accessToken,
       user: snapshot.user,
+      ...deriveAuthzFields(snapshot.user, 'stale', null),
       activeTenant,
       availableTenants: snapshot.availableTenants ?? [],
       requiresTenantSelection,
@@ -111,11 +150,17 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     }));
   },
 
-  setOfflineSession: (offlineSession) => set({ offlineSession }),
-  setAnonymous: () => set({ ...EMPTY_AUTH, status: 'anonymous' }),
+  setOfflineSession: (offlineSession) =>
+    set((state) => ({
+      offlineSession,
+      authzStatus: offlineSession && state.user ? 'stale' : state.authzStatus,
+    })),
+  setAnonymous: () =>
+    set({ ...EMPTY_AUTH, status: 'anonymous', authzStatus: 'ready' }),
   setRecoverableError: (recoveryMessage) =>
     set({ status: 'recoverable-error', recoveryMessage }),
-  setBootstrapping: () => set({ status: 'bootstrapping', recoveryMessage: null }),
+  setBootstrapping: () =>
+    set({ status: 'bootstrapping', authzStatus: 'loading', recoveryMessage: null }),
 }));
 
 export const authStore = {
@@ -135,3 +180,8 @@ export const selectCurrentContextType = (state: AuthState) =>
   state.activeContext?.relationshipType ?? null;
 export const selectCurrentUserCode = (state: AuthState) =>
   state.activeContext?.personCode ?? undefined;
+export const selectPermissionSet = (state: AuthState) => state.permissionSet;
+export const selectPermissionSignature = (state: AuthState) =>
+  state.permissionSignature;
+export const selectAuthzStatus = (state: AuthState) => state.authzStatus;
+export const selectPlatformOwner = (state: AuthState) => state.platformOwner;

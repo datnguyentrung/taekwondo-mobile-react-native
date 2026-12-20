@@ -3,6 +3,7 @@ import { StyleSheet } from "react-native";
 import { Setting, Tuning } from "reicon-react-native";
 import { useRouter, type Href } from "expo-router";
 
+import { Permission, useCan } from "@/features/authorization";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -12,19 +13,20 @@ import { ContentTab } from "./ContentTab";
 export function MarketingContentScreen() {
   const router = useRouter();
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const canReadContent = useCan(Permission.MARKETING_CONTENT_READ);
 
   const isLoading = useMarketingStore((s) => s.isLoading);
   const fetchContents = useMarketingStore((s) => s.fetchContents);
 
   useEffect(() => {
-    void fetchContents();
-  }, [fetchContents]);
+    if (canReadContent) void fetchContents();
+  }, [canReadContent, fetchContents]);
 
   return (
     <StackScreenLayout
       title="Nội dung"
       refreshing={isLoading}
-      onRefresh={fetchContents}
+      onRefresh={() => (canReadContent ? fetchContents() : Promise.resolve())}
       rightActions={[
         <HeaderActionButton key="filter" icon={<Tuning />} label="Bộ lọc" onPress={() => setFilterSheetOpen(true)} />,
         <HeaderActionButton key="settings" icon={<Setting />} label="Cài đặt Marketing" onPress={() => router.push("/marketing/settings" as Href)} />,

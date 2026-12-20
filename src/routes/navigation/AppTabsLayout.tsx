@@ -9,7 +9,7 @@ import {
 } from "expo-router/ui";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 
-import { canAll, usePermissions } from "@/features/authorization";
+import { canAll, canAny, usePermissions } from "@/features/authorization";
 import { useNotificationStore } from "@/features/notification/store/notification.store";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -32,8 +32,11 @@ export default function AppTabsLayout() {
     pathname === "/check-in" || pathname.startsWith("/check-in");
 
   const visibleTabs = VISIBLE_APP_TABS.filter((tab) => {
-    const required = tab.requiredPermissions ?? [];
-    return required.length === 0 || canAll(permissions, required);
+    const requiredAll = tab.requiredPermissions ?? [];
+    const requiredAny = tab.requiredAnyPermissions ?? [];
+    const passesAll = requiredAll.length === 0 || canAll(permissions, requiredAll);
+    const passesAny = requiredAny.length === 0 || canAny(permissions, requiredAny);
+    return passesAll && passesAny;
   });
 
   return (

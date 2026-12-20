@@ -4,7 +4,7 @@ import { marketingApi } from '../api/marketing.api';
 import { useEnrollmentAnalytics } from './enrollmentAnalyticsQueries';
 import type { EnrollmentFilter } from '../domain/enrollmentAnalytics';
 
-const mockState = { activeTenant: { tenantId: 'tenant' }, user: { userId: 'actor' } };
+const mockState = { activeTenant: { tenantId: 'tenant' }, user: { userId: 'actor', permissions: ['MARKETING_DASHBOARD_READ'] } };
 jest.mock('@/features/authentication/store/auth.store', () => ({ useAuthStore: (select: (state: typeof mockState) => unknown) => select(mockState) }));
 jest.mock('../api/marketing.api', () => ({ marketingApi: { getRecruitmentFunnel: jest.fn(), getAcquisitionSources: jest.fn(), getDashboardAlerts: jest.fn() } }));
 

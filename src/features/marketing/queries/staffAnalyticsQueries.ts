@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/features/authentication/store/auth.store';
+import { Permission, useCan } from '@/features/authorization';
 import { marketingApi } from '../api/marketing.api';
 import { allMarketingPages, fetchMarketingRoster } from '../services/marketingRoster';
 import { monthlyStaffSeries, monthlyTargetInput, staffMetrics, type StaffAnalyticsMember, type StaffFilter, type StaffTarget } from '../domain/staffAnalytics';
@@ -8,15 +9,17 @@ import { recruitmentTrendParams } from '../domain/recruitmentTrends';
 function useStaffRoster() {
   const tenant = useAuthStore(s => s.activeTenant?.tenantId);
   const actor = useAuthStore(s => s.user?.userId);
-  const roster = useQuery({ queryKey: ['marketing-staff-roster', tenant, actor], enabled: !!tenant && !!actor,
+  const canReadTeam = useCan(Permission.MARKETING_TEAM_READ);
+  const roster = useQuery({ queryKey: ['marketing-staff-roster', tenant, actor], enabled: !!tenant && !!actor && canReadTeam,
     queryFn: () => fetchMarketingRoster(), staleTime: 60_000 });
   return { tenant, actor, roster };
 }
 export function useStaffDirectory(filter: StaffFilter) {
   const { tenant, actor, roster } = useStaffRoster();
+  const canReadDashboard = useCan(Permission.MARKETING_DASHBOARD_READ);
   const params = recruitmentTrendParams(filter);
   const weeklyParams = recruitmentTrendParams({ period: 'this_week', teamId: filter.teamId });
-  const enabled = !!tenant && !!actor;
+  const enabled = !!tenant && !!actor && canReadDashboard;
   const performance = useQuery({ queryKey: ['marketing-staff-performance', tenant, actor, params], enabled,
     queryFn: ({ signal }) => allMarketingPages(page => marketingApi.getStaffPerformanceRows({ ...params, page, size: 100 }, signal)), staleTime: 60_000 });
   const weekly = useQuery({ queryKey: ['marketing-staff-weekly', tenant, actor, weeklyParams], enabled,
@@ -54,10 +57,11 @@ export type StaffDirectory = ReturnType<typeof useStaffDirectory>;
 
 export function useStaffDetailAnalytics(id: string, filter: StaffFilter) {
   const { tenant, actor, roster } = useStaffRoster();
+  const canReadDashboard = useCan(Permission.MARKETING_DASHBOARD_READ);
   const params = recruitmentTrendParams({ ...filter, userId: id });
   const yearParams = { ...recruitmentTrendParams({ period: 'this_year', userId: id }), granularity: 'MONTHLY' as const };
   const currentParams = recruitmentTrendParams({ period: 'today', userId: id });
-  const enabled = !!tenant && !!actor && !!id;
+  const enabled = !!tenant && !!actor && !!id && canReadDashboard;
   const detail = useQuery({ queryKey: ['marketing-staff-detail', tenant, actor, id, params], enabled,
     queryFn: ({ signal }) => marketingApi.getUserPerformance(id, params, signal), staleTime: 60_000 });
   // UserPerformance.kpi is anchored to fromDate; request today's anchor for current KPI,

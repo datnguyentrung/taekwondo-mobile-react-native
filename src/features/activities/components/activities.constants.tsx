@@ -32,34 +32,47 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         label: "Lịch sử",
         icon: <CalendarTick />,
         defaultQuick: true,
+        requiredPermissions: [
+          Permission.SESSION_ATTENDANCE_READ,
+          Permission.COACH_TIMESHEET_READ,
+          Permission.TRIAL_REGISTRATION_READ,
+        ],
       },
       {
         id: "ranking",
         label: "Bảng xếp hạng",
         icon: <Ranking />,
         defaultQuick: true,
+        requiredPermissions: [
+          Permission.FITNESS_READ,
+          Permission.FITNESS_RECORD_READ,
+        ],
       },
       {
         id: "sparring",
         label: "Đối kháng",
         icon: <Target />,
+        requiredPermissions: [Permission.SPARRING_OPERATE],
       },
       {
         id: "student-list",
         label: "Học viên",
         icon: <Users2 />,
         defaultQuick: true,
+        requiredPermissions: [Permission.PERSON_READ],
       },
       {
         id: "coach-list",
         label: "Huấn luyện viên",
         icon: <Teacher />,
         defaultQuick: true,
+        requiredPermissions: [Permission.PERSON_READ],
       },
       {
         id: "course-list",
         label: "Khóa học",
         icon: <BookOpen />,
+        requiredPermissions: [Permission.COURSE_READ],
       },
       {
         id: "leave-request-review",
@@ -76,6 +89,7 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         id: "branch-list",
         label: "Cơ sở",
         icon: <Building />,
+        requiredPermissions: [Permission.BRANCH_READ],
       },
       {
         id: "announcement-management",
@@ -98,11 +112,17 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         id: "marketing-overview",
         label: "Tổng quan",
         icon: <Widget />,
+        requiredPermissions: [Permission.MARKETING_DASHBOARD_READ],
       },
       {
         id: "marketing-enrollment",
         label: "Tuyển sinh",
         icon: <TrendUp />,
+        requiredPermissions: [
+          Permission.MARKETING_PERFORMANCE_READ,
+          Permission.MARKETING_REFERRAL_READ,
+          Permission.LEAD_READ,
+        ],
       },
       {
         id: "marketing-leads",
@@ -114,16 +134,25 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         id: "marketing-content",
         label: "Nội dung",
         icon: <VideoPlay />,
+        requiredPermissions: [
+          Permission.MARKETING_CONTENT_READ,
+          Permission.MARKETING_SOCIAL_ACCOUNT_READ,
+        ],
       },
       {
         id: "marketing-team",
         label: "Đội ngũ",
         icon: <Briefcase />,
+        requiredPermissions: [
+          Permission.MARKETING_TEAM_READ,
+          Permission.MARKETING_TEAM_MEMBER_READ,
+        ],
       },
       {
         id: "marketing-settings",
         label: "Thông số",
         icon: <Setting />,
+        requiredPermissions: [Permission.MARKETING_TARGET_READ],
       },
     ],
   },

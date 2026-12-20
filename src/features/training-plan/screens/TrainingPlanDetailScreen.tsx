@@ -3,7 +3,9 @@ import {
   trainingPlanTarget,
   useAnnouncementAction,
 } from "@/features/announcement";
+import { Permission, useCan } from "@/features/authorization";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
@@ -35,6 +37,10 @@ export function TrainingPlanDetailScreen() {
   const { trainingPlanId } = useLocalSearchParams<{ trainingPlanId: string }>();
   const router = useRouter();
   const toast = useToast();
+  const canUpdate = useCan(Permission.TRAINING_PLAN_UPDATE);
+  const canDelete = useCan(Permission.TRAINING_PLAN_DELETE);
+  const canPurchase = useCan(Permission.COURSE_PURCHASE_CREATE);
+  const isReadOnly = useIsReadOnly();
   const query = useTrainingPlan(trainingPlanId);
   const update = useUpdateTrainingPlan();
   const remove = useDeleteTrainingPlan();
@@ -115,22 +121,34 @@ export function TrainingPlanDetailScreen() {
         floatingContent={
           <FloatingActionBar
             actions={[
-              {
-                label: "Chỉnh sửa",
-                accessibilityLabel: "Chỉnh sửa gói học",
-                variant: "outline",
-                onPress: () => setEditing(true),
-              },
-              {
-                label: "Đăng ký",
-                accessibilityLabel: "Đăng ký gói học",
-                variant: "primary",
-                onPress: () =>
-                  router.push({
-                    pathname: "/account/course-registration",
-                    params: { trainingPlanId },
-                  } as any),
-              },
+              ...(canUpdate
+                ? [
+                    {
+                      label: "Chỉnh sửa",
+                      accessibilityLabel: "Chỉnh sửa gói học",
+                      requiresNetwork: true,
+                      disabled: isReadOnly,
+                      variant: "outline" as const,
+                      onPress: () => setEditing(true),
+                    },
+                  ]
+                : []),
+              ...(canPurchase
+                ? [
+                    {
+                      label: "Đăng ký",
+                      accessibilityLabel: "Đăng ký gói học",
+                      requiresNetwork: true,
+                      disabled: isReadOnly,
+                      variant: "primary" as const,
+                      onPress: () =>
+                        router.push({
+                          pathname: "/account/course-registration",
+                          params: { trainingPlanId },
+                        } as any),
+                    },
+                  ]
+                : []),
               ...(announce.canSend
                 ? [
                     {
@@ -157,31 +175,35 @@ export function TrainingPlanDetailScreen() {
                     },
                   ]
                 : []),
-              {
-                key: "delete",
-                label: "",
-                accessibilityLabel: "Xóa gói học",
-                requiresNetwork: true,
-                variant: "outline",
-                onPress: () => setConfirmDelete(true),
-                disabled: deleting,
-                icon: (
-                  <AppIcon
-                    icon={<Trash6 />}
-                    size={30}
-                    color={
-                      deleting ? Colors.light.textSecondary : Colors.light.error
-                    }
-                  />
-                ),
-                style: {
-                  flex: 0,
-                  minWidth: 48,
-                  paddingHorizontal: 6,
-                  borderWidth: 0,
-                  backgroundColor: "transparent",
-                },
-              },
+              ...(canDelete
+                ? [
+                    {
+                      key: "delete",
+                      label: "",
+                      accessibilityLabel: "Xóa gói học",
+                      requiresNetwork: true,
+                      variant: "outline" as const,
+                      onPress: () => setConfirmDelete(true),
+                      disabled: deleting || isReadOnly,
+                      icon: (
+                        <AppIcon
+                          icon={<Trash6 />}
+                          size={30}
+                          color={
+                            deleting ? Colors.light.textSecondary : Colors.light.error
+                          }
+                        />
+                      ),
+                      style: {
+                        flex: 0,
+                        minWidth: 48,
+                        paddingHorizontal: 6,
+                        borderWidth: 0,
+                        backgroundColor: "transparent",
+                      },
+                    },
+                  ]
+                : []),
             ]}
           />
         }

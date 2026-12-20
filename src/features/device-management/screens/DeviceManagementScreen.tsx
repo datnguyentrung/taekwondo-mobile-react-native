@@ -9,8 +9,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Trash6, Wifi, WifiOff } from "reicon-react-native";
-import { usePermissions } from '@/features/authorization';
+import { useCan } from '@/features/authorization';
 import { Permission } from '@/features/authorization/domain/permissions';
+import { useIsReadOnly } from '@/infrastructure/query/connectivity';
 import { mqttClient } from '@/infrastructure/mqtt/mqttClient';
 import { DeviceProvisioningSheet } from '../components/DeviceProvisioningSheet';
 import { FogRuntimeConfigSheet } from '../components/FogRuntimeConfigSheet';
@@ -28,18 +29,21 @@ export function DeviceManagementScreen() {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
   const [deviceToDelete, setDeviceToDelete] = useState<ManagedDevice | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const permissions = usePermissions();
-  const canCreate = permissions?.includes(Permission.DEVICE_CREATE) ?? false;
-  const canDelete = permissions?.includes(Permission.DEVICE_DELETE) ?? false;
+  const canRead = useCan(Permission.DEVICE_READ);
+  const canCreate = useCan(Permission.DEVICE_CREATE);
+  const canUpdate = useCan(Permission.DEVICE_UPDATE);
+  const canDelete = useCan(Permission.DEVICE_DELETE);
+  const isReadOnly = useIsReadOnly();
   const client = useQueryClient();
   const toast = useToast();
   const devices = useQuery({
     queryKey,
     queryFn: deviceApi.list,
+    enabled: canRead,
     staleTime: 30_000,
-    refetchInterval: 15_000,
+    refetchInterval: canRead ? 15_000 : false,
   });
-  const events = useQuery({ queryKey: ["device-events"], queryFn: deviceApi.events, enabled: tab === "alerts", staleTime: 30_000 });
+  const events = useQuery({ queryKey: ["device-events"], queryFn: deviceApi.events, enabled: canRead && tab === "alerts", staleTime: 30_000 });
   const summary = useMemo(() => {
     const all = devices.data ?? [];
     return {
@@ -78,7 +82,7 @@ export function DeviceManagementScreen() {
       onRefresh={async () => {
         await devices.refetch();
       }}
-      rightActions={canCreate ? [<AdminAddIconButton key="create-device" accessibilityLabel="Đăng ký thiết bị" onPress={() => setCreateVisible(true)} />] : []}
+      rightActions={canCreate ? [<AdminAddIconButton key="create-device" accessibilityLabel="Đăng ký thiết bị" requiresNetwork onPress={() => setCreateVisible(true)} />] : []}
     >
       <View style={styles.content}>
         <View style={styles.summary}>
@@ -154,8 +158,8 @@ export function DeviceManagementScreen() {
                     {device.firmwareVersion ?? "Chưa báo firmware"}
                   </ThemedText>
                 </Pressable>
-                {device.deviceType === 'FOG_GATEWAY' && canCreate ? <Pressable accessibilityRole="button" accessibilityLabel={`Cấu hình kết nối ${device.displayName}`} onPress={() => setConfiguredFog(device)} style={styles.configureButton}><ThemedText type="bodySmall" style={styles.configureText}>Cấu hình kết nối</ThemedText></Pressable> : null}
-                {canDelete ? <Pressable accessibilityRole="button" accessibilityLabel={`Xóa ${device.displayName}`} onPress={() => setDeviceToDelete(device)} style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}><AppIcon icon={<Trash6 />} size={20} color={Colors.light.error} /><ThemedText type="bodySmall" style={styles.deleteText}>Xóa thiết bị</ThemedText></Pressable> : null}
+                {device.deviceType === 'FOG_GATEWAY' && canUpdate ? <Pressable accessibilityRole="button" accessibilityLabel={`Cấu hình kết nối ${device.displayName}`} disabled={isReadOnly} onPress={() => setConfiguredFog(device)} style={styles.configureButton}><ThemedText type="bodySmall" style={styles.configureText}>Cấu hình kết nối</ThemedText></Pressable> : null}
+                {canDelete ? <Pressable accessibilityRole="button" accessibilityLabel={`Xóa ${device.displayName}`} disabled={isReadOnly} onPress={() => setDeviceToDelete(device)} style={({ pressed }) => [styles.deleteButton, pressed && styles.deleteButtonPressed]}><AppIcon icon={<Trash6 />} size={20} color={Colors.light.error} /><ThemedText type="bodySmall" style={styles.deleteText}>Xóa thiết bị</ThemedText></Pressable> : null}
                 </View>
               ))
             )}

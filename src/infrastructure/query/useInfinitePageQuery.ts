@@ -15,7 +15,7 @@ import {
   useQueryCacheTarget,
   type QueryPersistence,
 } from "./persistedQuery";
-import { writeQueryCache } from "./queryCacheStore";
+import { getCacheEpoch, writeQueryCache } from "./queryCacheStore";
 
 export type InfinitePageFetcher<TItem> = (input: {
   page: number;
@@ -65,12 +65,13 @@ export function useInfinitePageQuery<TItem>({
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
       const page = Number(pageParam);
+      const epoch = getCacheEpoch();
       const response = await fetchPage({ page, size: pageSize, signal });
       if (page === 0 && target) {
         void writeQueryCache<InfiniteData<PageResponse<TItem>, number>>(target, {
           pages: [response],
           pageParams: [0],
-        });
+        }, epoch);
       }
       return response;
     },
@@ -122,6 +123,7 @@ export function useInfinitePageQuery<TItem>({
 
     try {
       await queryClient.cancelQueries({ queryKey, exact: true });
+      const epoch = getCacheEpoch();
       const firstPage = await fetchPage({
         page: 0,
         size: pageSize,
@@ -136,7 +138,7 @@ export function useInfinitePageQuery<TItem>({
         queryKey,
         nextData,
       );
-      if (target) void writeQueryCache(target, nextData);
+      if (target) void writeQueryCache(target, nextData, epoch);
     } finally {
       if (refreshController.current === controller) {
         refreshController.current = null;

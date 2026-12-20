@@ -7,7 +7,8 @@ export interface RoleCreateRequest {
   code: string;
   name: string;
   description: string;
-  permissionVersion: number;
+  permissionVersion?: number;
+  permissionCodes?: string[];
 }
 
 export interface RoleUpdateRequest {
@@ -21,6 +22,8 @@ export interface RoleResponse {
   name: string;
   description: string;
   permissionVersion: number;
+  systemRole?: boolean;
+  editable?: boolean;
   permissions?: PermissionResponse[];
 }
 

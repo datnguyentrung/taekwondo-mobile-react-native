@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/features/authentication/store/auth.store";
+import { Permission, useCan } from "@/features/authorization";
 import type {
   MarketingTargetPeriod,
   MarketingTargetScope,
@@ -60,10 +61,11 @@ function extractTargetsList(res: unknown): MarketingTargetRecord[] {
 export function useTenantMarketingTargets() {
   const tenant = useAuthStore((s) => s.activeTenant?.tenantId);
   const actor = useAuthStore((s) => s.user?.userId);
+  const canRead = useCan(Permission.MARKETING_TARGET_READ);
 
   const query = useQuery({
     queryKey: ["marketing-targets", tenant, actor],
-    enabled: !!tenant && !!actor,
+    enabled: !!tenant && !!actor && canRead,
     staleTime: 60_000,
     queryFn: async () => {
       const res = await marketingApi.getTargets({ page: 0, size: 100 });

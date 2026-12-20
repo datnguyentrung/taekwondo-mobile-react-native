@@ -11,7 +11,7 @@ describe("featureForPath", () => {
     ["/admin/permissions/12/edit", undefined, "role-permission-admin"],
     ["/admin/leave-requests", undefined, "leave-request-review"],
     ["/marketing/content/12", undefined, "marketing-content"],
-    ["/marketing/leads/12", undefined, "marketing-enrollment"],
+    ["/marketing/leads/12", undefined, "marketing-leads"],
     ["/marketing/staff/12", undefined, "marketing-team"],
     ["/marketing", undefined, "marketing-overview"],
     ["/tkd/practice/123", undefined, "sparring"],

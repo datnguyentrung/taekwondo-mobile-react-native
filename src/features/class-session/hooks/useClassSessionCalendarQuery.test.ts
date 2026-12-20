@@ -34,6 +34,7 @@ jest.mock('@/features/authentication', () => ({
   selectCurrentContextType: (state: MockAuthState) => state.activeContext.relationshipType,
 }));
 jest.mock('@/features/authentication/store/auth.store', () => ({
+  useAuthStore: (selector: (state: MockAuthState) => unknown) => selector(mockState),
   selectCurrentTenantId: (state: MockAuthState) => state.activeTenant.tenantId,
 }));
 jest.mock('@/features/authorization', () => {
@@ -102,10 +103,15 @@ it('uses operational calendar in MANAGER context', () => {
   expect(mockCalendar).toHaveBeenCalledWith(range, false);
 });
 
-it.each(['SUPER_ADMIN', 'SYSTEM_ADMIN'])('uses operational calendar for %s role', (role) => {
-  mockState.user.roles = [role];
+it('ignores role names when operational permissions are absent', () => {
+  mockState.user.roles = ['SUPER_ADMIN', 'SYSTEM_ADMIN'];
   query().queryFn();
-  expect(mockCalendar).toHaveBeenCalledWith(range, false);
+  expect(mockCalendar).toHaveBeenCalledWith(range, true);
+});
+
+it('disables the query when CLASS_SESSION_READ permission is missing', () => {
+  mockState.user.permissions = [];
+  expect(query().enabled).toBe(false);
 });
 
 it('separates cached months by mode, tenant, and learner', () => {

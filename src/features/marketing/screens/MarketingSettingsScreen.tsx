@@ -14,6 +14,8 @@ import {
   Video,
 } from "reicon-react-native";
 
+import { Permission, useCan } from "@/features/authorization";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
@@ -34,11 +36,17 @@ type ActiveSettingModal = "paid_goal" | "content_goal" | "alerts" | "info" | nul
 export function MarketingSettingsScreen() {
   const router = useRouter();
   const toast = useToast();
+  const isReadOnly = useIsReadOnly();
+  const canCreateTarget = useCan(Permission.MARKETING_TARGET_CREATE);
+  const canUpdateTarget = useCan(Permission.MARKETING_TARGET_UPDATE);
   const alertRules = useMarketingStore((s) => s.alertRules);
   const toggleAlertRule = useMarketingStore((s) => s.toggleAlertRule);
 
   const targetsQuery = useTenantMarketingTargets();
   const upsertTarget = useUpsertTenantTarget();
+
+  const canEditPaidGoal = targetsQuery.monthlyPaidTarget ? canUpdateTarget : canCreateTarget;
+  const canEditContentGoal = targetsQuery.weeklyContentTarget ? canUpdateTarget : canCreateTarget;
 
   const [activeModal, setActiveModal] = useState<ActiveSettingModal>(null);
   const [infoTitle, setInfoTitle] = useState("");
@@ -204,7 +212,7 @@ export function MarketingSettingsScreen() {
                 label: upsertTarget.isPending ? "Đang lưu..." : "Lưu chỉ tiêu",
                 requiresNetwork: true,
                 variant: "primary",
-                disabled: upsertTarget.isPending,
+                disabled: upsertTarget.isPending || isReadOnly || !canEditPaidGoal,
                 onPress: () => {
                   const targetValue = parseInt(paidGoalInput, 10);
                   if (!Number.isFinite(targetValue) || targetValue <= 0) {
@@ -271,7 +279,7 @@ export function MarketingSettingsScreen() {
                 label: upsertTarget.isPending ? "Đang lưu..." : "Lưu KPI",
                 requiresNetwork: true,
                 variant: "primary",
-                disabled: upsertTarget.isPending,
+                disabled: upsertTarget.isPending || isReadOnly || !canEditContentGoal,
                 onPress: () => {
                   const targetValue = parseInt(contentGoalInput, 10);
                   if (!Number.isFinite(targetValue) || targetValue <= 0) {
@@ -343,6 +351,7 @@ export function MarketingSettingsScreen() {
               </View>
               <Switch
                 value={rule.enabled}
+                disabled={isReadOnly || !canUpdateTarget}
                 onValueChange={() => toggleAlertRule(rule.id)}
                 trackColor={{
                   false: Colors.light.divider,

@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { DEVELOPMENT_FEATURE_GROUPS } from "../components/activities.constants";
 import { useFeatureFlags, useUpdateFeatureFlag, retryFeatureFlagSync } from "../featureFlags";
-import { useAuthSession } from "@/features/authentication";
+import { useIsPlatformOwner } from "@/features/authorization";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AdminCard, AdminEmptyState, AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
@@ -15,7 +15,7 @@ import { Colors, activeEffect, hexToRgba } from "@/theme";
 export function DevelopmentFeaturesScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const router = useRouter();
-  const { user } = useAuthSession();
+  const isPlatformOwner = useIsPlatformOwner();
   const flags = useFeatureFlags();
   const update = useUpdateFeatureFlag();
   const toast = useToast();
@@ -41,7 +41,7 @@ export function DevelopmentFeaturesScreen() {
       trackColor={{ false: "#C7C7C7", true: "#00C985" }} thumbColor="#FFFFFF" />
   };
 
-  if (!user?.roles?.includes("SYSTEM_ADMIN")) {
+  if (!isPlatformOwner) {
     return <StackScreenLayout title="Tính năng phát triển"><AdminEmptyState message="Bạn không có quyền truy cập." /></StackScreenLayout>;
   }
   return (

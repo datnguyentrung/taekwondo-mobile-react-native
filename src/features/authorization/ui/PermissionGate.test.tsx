@@ -50,4 +50,25 @@ describe('PermissionGate', () => {
     expect(view.getByText('Forbidden')).toBeTruthy();
     expect(view.queryByText('Allowed')).toBeNull();
   });
+
+  it('supports anyOf and allOf props', async () => {
+    mockPermissions([Permission.COURSE_READ]);
+    const anyView = await render(
+      <PermissionGate anyOf={[Permission.COURSE_UPDATE, Permission.COURSE_READ]}>
+        <Text>AnyAllowed</Text>
+      </PermissionGate>,
+    );
+    expect(anyView.getByText('AnyAllowed')).toBeTruthy();
+
+    const allView = await render(
+      <PermissionGate
+        allOf={[Permission.COURSE_READ, Permission.COURSE_UPDATE]}
+        fallback={<Text>MissingAll</Text>}
+      >
+        <Text>AllAllowed</Text>
+      </PermissionGate>,
+    );
+    expect(allView.getByText('MissingAll')).toBeTruthy();
+    expect(allView.queryByText('AllAllowed')).toBeNull();
+  });
 });

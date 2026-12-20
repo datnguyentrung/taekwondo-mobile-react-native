@@ -6,8 +6,9 @@ import {
   selectCurrentPersonId,
   useAuthStore,
 } from "@/features/authentication/store/auth.store";
-import { Permission, usePermissions } from "@/features/authorization";
+import { Permission, useCan, usePermissions } from "@/features/authorization";
 import { formatLeaveDeadlineMessage } from "@/features/leave-request/domain/leaveDeadline";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useToast } from "@/shared/ui/Toast";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,10 +49,8 @@ export default function SessionScheduleScreen() {
   const toast = useToast();
   const activePersonId = useAuthStore(selectCurrentPersonId);
   const permissions = usePermissions();
-  const access = getSessionDetailAccess(permissions);
-  const canCreateSession = Boolean(
-    permissions?.includes(Permission.CLASS_SESSION_CREATE),
-  );
+  const isReadOnly = useIsReadOnly();
+  const canCreateSession = useCan(Permission.CLASS_SESSION_CREATE);
   const insets = useSafeAreaInsets();
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     formatToDateString(new Date()),
@@ -197,6 +196,18 @@ export default function SessionScheduleScreen() {
     }
   }, [selectedDate]);
 
+  const sheetAccess = useMemo(
+    () =>
+      getSessionDetailAccess(
+        permissions,
+        selectedSessionDetail?.capabilities,
+        selectedSessionDetail?.status,
+      ),
+    [permissions, selectedSessionDetail],
+  );
+  const canNotifySelectedSession =
+    selectedSessionDetail?.capabilities?.canNotify ?? announce.canSend;
+
   return (
     <>
       <BottomTabScreenLayout
@@ -308,7 +319,9 @@ export default function SessionScheduleScreen() {
       </BottomTabScreenLayout>
 
       <SessionDetailSheet
-        {...access}
+        canEvaluate={sheetAccess.canEvaluate}
+        canRequestLeave={sheetAccess.canRequestLeave}
+        isReadOnly={isReadOnly}
         onExpiredLeavePress={(session) =>
           toast.show({
             message: formatLeaveDeadlineMessage(session.sessionDate),
@@ -338,7 +351,7 @@ export default function SessionScheduleScreen() {
         session={selectedSessionDetail}
         visible={!!selectedSessionDetail}
         onClose={() => setSelectedSessionDetail(null)}
-        canNotify={Boolean(selectedSessionDetail?.courseId)}
+        canNotify={canNotifySelectedSession}
         onNotify={(session) => {
           if (!session.courseId) return;
           const params = new URLSearchParams({

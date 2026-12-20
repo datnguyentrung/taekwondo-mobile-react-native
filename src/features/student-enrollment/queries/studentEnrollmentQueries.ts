@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Permission, useCan } from "@/features/authorization";
 import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
 import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
@@ -10,10 +11,11 @@ const FROM = "2000-01-01";
 const TO = "2100-12-31";
 
 export function useStudentEnrollments(personId?: string) {
+  const canRead = useCan(Permission.STUDENT_ENROLLMENT_READ);
   const query = useInfinitePageQuery({
     persistence: useQueryPersistence('STANDARD', 'person'),
     queryKey: ["student-enrollments", "by-person", personId ?? ""],
-    enabled: Boolean(personId),
+    enabled: Boolean(personId) && canRead,
     fetchPage: ({ page, size, signal }) =>
       studentEnrollmentApi.list({ from: FROM, to: TO, studentPersonId: personId, page, size, sort: "startDate,desc" }, { signal }),
     getItemId: (item) => item.studentEnrollmentId,
@@ -22,10 +24,11 @@ export function useStudentEnrollments(personId?: string) {
 }
 
 export function useCoachAssignments(personId?: string) {
+  const canRead = useCan(Permission.COURSE_STAFF_ASSIGNMENT_READ);
   const query = useInfinitePageQuery({
     persistence: useQueryPersistence('STANDARD', 'person'),
     queryKey: ["course-staff-assignments", "by-person", personId ?? ""],
-    enabled: Boolean(personId),
+    enabled: Boolean(personId) && canRead,
     fetchPage: ({ page, size, signal }) => courseStaffAssignmentApi.list({ staffPersonId: personId, page, size, sort: "startDate,desc" }, { signal }),
     getItemId: (item) => item.courseStaffAssignmentId,
   });

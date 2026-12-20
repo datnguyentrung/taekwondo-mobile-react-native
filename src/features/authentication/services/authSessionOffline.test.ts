@@ -11,11 +11,12 @@ jest.mock('../api/authApi', () => ({
   authApi: { getAccount: jest.fn(), refresh: jest.fn(), updateFcm: jest.fn() },
 }));
 jest.mock('@/infrastructure/query/queryClient', () => ({
-  queryClient: { clear: jest.fn(), refetchQueries: jest.fn() },
+  queryClient: { clear: jest.fn(), refetchQueries: jest.fn(), cancelQueries: jest.fn().mockResolvedValue(undefined) },
 }));
 jest.mock('@/infrastructure/query/queryCacheStore', () => ({
   clearQueryCache: jest.fn().mockResolvedValue(undefined),
   deleteQueryCacheByScope: jest.fn().mockResolvedValue(undefined),
+  deleteQueryCacheByPermSigMismatch: jest.fn().mockResolvedValue(undefined),
 }));
 jest.mock('./authSessionStorageService', () => ({
   authSessionStorageService: {
