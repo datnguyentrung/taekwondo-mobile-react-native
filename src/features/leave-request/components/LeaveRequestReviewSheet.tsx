@@ -157,6 +157,7 @@ export function LeaveRequestReviewSheet({
         {
           key: 'reject-leave',
           label: 'Từ chối',
+          requiresNetwork: true,
           variant: 'outline',
           flex: 1,
           disabled: isSubmitting,
@@ -165,6 +166,7 @@ export function LeaveRequestReviewSheet({
         {
           key: 'approve-leave',
           label: 'Phê duyệt',
+          requiresNetwork: true,
           variant: 'primary',
           flex: 1.4,
           disabled: isSubmitting,

@@ -177,6 +177,7 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
         key: "delete",
         label: "",
         accessibilityLabel: "Xóa ghi danh",
+        requiresNetwork: true,
         variant: "ghost",
         flex: 0,
         disabled: isDeleting,
@@ -219,7 +220,7 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
         floatingContent={
           <>
             {lead && canUpdate ? (
-              <FloatingActionButton
+              <FloatingActionButton requiresNetwork
                 icon={<UserAdd />}
                 accessibilityLabel="Phân công người phụ trách tư vấn"
                 bottomOffset={hasFloating ? 108 : 24}
@@ -363,7 +364,7 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
         )}
       </StackScreenLayout>
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmDeleteOpen}
         title="Xóa ghi danh"
         description={`Bạn có chắc muốn xóa hồ sơ "${lead?.fullName ?? ""}" không? Thao tác này không thể hoàn tác.`}
@@ -373,7 +374,7 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
         onConfirm={handleConfirmDelete}
       />
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmOfficialOpen}
         title="Đăng ký chính thức"
         description={`Xác nhận chuyển hồ sơ "${lead?.fullName ?? ""}" sang trạng thái đã ghi danh chính thức?`}

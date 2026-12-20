@@ -105,6 +105,7 @@ export function UserDetailScreen() {
                         key: "delete",
                         label: "",
                         accessibilityLabel: "Xóa người dùng",
+                        requiresNetwork: true,
                         variant: "ghost" as const,
                         disabled: deleting,
                         flex: 0,
@@ -237,7 +238,7 @@ export function UserDetailScreen() {
           )}
         </View>
       </StackScreenLayout>
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirming}
         title="Xóa người dùng"
         description="Tài khoản, vai trò và các liên kết hồ sơ của người dùng sẽ bị ảnh hưởng. Thao tác này không thể hoàn tác."

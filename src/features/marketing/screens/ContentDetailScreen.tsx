@@ -139,6 +139,7 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
               key: "delete",
               label: "",
               accessibilityLabel: "Xóa nội dung",
+              requiresNetwork: true,
               variant: "ghost",
               flex: 0,
               icon: (
@@ -277,7 +278,7 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
           </ThemedText>
         ) : null}
         {allowed ? (
-          <AdminButton
+          <AdminButton requiresNetwork
             variant="secondary"
             label={isSyncing ? "Đang đồng bộ…" : remaining > 0
               ? `Đồng bộ sau ${waitLabel}` : item.syncStatus === "failed" ? "Thử đồng bộ lại" : "Đồng bộ chỉ số"}
@@ -409,7 +410,7 @@ export function ContentDetailScreen({ contentId }: { contentId: string }) {
         }}
       />
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={deleteDialogOpen}
         title="Xóa nội dung?"
         description="Nội dung sẽ được ẩn khỏi danh sách đã đăng nhưng vẫn giữ lại lịch sử số liệu."

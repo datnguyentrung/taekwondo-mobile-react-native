@@ -196,6 +196,7 @@ export function PositionDetailScreen() {
                         key: "delete",
                         label: "",
                         accessibilityLabel: "Xóa chức vụ",
+                        requiresNetwork: true,
                         variant: "ghost" as const,
                         disabled: deleting,
                         flex: 0,
@@ -277,7 +278,7 @@ export function PositionDetailScreen() {
           )}
         </View>
       </StackScreenLayout>
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirming}
         title="Xóa chức vụ"
         description={`Chức vụ “${position.data?.name ?? ""}” sẽ bị xóa vĩnh viễn. Hãy bảo đảm không còn nhân sự được gán.`}
@@ -419,6 +420,7 @@ export function PositionStaffScreen() {
             actions={[
               {
                 label: `Lưu${selectedPersonIds.size ? ` (${selectedPersonIds.size})` : ""}`,
+                requiresNetwork: true,
                 disabled: selectedPersonIds.size === 0,
                 loading: assignPeople.isPending,
                 onPress: () => void savePeople(),
@@ -549,13 +551,13 @@ function PositionFormScreen({ mode }: { mode: "create" | "edit" }) {
             tại.
           </AdminInfoBanner>
         ) : null}
-        <AdminButton
+        <AdminButton requiresNetwork
           label={mode === "create" ? "Tạo chức vụ" : "Lưu thay đổi"}
           disabled={!valid}
           onPress={() => setConfirming(true)}
         />
         {mode === "edit" ? (
-          <AdminButton
+          <AdminButton requiresNetwork
             label="Xóa chức vụ"
             variant="text"
             onPress={() => setConfirmDelete(true)}
@@ -567,7 +569,7 @@ function PositionFormScreen({ mode }: { mode: "create" | "edit" }) {
             onPress={() => router.back()}
           />
         )}
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirming}
           title={mode === "create" ? "Tạo chức vụ mới?" : "Lưu thay đổi?"}
           description={`Thông tin “${name || "chức vụ"}” sẽ được ${mode === "create" ? "tạo mới" : "cập nhật"}.`}
@@ -576,7 +578,7 @@ function PositionFormScreen({ mode }: { mode: "create" | "edit" }) {
           onCancel={() => setConfirming(false)}
           onConfirm={save}
         />
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirmDelete}
           title="Xóa chức vụ?"
           description="Chức vụ sẽ bị xóa vĩnh viễn và không thể hoàn tác."

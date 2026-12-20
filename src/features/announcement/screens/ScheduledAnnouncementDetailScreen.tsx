@@ -204,6 +204,7 @@ export default function ScheduledAnnouncementDetailScreen({
                       key: "delete",
                       label: "",
                       accessibilityLabel: "Xóa lịch gửi",
+                      requiresNetwork: true,
                       variant: "ghost" as const,
                       flex: 0,
                       style: styles.deleteIconButton,
@@ -326,7 +327,7 @@ export default function ScheduledAnnouncementDetailScreen({
         </>
       ) : null}
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmCancel}
         title="Hủy lịch gửi"
         description="Thông báo sẽ không được gửi. Bạn có thể tạo lại sau."
@@ -335,7 +336,7 @@ export default function ScheduledAnnouncementDetailScreen({
         onCancel={() => setConfirmCancel(false)}
         onConfirm={doCancel}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmDelete}
         title="Xóa lịch gửi"
         description="Lịch gửi sẽ bị xóa vĩnh viễn và không thể khôi phục."

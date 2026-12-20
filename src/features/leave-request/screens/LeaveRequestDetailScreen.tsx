@@ -234,7 +234,7 @@ export function LeaveRequestDetailScreen({ leaveRequestId }: { leaveRequestId: s
         </View>
       </StackScreenLayout>
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmCancelVisible}
         title="Hủy đơn xin nghỉ?"
         description="Đơn xin nghỉ sẽ chuyển sang trạng thái đã hủy và không thay đổi lịch tập."

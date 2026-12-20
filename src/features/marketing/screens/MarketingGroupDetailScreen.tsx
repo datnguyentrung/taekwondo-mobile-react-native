@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import {
   Check,
@@ -75,6 +76,7 @@ function ThreeDotsIcon() {
 }
 
 export function MarketingGroupDetailScreen({ groupId }: { groupId: string }) {
+  const offline = useIsReadOnly();
   const router = useRouter();
   const toast = useToast();
 
@@ -529,6 +531,7 @@ export function MarketingGroupDetailScreen({ groupId }: { groupId: string }) {
             {canUpdateMembers ? (
               <Pressable
                 accessibilityRole="button"
+                disabled={offline}
                 onPress={() => setLeaderSheetOpen(true)}
                 style={({ pressed }) => [
                   styles.changeLeaderPill,
@@ -1125,6 +1128,7 @@ export function MarketingGroupDetailScreen({ groupId }: { groupId: string }) {
             actions={[
               {
                 label: "Lưu thông tin",
+                requiresNetwork: true,
                 variant: "primary",
                 disabled: !editName.trim() || actionBusy,
                 loading: actionBusy,

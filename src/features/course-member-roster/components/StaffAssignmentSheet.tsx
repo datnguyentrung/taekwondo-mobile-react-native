@@ -181,7 +181,7 @@ export function StaffAssignmentSheet({
               />
             </View>
             <View style={styles.footerAction}>
-              <PrimaryActionButton
+              <PrimaryActionButton requiresNetwork
                 title="Thêm"
                 loading={isSubmitting}
                 disabled={!scheduleId || !selectedPerson || isSubmitting}

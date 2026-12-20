@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from "react-native";
 
+import { useNetworkBlocked } from "@/infrastructure/query/connectivity";
 import { Colors, activeEffect, radii } from "@/theme";
 import { ThemedText } from "./ThemedText";
 
@@ -11,6 +12,8 @@ type ConfirmationDialogProps = {
   confirmLabel: string;
   cancelLabel?: string;
   pending?: boolean;
+  /** The confirmed action writes to the server; disabled while offline/read-only. */
+  requiresNetwork?: boolean;
   confirmVariant?: "primary" | "danger";
   actionOrder?: "cancel-confirm" | "confirm-cancel";
   presentation?: "modal" | "inline";
@@ -27,6 +30,7 @@ export function ConfirmationDialog({
   confirmLabel,
   cancelLabel = "Hủy",
   pending = false,
+  requiresNetwork = false,
   confirmVariant = "primary",
   actionOrder = "cancel-confirm",
   presentation = "modal",
@@ -35,6 +39,8 @@ export function ConfirmationDialog({
   onCancel,
   onConfirm,
 }: ConfirmationDialogProps) {
+  const offlineBlocked = useNetworkBlocked(requiresNetwork);
+  const confirmBlocked = pending || offlineBlocked;
   const confirmColor =
     confirmVariant === "danger" ? Colors.light.error : Colors.light.primary;
 
@@ -60,12 +66,13 @@ export function ConfirmationDialog({
     <Pressable
       key="confirm"
       accessibilityRole="button"
-      accessibilityState={{ busy: pending, disabled: pending }}
-      disabled={pending}
+      accessibilityState={{ busy: pending, disabled: confirmBlocked }}
+      disabled={confirmBlocked}
       onPress={onConfirm}
       style={({ pressed }) => [
         styles.modalConfirm,
         { backgroundColor: confirmColor },
+        offlineBlocked && !pending ? styles.confirmBlocked : null,
         activeEffect(pressed, "pressed"),
       ]}
     >
@@ -178,6 +185,7 @@ const styles = StyleSheet.create({
   modalCancelText: {
     color: Colors.light.text,
   },
+  confirmBlocked: { opacity: 0.5 },
   modalConfirm: {
     flex: 1,
     minHeight: 48,

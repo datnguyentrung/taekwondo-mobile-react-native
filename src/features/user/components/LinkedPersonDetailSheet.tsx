@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import {
@@ -35,6 +36,7 @@ export function LinkedPersonDetailSheet({
   userId,
   onClose,
 }: LinkedPersonDetailSheetProps) {
+  const offline = useIsReadOnly();
   const [prevPersonId, setPrevPersonId] = useState<string | undefined>(
     person?.personId,
   );
@@ -270,6 +272,7 @@ export function LinkedPersonDetailSheet({
               </View>
               <Pressable
                 accessibilityRole="button"
+                disabled={offline}
                 onPress={() => setPositionPickerOpen(true)}
                 style={({ pressed }) => [
                   styles.positionPillButton,

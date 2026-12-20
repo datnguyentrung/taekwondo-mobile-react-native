@@ -164,6 +164,7 @@ export function AddTeamMembersSheet({
           actions={[
             {
               label: buttonLabel,
+              requiresNetwork: true,
               variant: "primary",
               disabled: selectedUsers.length === 0 || submitting,
               loading: submitting,

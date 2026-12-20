@@ -118,6 +118,7 @@ export function CourseDetailScreen({
             actions={[
               {
                 label: "Thu hồi đăng ký",
+                requiresNetwork: true,
                 variant: "danger",
                 disabled: cancelMutation.isPending,
                 onPress: handleOpenConfirm,
@@ -187,6 +188,7 @@ export function CourseDetailScreen({
               },
               {
                 label: "Xác nhận thu hồi",
+                requiresNetwork: true,
                 variant: "danger",
                 loading: cancelMutation.isPending,
                 disabled: cancelMutation.isPending || !reason.trim(),

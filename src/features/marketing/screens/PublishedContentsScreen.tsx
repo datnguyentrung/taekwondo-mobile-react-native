@@ -114,7 +114,7 @@ export function PublishedContentsScreen() {
           <DefaultHeaderActions key="default-header-actions" />,
         ]}
         floatingContent={
-          <FloatingActionButton
+          <FloatingActionButton requiresNetwork
             icon={<Plus />}
             label="Khai báo"
             accessibilityLabel="Khai báo nội dung mới"

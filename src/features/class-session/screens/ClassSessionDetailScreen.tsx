@@ -155,6 +155,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
         key: "pause",
         label: "",
         accessibilityLabel: "Tạm dừng buổi tập",
+        requiresNetwork: true,
         variant: "ghost",
         flex: 0,
         icon: <AppIcon icon={<Pause />} size={28} color={Colors.light.warning} />,
@@ -238,7 +239,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
           </>
         )}
       </View>
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmCancel}
         title="Tạm dừng buổi tập"
         description="Buổi tập sẽ chuyển sang trạng thái tạm dừng (CANCELLED). Bạn có chắc chắn muốn tiếp tục?"
@@ -248,7 +249,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
         onCancel={() => setConfirmCancel(false)}
         onConfirm={handleCancel}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmDelete}
         title="Xóa buổi tập"
         description="Buổi tập sẽ bị xóa và không thể khôi phục. Bạn có chắc chắn muốn tiếp tục?"
@@ -274,6 +275,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
             ? [
                 {
                   id: "announce",
+                  requiresNetwork: true,
                   label: "Gửi thông báo",
                   icon: <AppIcon icon={<Bullhorn />} size={22} color={Colors.light.primary} />,
                   onPress: announceOpen,
@@ -284,6 +286,7 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
             ? [
                 {
                   id: "delete",
+                  requiresNetwork: true,
                   label: "Xóa hẳn buổi tập",
                   destructive: true,
                   icon: <AppIcon icon={<Trash6 />} size={22} color={Colors.light.error} />,

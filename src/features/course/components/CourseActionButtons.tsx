@@ -76,6 +76,7 @@ export function CourseActionButtons({
               {
                 label: "",
                 accessibilityLabel: "Gửi thông báo cho khóa học",
+                requiresNetwork: true,
                 variant: "ghost" as const,
                 onPress: onNotifyPress,
                 flex: 0,
@@ -101,6 +102,7 @@ export function CourseActionButtons({
               {
                 label: "",
                 accessibilityLabel: deleteAccessibilityLabel,
+                requiresNetwork: true,
                 variant: "ghost" as const,
                 disabled: deleteDisabled,
                 onPress: onDeletePress,

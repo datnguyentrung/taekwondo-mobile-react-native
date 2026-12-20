@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { SkeletonList } from "@/shared/ui/skeleton";
 
@@ -13,6 +14,7 @@ import {
 } from "../api/notificationPolicyApi";
 
 export default function NotificationPreferencesScreen() {
+  const offline = useIsReadOnly();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -81,7 +83,7 @@ export default function NotificationPreferencesScreen() {
                 </View>
                 <Switch
                   value={item.enabled}
-                  disabled={item.mandatory || mutation.isPending}
+                  disabled={item.mandatory || mutation.isPending || offline}
                   onValueChange={(val) => toggleGroup(item, val, item.pushEnabled)}
                   trackColor={{ true: Colors.light.primary }}
                 />
@@ -90,7 +92,7 @@ export default function NotificationPreferencesScreen() {
                 <ThemedText style={styles.pushLabel}>Nhận thông báo đẩy (Push)</ThemedText>
                 <Switch
                   value={item.pushEnabled}
-                  disabled={item.mandatory || !item.enabled || mutation.isPending}
+                  disabled={item.mandatory || !item.enabled || mutation.isPending || offline}
                   onValueChange={(val) => toggleGroup(item, item.enabled, val)}
                   trackColor={{ true: Colors.light.primary }}
                 />

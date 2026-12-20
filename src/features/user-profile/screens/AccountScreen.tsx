@@ -261,7 +261,7 @@ export function AccountDrawer({
           onConfirm={confirmLogout}
         />
 
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirmingKioskUnregister}
           title="Hủy đăng ký Kiosk?"
           description="Thiết bị này sẽ không còn tự kết nối và nhận lệnh Kiosk cho đến khi được đăng ký lại."

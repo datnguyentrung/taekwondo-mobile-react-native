@@ -45,7 +45,7 @@ export function DeviceEditScreen() {
       <Field label="Nhóm" value={draft.groupCode} onChangeText={(groupCode) => setDraft({ ...draft, groupCode })} />
       <Field label="Khu vực" value={draft.areaLabel} onChangeText={(areaLabel) => setDraft({ ...draft, areaLabel })} />
       <Field label="Vị trí" value={draft.locationLabel} onChangeText={(locationLabel) => setDraft({ ...draft, locationLabel })} />
-      <ConfirmationDialog visible={confirmLock} title={target === 'SUSPENDED' ? 'Khóa thiết bị?' : 'Mở khóa thiết bị?'} description={target === 'SUSPENDED' ? 'Thiết bị sẽ bị ngắt kết nối MQTT sau lần Fog đồng bộ kế tiếp.' : 'Thiết bị sẽ được phép kết nối lại bằng credential hiện tại.'} confirmLabel={target === 'SUSPENDED' ? 'Khóa' : 'Mở khóa'} confirmVariant={target === 'SUSPENDED' ? 'danger' : 'primary'} pending={lifecycle.isPending} onCancel={() => setConfirmLock(false)} onConfirm={() => lifecycle.mutate(target)} />
+      <ConfirmationDialog requiresNetwork visible={confirmLock} title={target === 'SUSPENDED' ? 'Khóa thiết bị?' : 'Mở khóa thiết bị?'} description={target === 'SUSPENDED' ? 'Thiết bị sẽ bị ngắt kết nối MQTT sau lần Fog đồng bộ kế tiếp.' : 'Thiết bị sẽ được phép kết nối lại bằng credential hiện tại.'} confirmLabel={target === 'SUSPENDED' ? 'Khóa' : 'Mở khóa'} confirmVariant={target === 'SUSPENDED' ? 'danger' : 'primary'} pending={lifecycle.isPending} onCancel={() => setConfirmLock(false)} onConfirm={() => lifecycle.mutate(target)} />
       <CancellableLoadingOverlay visible={save.isPending || lifecycle.isPending} message="Đang cập nhật thiết bị…" />
     </View>
   </StackScreenLayout>;

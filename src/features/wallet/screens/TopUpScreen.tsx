@@ -285,6 +285,7 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
               {
                 key: "submit",
                 label: isDirect ? "Xác nhận nạp tiền" : "Gửi yêu cầu nạp tiền",
+                requiresNetwork: true,
                 variant: "primary",
                 flex: 1.3,
                 loading: submitTopUp.isPending,
@@ -333,7 +334,7 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
           />
         )}
 
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirmVisible}
           title={isDirect ? "Xác nhận đã đối soát" : "Gửi yêu cầu nạp tiền"}
           description={isDirect

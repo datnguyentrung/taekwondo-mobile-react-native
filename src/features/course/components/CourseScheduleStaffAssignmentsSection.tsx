@@ -252,6 +252,7 @@ export function CourseScheduleStaffAssignmentsSection({
       {
         key: "save-assignment",
         label: isEditing ? "Lưu phân công" : "Thêm phân công",
+        requiresNetwork: true,
         accessibilityLabel: isEditing ? "Lưu phân công" : "Thêm phân công",
         variant: "primary",
         disabled: !canSave,
@@ -264,6 +265,7 @@ export function CourseScheduleStaffAssignmentsSection({
               key: "delete-assignment",
               label: "",
               accessibilityLabel: "Xóa phân công",
+              requiresNetwork: true,
               variant: "ghost" as const,
               disabled: busy || detailQuery.isLoading,
               flex: 0,
@@ -382,7 +384,7 @@ export function CourseScheduleStaffAssignmentsSection({
         <View style={styles.chips}>{assignmentStatuses.map((status) => <AdminChip key={status} label={CourseStaffAssignmentStatusLabel[status]} selected={assignmentStatus === status} onPress={busy ? undefined : () => setAssignmentStatus(status)} />)}</View>
       </View>
       <AdminField label="Ghi chú" value={note} placeholder="Không bắt buộc" editable={!busy} multiline onChangeText={setNote} />
-      <ConfirmationDialog visible={deleteConfirmationVisible} title="Xóa phân công" description="Bạn có chắc chắn muốn xóa vĩnh viễn phân công này không? Thao tác không thể hoàn tác." confirmLabel="Xóa" cancelLabel="Hủy" confirmVariant="danger" pending={deleteAssignmentMutation.isPending} onCancel={() => setDeleteConfirmationVisible(false)} onConfirm={() => void deleteAssignment()} />
+      <ConfirmationDialog requiresNetwork visible={deleteConfirmationVisible} title="Xóa phân công" description="Bạn có chắc chắn muốn xóa vĩnh viễn phân công này không? Thao tác không thể hoàn tác." confirmLabel="Xóa" cancelLabel="Hủy" confirmVariant="danger" pending={deleteAssignmentMutation.isPending} onCancel={() => setDeleteConfirmationVisible(false)} onConfirm={() => void deleteAssignment()} />
     </View>
   );
 }

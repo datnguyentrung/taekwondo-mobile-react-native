@@ -67,6 +67,7 @@ export function AttachTeamChannelsSheet({
           actions={[
             {
               label: `Xác nhận cấu hình nhóm (${selectedIds.length} kênh)`,
+              requiresNetwork: true,
               variant: "primary",
               disabled: busy,
               loading: busy,

@@ -268,7 +268,7 @@ export function CourseCatalogScreen({
         title="Khóa học"
         floatingContent={
           isMyCoursesMode && activeContext?.personCode ? (
-            <FloatingActionButton
+            <FloatingActionButton requiresNetwork
               icon={<Plus />}
               accessibilityLabel="Đăng ký gói học"
               testID="my-courses-register-button"

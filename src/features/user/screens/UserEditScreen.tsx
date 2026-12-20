@@ -111,13 +111,13 @@ export function UserEditScreen() {
         <AdminInfoBanner>
           Khóa hoặc vô hiệu hóa tài khoản có thể khiến các phiên đăng nhập hiện tại mất quyền truy cập.
         </AdminInfoBanner>
-        <AdminButton
+        <AdminButton requiresNetwork
           label="Lưu thay đổi"
           disabled={!isFormValid || save.isPending}
           onPress={() => setConfirming(true)}
         />
-        <AdminButton label="Xóa người dùng" variant="text" onPress={() => setConfirmDelete(true)} />
-        <ConfirmationDialog
+        <AdminButton requiresNetwork label="Xóa người dùng" variant="text" onPress={() => setConfirmDelete(true)} />
+        <ConfirmationDialog requiresNetwork
           visible={confirming}
           title="Lưu thay đổi?"
           description="Số điện thoại và trạng thái tài khoản sẽ được cập nhật ngay."
@@ -137,7 +137,7 @@ export function UserEditScreen() {
             })
           }
         />
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirmDelete}
           title="Xóa người dùng?"
           description="Tài khoản và các liên kết liên quan sẽ bị ảnh hưởng. Thao tác này không thể hoàn tác."

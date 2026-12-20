@@ -191,6 +191,7 @@ export function StepFlow({
       key: isLastStep ? "step-flow-submit" : "step-flow-next",
       testID: isLastStep ? "step-flow-submit-button" : "step-flow-next-button",
       label: isLastStep ? submitLabel : nextLabel,
+      requiresNetwork: isLastStep,
       variant: "primary",
       disabled: !canProceed || isSubmitting,
       loading: validating,
@@ -250,7 +251,7 @@ export function StepFlow({
         containerStyle={actionBarContainerStyle}
       />
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmVisible}
         title={confirmDialog.title}
         description={confirmDialog.description}

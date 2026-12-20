@@ -618,7 +618,7 @@ export function TrainingPlanRegistrationScreen({
         }}
         onClose={() => setDatePickerOpen(false)}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmingPayment}
         title="Xác nhận thanh toán"
         description={`Bạn xác nhận thanh toán ${money(selectedPlan?.finalPrice)} cho gói ${selectedPlan?.name ?? "đã chọn"}? Lịch cố định sẽ được chốt ngay khi giao dịch thành công.`}

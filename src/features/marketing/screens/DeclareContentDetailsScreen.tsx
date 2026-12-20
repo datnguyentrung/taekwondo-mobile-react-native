@@ -361,6 +361,7 @@ export function DeclareContentDetailsScreen() {
               actions={[
                 {
                   label: "Lưu nội dung",
+                  requiresNetwork: true,
                   variant: "primary",
                   disabled: !canSave,
                   onPress: () => void handleSave(),

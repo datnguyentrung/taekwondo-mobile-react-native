@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from "react-native";
@@ -52,6 +53,7 @@ function formatDisplayDate(dateStr?: string | null) {
 }
 
 export default function GeneralInfoScreen() {
+  const offline = useIsReadOnly();
   const toast = useToast();
   const { activeContext, user } = useAuthSession();
   const personId = activeContext?.personId;
@@ -301,6 +303,7 @@ export default function GeneralInfoScreen() {
               styles.sheetOption,
               activeEffect(pressed, "pressedScale"),
             ]}
+            disabled={offline}
             onPress={handleTakePhoto}
             accessibilityRole="button"
             accessibilityLabel="Chụp ảnh mới"
@@ -316,6 +319,7 @@ export default function GeneralInfoScreen() {
               styles.sheetOption,
               activeEffect(pressed, "pressedScale"),
             ]}
+            disabled={offline}
             onPress={handlePickImage}
             accessibilityRole="button"
             accessibilityLabel="Tải ảnh lên từ thư viện"
@@ -333,6 +337,7 @@ export default function GeneralInfoScreen() {
                 styles.sheetOptionDelete,
                 activeEffect(pressed, "pressedScale"),
               ]}
+              disabled={offline}
               onPress={handleDeletePhoto}
               accessibilityRole="button"
               accessibilityLabel="Xóa ảnh đại diện"

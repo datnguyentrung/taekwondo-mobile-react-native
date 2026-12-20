@@ -128,7 +128,7 @@ export function TopUpRequestReviewDetailScreen({ requestId }: { requestId?: stri
             <ThemedText type="bodySmall" style={styles.warning}>
               Ảnh chỉ hỗ trợ đối soát. Hãy kiểm tra tiền thực nhận trước khi duyệt.
             </ThemedText>
-            <PrimaryActionButton title="Đã đối soát, duyệt nạp tiền" onPress={() => setConfirmApprove(true)} />
+            <PrimaryActionButton requiresNetwork title="Đã đối soát, duyệt nạp tiền" onPress={() => setConfirmApprove(true)} />
             <FormField
               label="Lý do từ chối"
               value={rejectReason}
@@ -136,7 +136,7 @@ export function TopUpRequestReviewDetailScreen({ requestId }: { requestId?: stri
               maxLength={500}
               onChangeText={setRejectReason}
             />
-            <PrimaryActionButton
+            <PrimaryActionButton requiresNetwork
               title="Từ chối yêu cầu"
               variant="outline"
               disabled={!rejectReason.trim()}
@@ -145,7 +145,7 @@ export function TopUpRequestReviewDetailScreen({ requestId }: { requestId?: stri
           </>
         ) : null}
 
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirmApprove}
           title="Xác nhận đã nhận tiền"
           description={`Cộng ${formatVnd(request.amount)} vào ví ${request.studentName}. Thao tác này sẽ ghi sổ giao dịch.`}
@@ -154,7 +154,7 @@ export function TopUpRequestReviewDetailScreen({ requestId }: { requestId?: stri
           onCancel={() => setConfirmApprove(false)}
           onConfirm={() => void approveRequest()}
         />
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirmReject}
           title="Từ chối yêu cầu"
           description={`Từ chối yêu cầu của ${request.studentName} với lý do: ${rejectReason.trim()}`}

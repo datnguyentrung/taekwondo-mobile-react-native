@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
 
@@ -28,6 +29,8 @@ export interface FloatingActionItem {
   onPress?: () => void;
   variant?: FloatingActionVariant;
   disabled?: boolean;
+  /** The action writes to the server; disabled while offline/read-only. */
+  requiresNetwork?: boolean;
   loading?: boolean;
   icon?: React.ReactNode;
   iconPosition?: "left" | "right";
@@ -72,6 +75,7 @@ export function FloatingActionBar({
   contentStyle,
 }: FloatingActionBarProps) {
   const insets = useSafeAreaInsets();
+  const readOnly = useIsReadOnly();
   const isSheet = placement === "sheet";
   const isInline = placement === "inline";
   const resolvedMinBottomInset = minBottomInset ?? (isSheet || isInline ? 0 : 16);
@@ -122,7 +126,8 @@ export function FloatingActionBar({
               label,
               onPress,
               variant = index === actions.length - 1 ? "primary" : "outline",
-              disabled = false,
+              disabled: disabledProp = false,
+              requiresNetwork = false,
               loading = false,
               icon,
               iconPosition = "left",
@@ -133,6 +138,7 @@ export function FloatingActionBar({
               textStyle: customTextStyle,
             } = action;
 
+            const disabled = disabledProp || (requiresNetwork && readOnly);
             const isInteractive = !disabled && !loading;
 
             const buttonStyle = getButtonVariantStyle(variant, disabled);

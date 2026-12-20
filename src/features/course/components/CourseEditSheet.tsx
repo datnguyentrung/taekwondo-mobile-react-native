@@ -272,7 +272,7 @@ function CourseEditSheetComponent({
         />
       }
       footer={
-        <AdminButton
+        <AdminButton requiresNetwork
           label="Lưu thay đổi"
           variant="primary"
           disabled={!isDirty || !isValid || isSubmitting}

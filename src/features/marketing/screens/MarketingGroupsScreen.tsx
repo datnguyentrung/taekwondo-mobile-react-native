@@ -153,6 +153,7 @@ export function MarketingGroupsScreen() {
             actions={[
               {
                 label: "Tạo nhóm",
+                requiresNetwork: true,
                 variant: "primary",
                 disabled: !groupName.trim(),
                 onPress: handleCreate,

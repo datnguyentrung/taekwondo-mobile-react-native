@@ -383,7 +383,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
         onSuccess={handleEditSuccess}
       />
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={isDeleteDialogOpen}
         title="Xóa khóa học"
         description={`Bạn có chắc chắn muốn xóa khóa học "${course?.courseName ?? 'này'}" không? Thao tác này không thể hoàn tác.`}

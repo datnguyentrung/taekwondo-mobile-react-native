@@ -90,3 +90,13 @@ export class OfflineWriteError extends Error {
 export function isOfflineWriteError(error: unknown): error is OfflineWriteError {
   return error instanceof OfflineWriteError;
 }
+
+/**
+ * Offline condition for one action. Shared primitives call this with their
+ * `requiresNetwork` prop and OR the result into their existing `disabled` state,
+ * so business/permission conditions can later be OR-ed in the same place.
+ */
+export function useNetworkBlocked(requiresNetwork: boolean | undefined): boolean {
+  const readOnly = useIsReadOnly();
+  return Boolean(requiresNetwork) && readOnly;
+}

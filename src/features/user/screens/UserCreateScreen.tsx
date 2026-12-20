@@ -110,7 +110,7 @@ export function UserCreateScreen() {
           Tài khoản bắt buộc liên kết chính xác một hồ sơ khi tạo, theo hợp đồng
           backend hiện tại.
         </AdminInfoBanner>
-        <AdminButton
+        <AdminButton requiresNetwork
           label="Tạo người dùng"
           disabled={!valid}
           onPress={() => setConfirming(true)}
@@ -150,7 +150,7 @@ export function UserCreateScreen() {
           onSelect={(value) => setRelationship(value as RelationshipType)}
           onClose={() => setRelationshipSheet(false)}
         />
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirming}
           title="Tạo người dùng mới?"
           description={`Tài khoản ${phone} sẽ được tạo và liên kết với ${selectedPerson?.fullName ?? "hồ sơ đã chọn"}.`}

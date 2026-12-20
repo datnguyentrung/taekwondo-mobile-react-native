@@ -114,6 +114,7 @@ export default function AnnouncementConfirmScreen() {
             {
               key: "send",
               label: scheduling ? "Hẹn giờ gửi" : "Gửi thông báo",
+              requiresNetwork: true,
               variant: "primary",
               loading: composer.isSending,
               disabled: sendDisabled,

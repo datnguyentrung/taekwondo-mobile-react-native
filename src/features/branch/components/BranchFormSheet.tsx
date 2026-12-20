@@ -90,7 +90,7 @@ export function BranchFormSheet({
       accessibilityLabel={isEditing ? 'Chỉnh sửa cơ sở' : 'Thêm cơ sở mới'}
       onClose={onClose}
       footer={
-        <AdminButton
+        <AdminButton requiresNetwork
           label={isEditing ? 'Lưu thay đổi' : 'Tạo cơ sở'}
           variant="primary"
           loading={submitting}

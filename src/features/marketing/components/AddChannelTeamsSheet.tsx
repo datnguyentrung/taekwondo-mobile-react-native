@@ -86,6 +86,7 @@ export function AddChannelTeamsSheet({
           actions={[
             {
               label: "Thêm nhóm đã chọn",
+              requiresNetwork: true,
               variant: "primary",
               disabled: selectedIds.length === 0 || busy,
               loading: busy,

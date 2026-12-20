@@ -153,7 +153,7 @@ export function SessionAttendanceScreen({
       scrollEnabled={false}
       floatingContent={
         classSessionId && canCreate ? (
-          <FloatingActionButton
+          <FloatingActionButton requiresNetwork
             icon={<Plus />}
             label="Bổ sung"
             accessibilityLabel="Bổ sung điểm danh học viên tập thử"

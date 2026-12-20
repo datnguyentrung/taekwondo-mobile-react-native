@@ -137,6 +137,7 @@ export function TrainingPlanDetailScreen() {
                       key: "notify",
                       label: "",
                       accessibilityLabel: "Gửi thông báo cho gói học",
+                      requiresNetwork: true,
                       variant: "outline" as const,
                       onPress: announce.open,
                       icon: (
@@ -160,6 +161,7 @@ export function TrainingPlanDetailScreen() {
                 key: "delete",
                 label: "",
                 accessibilityLabel: "Xóa gói học",
+                requiresNetwork: true,
                 variant: "outline",
                 onPress: () => setConfirmDelete(true),
                 disabled: deleting,
@@ -249,7 +251,7 @@ export function TrainingPlanDetailScreen() {
           }
         }}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmDelete}
         title="Xóa gói học"
         description={`Bạn có chắc muốn xóa gói học ${plan.durationMonths} tháng (${plan.includedSessionCount} buổi) không? Thao tác này không thể hoàn tác.`}

@@ -167,6 +167,7 @@ export function ConnectSocialAccountTokenScreen() {
               {
                 key: "save",
                 label: "Lưu kênh",
+                requiresNetwork: true,
                 variant: "primary",
                 flex: 1.3,
                 disabled: !canSave,
@@ -205,7 +206,7 @@ export function ConnectSocialAccountTokenScreen() {
         helper={platformMeta.tokenHint}
       />
 
-      <AdminButton
+      <AdminButton requiresNetwork
         label="Kiểm tra kết nối"
         variant="secondary"
         disabled={!canVerify}

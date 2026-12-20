@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { SkeletonList } from "@/shared/ui/skeleton";
 
@@ -29,6 +30,7 @@ const SCOPES = [
 ];
 
 export default function KnowledgeWorkbenchScreen() {
+  const offline = useIsReadOnly();
   const toast = useToast();
   const [activeStatus, setActiveStatus] = useState<KnowledgeItemStatus>("DRAFT");
   const [items, setItems] = useState<KnowledgeItemRecord[]>([]);
@@ -189,7 +191,7 @@ export default function KnowledgeWorkbenchScreen() {
         />
         <Pressable
           onPress={() => void handleComposeSubmit()}
-          disabled={submitting}
+          disabled={submitting || offline}
           style={styles.primaryBtn}
         >
           <ThemedText type="bodySmall" style={styles.primaryBtnText}>
@@ -198,7 +200,7 @@ export default function KnowledgeWorkbenchScreen() {
         </Pressable>
         <Pressable
           onPress={() => void handleUploadDocument()}
-          disabled={submitting}
+          disabled={submitting || offline}
           style={styles.actionBtn}
         >
           <ThemedText type="bodySmall">Tải lên tài liệu (.docx, .md)</ThemedText>
@@ -243,6 +245,7 @@ export default function KnowledgeWorkbenchScreen() {
             <View style={styles.rowGap}>
               {item.status === "DRAFT" && (
                 <Pressable
+                  disabled={offline}
                   onPress={() => void runAction(() => knowledgeApi.submitForReview(item.item_id), "Đã gửi duyệt")}
                   style={styles.actionBtn}
                 >
@@ -252,12 +255,14 @@ export default function KnowledgeWorkbenchScreen() {
               {item.status === "PENDING_REVIEW" && (
                 <>
                   <Pressable
+                    disabled={offline}
                     onPress={() => void runAction(() => knowledgeApi.approveItem(item.item_id), "Đã duyệt")}
                     style={styles.actionBtn}
                   >
                     <ThemedText type="caption">Duyệt</ThemedText>
                   </Pressable>
                   <Pressable
+                    disabled={offline}
                     onPress={() => void runAction(() => knowledgeApi.rejectItem(item.item_id, "Không đạt yêu cầu"), "Đã từ chối")}
                     style={styles.actionBtn}
                   >
@@ -267,6 +272,7 @@ export default function KnowledgeWorkbenchScreen() {
               )}
               {item.status === "APPROVED" && (
                 <Pressable
+                  disabled={offline}
                   onPress={() => void runAction(() => knowledgeApi.publishItem(item.item_id), "Đã công bố")}
                   style={styles.actionBtn}
                 >
@@ -275,6 +281,7 @@ export default function KnowledgeWorkbenchScreen() {
               )}
               {item.status === "PUBLISHED" && (
                 <Pressable
+                  disabled={offline}
                   onPress={() => void runAction(() => knowledgeApi.archiveItem(item.item_id), "Đã lưu trữ")}
                   style={styles.actionBtn}
                 >

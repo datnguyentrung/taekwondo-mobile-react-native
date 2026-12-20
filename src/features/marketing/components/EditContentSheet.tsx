@@ -189,6 +189,7 @@ export function EditContentSheet({
             {
               key: "save",
               label: "Lưu thay đổi",
+              requiresNetwork: true,
               variant: "primary",
               flex: 1.3,
               disabled: needsResolve || resolution.isPending,

@@ -88,7 +88,7 @@ export function UserRolesScreen() {
             }
             style={adminStyles.grow}
           />
-          <AdminButton
+          <AdminButton requiresNetwork
             label="Lưu vai trò"
             loading={save.isPending}
             onPress={() =>

@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import * as Crypto from 'expo-crypto';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -28,6 +29,7 @@ function fogHttpUrl(gateway: ManagedDevice | undefined): string | null {
 }
 
 export function DeviceProvisioningSheet({ visible, devices, onClose, onCreated }: Props) {
+  const offline = useIsReadOnly();
   const [deviceType, setDeviceType] = useState<DeviceType>('FOG_GATEWAY');
   const [displayName, setDisplayName] = useState('');
   const [branchId, setBranchId] = useState('');
@@ -132,7 +134,7 @@ export function DeviceProvisioningSheet({ visible, devices, onClose, onCreated }
       {deviceType === 'ESP32' ? <Selector label="Kiosk nhận lệnh quét" empty="Chọn Fog trước rồi tạo Kiosk thuộc Fog đó." items={kiosks} selectedId={pairedKioskId} onSelect={setPairedKioskId} /> : null}
       {deviceType === 'ESP32' ? <View style={styles.field}><ThemedText type="bodySmall">ESP đang chờ ghép</ThemedText><Pressable accessibilityRole="button" disabled={!fogGatewayId || busy} onPress={() => void refreshEsp32Pairing()} style={[styles.secondary, (!fogGatewayId || busy) && styles.disabled]}><ThemedText style={styles.secondaryText}>{busy ? 'Đang tìm…' : 'Làm mới danh sách ESP'}</ThemedText></Pressable>{pairingSessions.length ? pairingSessions.map((session) => <Pressable key={session.sessionId} onPress={() => setPairingSessionId(session.sessionId)} style={[styles.option, pairingSessionId === session.sessionId && styles.optionActive]}><ThemedText type="bodySmall">ESP32 · {session.hardwareId} · hết hạn {new Date(session.expiresAt).toLocaleTimeString('vi-VN')}</ThemedText></Pressable>) : <ThemedText style={styles.muted}>Giữ BOOT 3 giây trên ESP, rồi làm mới.</ThemedText>}</View> : null}
       {error ? <ThemedText selectable style={styles.error}>{error}</ThemedText> : null}
-      <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => void submit()} style={[styles.primary, busy && styles.disabled]}><ThemedText style={styles.primaryText}>{busy ? 'Đang đăng ký…' : deviceType === 'FOG_GATEWAY' ? 'Đăng ký Fog' : deviceType === 'ESP32' ? 'Đăng ký ESP' : 'Tạo và sinh mã'}</ThemedText></Pressable>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy || offline }} disabled={busy || offline} onPress={() => void submit()} style={[styles.primary, (busy || offline) && styles.disabled]}><ThemedText style={styles.primaryText}>{busy ? 'Đang đăng ký…' : deviceType === 'FOG_GATEWAY' ? 'Đăng ký Fog' : deviceType === 'ESP32' ? 'Đăng ký ESP' : 'Tạo và sinh mã'}</ThemedText></Pressable>
     </View>
   </BottomSheetWindow>;
 }

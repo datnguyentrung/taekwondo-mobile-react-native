@@ -176,6 +176,7 @@ export function MarketingGroupKpiScreen({ groupId }: { groupId: string }) {
           actions={[
             {
               label: "Lưu chỉ tiêu nhóm",
+              requiresNetwork: true,
               variant: "primary",
               disabled: !canSave,
               loading: saving,

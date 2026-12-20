@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react-native';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useNetworkBlocked } from '@/infrastructure/query/connectivity';
 import { Colors, radii, Spacing, typography } from '@/theme';
 
 export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
@@ -16,8 +17,9 @@ export function PasswordField(props: Omit<ComponentProps<typeof TextInput>, 'sec
   </View>;
 }
 
-export function PrimaryButton({ label, busy, disabled, onPress }: { label: string; busy?: boolean; disabled?: boolean; onPress: () => void }) {
-  const blocked = Boolean(busy || disabled);
+export function PrimaryButton({ label, busy, disabled, requiresNetwork, onPress }: { label: string; busy?: boolean; disabled?: boolean; requiresNetwork?: boolean; onPress: () => void }) {
+  const offlineBlocked = useNetworkBlocked(requiresNetwork);
+  const blocked = Boolean(busy || disabled || offlineBlocked);
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: blocked, busy: Boolean(busy) }} disabled={blocked} onPress={onPress} style={({ pressed }) => [styles.primary, blocked && styles.disabled, pressed && !blocked && styles.pressed]}>
     {busy ? <ActivityIndicator color={Colors.light.surface} /> : <Text style={styles.primaryText}>{label}</Text>}
   </Pressable>;

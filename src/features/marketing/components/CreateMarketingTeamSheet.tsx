@@ -74,7 +74,7 @@ export function CreateMarketingTeamSheet({
       backdropAccessibilityLabel="Đóng tạo mới nhóm đội"
       onClose={onClose}
       footer={
-        <AdminButton
+        <AdminButton requiresNetwork
           label="Tạo nhóm đội"
           variant="primary"
           disabled={!canSubmit}

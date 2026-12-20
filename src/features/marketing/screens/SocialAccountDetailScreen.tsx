@@ -652,7 +652,7 @@ export function SocialAccountDetailScreen({
             {canManageConnection &&
             editName.trim() &&
             editName.trim() !== account.displayName ? (
-              <AdminButton
+              <AdminButton requiresNetwork
                 label="Lưu tên kênh"
                 variant="primary"
                 disabled={actions.busy}
@@ -697,14 +697,14 @@ export function SocialAccountDetailScreen({
                   onPress={() => setReconnectSheetOpen(true)}
                 />
                 <View style={styles.quickActionsRow}>
-                  <AdminButton
+                  <AdminButton requiresNetwork
                     label="Kiểm tra kết nối"
                     variant="secondary"
                     disabled={actions.busy}
                     onPress={() => void handleVerifyConnection()}
                     style={styles.quickActionBtn}
                   />
-                  <AdminButton
+                  <AdminButton requiresNetwork
                     label={account.active ? "Tạm tắt kênh" : "Bật lại kênh"}
                     variant="secondary"
                     disabled={actions.busy}

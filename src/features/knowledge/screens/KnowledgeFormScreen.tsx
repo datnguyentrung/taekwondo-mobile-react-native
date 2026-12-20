@@ -98,6 +98,7 @@ export default function KnowledgeFormScreen({ formType }: Props) {
           actions={[
             {
               label: isSubmitting ? "Đang gửi..." : `Lưu ${meta.title}`,
+              requiresNetwork: true,
               variant: "primary",
               disabled: !canSubmit || isSubmitting,
               onPress: () => submitRef.current?.(),

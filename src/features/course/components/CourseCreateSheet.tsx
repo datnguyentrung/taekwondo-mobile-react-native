@@ -596,7 +596,7 @@ function CourseCreateSheetComponent({
               onPress={resetForm}
               style={styles.footerButton}
             />
-            <AdminButton
+            <AdminButton requiresNetwork
               label="Lưu"
               disabled={!validation.valid || isSubmitting}
               onPress={() => {

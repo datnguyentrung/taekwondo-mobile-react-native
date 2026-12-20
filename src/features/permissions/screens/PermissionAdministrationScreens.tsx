@@ -144,7 +144,7 @@ function PermissionEditForm({
         multiline
         placeholder="Mô tả phạm vi quyền"
       />
-      <AdminButton
+      <AdminButton requiresNetwork
         label="Lưu thay đổi"
         onPress={() => setConfirming(true)}
       />
@@ -153,7 +153,7 @@ function PermissionEditForm({
         variant="secondary"
         onPress={() => router.back()}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirming}
         title="Lưu thay đổi?"
         description="Thông tin mô tả quyền sẽ được cập nhật."

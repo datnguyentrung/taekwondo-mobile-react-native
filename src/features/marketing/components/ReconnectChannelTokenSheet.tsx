@@ -81,6 +81,7 @@ export function ReconnectChannelTokenSheet({
           actions={[
             {
               label: "Cập nhật token",
+              requiresNetwork: true,
               variant: "primary",
               disabled: !token.trim() || busy,
               loading: busy,

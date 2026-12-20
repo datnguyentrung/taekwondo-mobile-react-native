@@ -1,3 +1,4 @@
+import { useNetworkBlocked } from "@/infrastructure/query/connectivity";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, radii } from "@/theme";
@@ -12,6 +13,8 @@ export type HeaderActionButtonProps = {
   badgeTheme?: "tab" | "stack";
   color?: string;
   onPress?: () => void;
+  /** The action writes to the server; disabled while offline/read-only. */
+  requiresNetwork?: boolean;
   testID?: string;
 };
 
@@ -23,8 +26,10 @@ export function HeaderActionButton({
   badgeTheme,
   color = Colors.light.text,
   onPress,
+  requiresNetwork = false,
   testID,
 }: HeaderActionButtonProps) {
+  const blocked = useNetworkBlocked(requiresNetwork);
   const hasBadge = badgeVariant === "dot" || Boolean(badge);
   const isTabTheme =
     badgeTheme === "tab" || (!badgeTheme && color === Colors.light.surface);
@@ -33,10 +38,16 @@ export function HeaderActionButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: blocked }}
+      disabled={blocked}
       hitSlop={8}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [styles.button, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [
+        styles.button,
+        blocked ? { opacity: 0.4 } : null,
+        pressed ? styles.pressed : null,
+      ]}
     >
       <AppIcon icon={icon} size={29} color={color} />
       {hasBadge ? (

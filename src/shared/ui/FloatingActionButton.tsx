@@ -28,6 +28,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
+import { useIsReadOnly, useNetworkBlocked } from "@/infrastructure/query/connectivity";
 import { useFloatingActionButtonDrag } from "@/shared/hooks/useFloatingActionButtonDrag";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -40,6 +41,8 @@ export type FloatingActionMenuItem = {
   icon: AppIconElement;
   onPress: () => void;
   destructive?: boolean;
+  /** The action writes to the server; disabled while offline/read-only. */
+  requiresNetwork?: boolean;
 };
 
 export type FloatingActionButtonProps = {
@@ -50,6 +53,8 @@ export type FloatingActionButtonProps = {
   label?: string;
   accessibilityLabel: string;
   onPress?: () => void;
+  /** The press writes to the server; disabled while offline/read-only. */
+  requiresNetwork?: boolean;
   actions?: readonly FloatingActionMenuItem[];
   closeAccessibilityLabel?: string;
   /** Allow touch-and-drag repositioning. Defaults to fixed placement. */
@@ -98,6 +103,7 @@ function SingleFloatingActionButton({
   label,
   accessibilityLabel,
   onPress,
+  requiresNetwork = false,
   draggable = false,
   bottomOffset = 24,
   testID,
@@ -111,6 +117,7 @@ function SingleFloatingActionButton({
     animatedStyle: dragStyle,
   } = useFloatingActionButtonDrag(draggable);
   const [pressed, setPressed] = useState(false);
+  const offlineBlocked = useNetworkBlocked(requiresNetwork);
 
   const content = (
     <AnimatedPressable
@@ -119,6 +126,8 @@ function SingleFloatingActionButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
+      accessibilityState={{ disabled: offlineBlocked }}
+      disabled={offlineBlocked}
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
@@ -172,6 +181,7 @@ function SpeedDialFloatingActionButton({
   const pressScale = useSharedValue(1);
   const openProgress = useSharedValue(0);
   const selectedIndex = useSharedValue(-1);
+  const readOnly = useIsReadOnly();
   const [menuOpen, setMenuOpen] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(-1);
 
@@ -218,10 +228,11 @@ function SpeedDialFloatingActionButton({
       setHighlightedIdx(-1);
       const item = actions[idx];
       if (!item) return;
+      if (item.requiresNetwork && readOnly) return;
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
       item.onPress();
     },
-    [actions],
+    [actions, readOnly],
   );
 
   const actionsCount = actions.length;
@@ -349,6 +360,7 @@ function SpeedDialFloatingActionButton({
                 openProgress={openProgress}
                 isHighlighted={highlightedIdx === idx}
                 reducedMotion={Boolean(reducedMotion)}
+                disabled={Boolean(item.requiresNetwork) && readOnly}
                 onPress={() => commitIndex(idx)}
               />
             ))}
@@ -400,6 +412,7 @@ function SpeedDialActionRow({
   openProgress,
   isHighlighted,
   reducedMotion,
+  disabled,
   onPress,
 }: {
   item: FloatingActionMenuItem;
@@ -408,6 +421,7 @@ function SpeedDialActionRow({
   openProgress: SharedValue<number>;
   isHighlighted: boolean;
   reducedMotion: boolean;
+  disabled: boolean;
   onPress: () => void;
 }) {
   const accentColor = item.destructive
@@ -444,9 +458,12 @@ function SpeedDialActionRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={item.label}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={onPress}
         style={({ pressed }) => [
           styles.actionRow,
+          disabled ? { opacity: 0.5 } : null,
           activeEffect(pressed, "pressedScale"),
         ]}
       >

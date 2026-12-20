@@ -255,6 +255,7 @@ export function CreateMarketingStaffScreen({
           actions={[
             {
               label: "Thêm nhân sự",
+              requiresNetwork: true,
               variant: "primary",
               disabled: !canSubmit,
               loading: isSubmitting,

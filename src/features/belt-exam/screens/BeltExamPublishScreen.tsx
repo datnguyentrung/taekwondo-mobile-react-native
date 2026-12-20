@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useState } from "react";
 import {
   Pressable,
@@ -16,6 +17,7 @@ import { Colors, effects, radii } from "@/theme";
 import { beltExamApi } from "../api/beltExamApi";
 
 export default function BeltExamPublishScreen() {
+  const offline = useIsReadOnly();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -64,7 +66,7 @@ export default function BeltExamPublishScreen() {
       <ScrollView contentContainerStyle={styles.container}>
         {selectedIds.length > 0 ? (
           <Pressable
-            disabled={publishBatch.isPending}
+            disabled={publishBatch.isPending || offline}
             onPress={() => publishBatch.mutate(selectedIds)}
             style={styles.batchBtn}
           >
@@ -102,7 +104,7 @@ export default function BeltExamPublishScreen() {
                   </ThemedText>
                 </Pressable>
                 <Pressable
-                  disabled={publishSingle.isPending}
+                  disabled={publishSingle.isPending || offline}
                   onPress={() => publishSingle.mutate(exam.beltExamId)}
                   style={styles.publishBtn}
                 >

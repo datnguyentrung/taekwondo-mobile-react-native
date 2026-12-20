@@ -134,6 +134,7 @@ function FormBody({
             },
             {
               label: submitLabel,
+              requiresNetwork: true,
               accessibilityLabel: submitLabel,
               variant: "primary",
               loading: submitting,

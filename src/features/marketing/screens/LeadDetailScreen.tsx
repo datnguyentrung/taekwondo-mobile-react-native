@@ -197,6 +197,7 @@ export function LeadDetailScreen({ leadId }: { leadId: string }) {
             actions={[
               {
                 label: "Lưu lịch hẹn",
+                requiresNetwork: true,
                 variant: "primary",
                 disabled: customSchedule.trim().length === 0,
                 onPress: () => {

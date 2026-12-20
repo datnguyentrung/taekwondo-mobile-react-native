@@ -140,7 +140,7 @@ export function BranchListScreen() {
                   Chưa có cơ sở nào
                 </ThemedText>
                 {canCreate ? (
-                  <AdminButton
+                  <AdminButton requiresNetwork
                     label="Thêm cơ sở"
                     variant="primary"
                     onPress={() => setIsCreateOpen(true)}

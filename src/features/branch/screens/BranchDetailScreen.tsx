@@ -195,6 +195,7 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
       key: "notify",
       label: "",
       accessibilityLabel: "Gửi thông báo cho cơ sở",
+      requiresNetwork: true,
       variant: "ghost",
       flex: 0,
       onPress: announce.open,
@@ -207,6 +208,7 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
       key: "delete",
       label: "",
       accessibilityLabel: "Xóa cơ sở",
+      requiresNetwork: true,
       variant: "ghost",
       flex: 0,
       disabled: isDeleting,
@@ -347,7 +349,7 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
         onSubmit={handleUpdate}
       />
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={isDeleteDialogOpen}
         title="Xóa cơ sở"
         description={`Bạn có chắc muốn xóa cơ sở "${branch?.name ?? ""}" không? Thao tác này không thể hoàn tác.`}

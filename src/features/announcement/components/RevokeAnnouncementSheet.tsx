@@ -53,7 +53,7 @@ export function RevokeAnnouncementSheet({
       accessibilityLabel="Thu hồi thông báo"
       onClose={close}
       footer={
-        <AdminButton
+        <AdminButton requiresNetwork
           label="Xác nhận thu hồi"
           variant="danger"
           loading={pending}

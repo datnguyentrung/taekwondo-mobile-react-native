@@ -193,6 +193,7 @@ export function RoleDetailScreen() {
                         key: "delete",
                         label: "",
                         accessibilityLabel: "Xóa vai trò",
+                        requiresNetwork: true,
                         variant: "ghost" as const,
                         disabled: deleting,
                         flex: 0,
@@ -278,7 +279,7 @@ export function RoleDetailScreen() {
           )}
         </View>
       </StackScreenLayout>
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirming}
         title="Xóa vai trò"
         description={`Vai trò “${role.data?.name ?? roleCode}” sẽ bị xóa vĩnh viễn. Thao tác này không thể hoàn tác.`}
@@ -353,7 +354,7 @@ function RoleCreateForm() {
         keyboardType="number-pad"
         helper="Tăng phiên bản để buộc phiên đăng nhập làm mới quyền."
       />
-      <AdminButton
+      <AdminButton requiresNetwork
         label="Tạo vai trò"
         disabled={!valid}
         onPress={() => setConfirming(true)}
@@ -363,7 +364,7 @@ function RoleCreateForm() {
         variant="secondary"
         onPress={() => router.back()}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirming}
         title="Tạo vai trò mới?"
         description={`Vai trò “${name}” sẽ được tạo và chuyển sang bước phân quyền.`}
@@ -450,17 +451,17 @@ function RoleEditForm({ role }: { role: RoleResponse }) {
         Mọi thay đổi quyền cần được kiểm tra với các tài khoản đang mang vai trò
         này.
       </AdminInfoBanner>
-      <AdminButton
+      <AdminButton requiresNetwork
         label="Lưu thay đổi"
         disabled={!valid}
         onPress={() => setConfirming(true)}
       />
-      <AdminButton
+      <AdminButton requiresNetwork
         label="Xóa vai trò"
         variant="text"
         onPress={() => setConfirmDelete(true)}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirming}
         title="Lưu thay đổi?"
         description="Thông tin vai trò sẽ được cập nhật ngay."
@@ -478,7 +479,7 @@ function RoleEditForm({ role }: { role: RoleResponse }) {
           })
         }
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmDelete}
         title="Xóa vai trò?"
         description="Vai trò sẽ bị xóa vĩnh viễn và không thể hoàn tác."
@@ -608,7 +609,7 @@ function RolePermissionsForm({
           style={adminStyles.grow}
         />
         {role.code !== "SUPER_ADMIN" ? (
-          <AdminButton
+          <AdminButton requiresNetwork
             label="Lưu phân quyền"
             loading={save.isPending}
             onPress={() =>

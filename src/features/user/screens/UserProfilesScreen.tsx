@@ -124,7 +124,7 @@ export function UserProfilesScreen() {
           placeholder="Chọn mối quan hệ"
           onPress={() => setRelationshipSheet(true)}
         />
-        <AdminButton
+        <AdminButton requiresNetwork
           label="Liên kết hồ sơ"
           disabled={!personId}
           onPress={() => setConfirming(true)}
@@ -159,7 +159,7 @@ export function UserProfilesScreen() {
           onSelect={(value) => setRelationship(value as RelationshipType)}
           onClose={() => setRelationshipSheet(false)}
         />
-        <ConfirmationDialog
+        <ConfirmationDialog requiresNetwork
           visible={confirming}
           title="Tạo liên kết hồ sơ?"
           description={`${newlySelectedPerson?.fullName ?? "Hồ sơ"} sẽ được liên kết với tài khoản theo quan hệ ${relationshipLabel(relationship).toLocaleLowerCase("vi-VN")}.`}

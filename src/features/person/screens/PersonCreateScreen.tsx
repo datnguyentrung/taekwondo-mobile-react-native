@@ -204,6 +204,7 @@ export function PersonCreateScreen({
             actions={[
               {
                 label: "Tạo mới",
+                requiresNetwork: true,
                 accessibilityLabel: title,
                 variant: "primary",
                 loading: createPerson.isPending,
@@ -348,7 +349,7 @@ export function PersonCreateScreen({
                 onChangeText={setQuickPositionName}
                 placeholder="Ví dụ: Học viên, Huấn luyện viên"
               />
-              <AdminButton
+              <AdminButton requiresNetwork
                 label="Tạo chức vụ"
                 loading={createPosition.isPending}
                 onPress={() => void handleQuickCreatePosition()}

@@ -127,6 +127,7 @@ export function TrainingPlanConfigurationScreen() {
   if (editing && canDelete) {
     sheetActions.push({
       label: "Xóa",
+      requiresNetwork: true,
       accessibilityLabel: "Xóa add-on",
       variant: "danger",
       disabled: isSaving || remove.isPending,
@@ -137,6 +138,7 @@ export function TrainingPlanConfigurationScreen() {
   if (canSave) {
     sheetActions.push({
       label: "Lưu",
+      requiresNetwork: true,
       accessibilityLabel: "Lưu add-on",
       variant: "primary",
       loading: isSaving,
@@ -205,7 +207,7 @@ export function TrainingPlanConfigurationScreen() {
         title={editing ? "Chi tiết add-on" : "Thêm add-on"}
         onClose={() => setOpen(false)}
         overlay={
-          <ConfirmationDialog
+          <ConfirmationDialog requiresNetwork
             presentation="inline"
             visible={deleting}
             title="Xóa add-on?"

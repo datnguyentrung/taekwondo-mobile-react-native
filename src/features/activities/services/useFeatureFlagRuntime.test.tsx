@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { onlineManager } from '@tanstack/react-query';
 import { AppState } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
 import { queryClient } from '@/infrastructure/query/queryClient';
@@ -26,7 +27,7 @@ beforeEach(() => {
  jest.useFakeTimers(); queryClient.clear(); jest.clearAllMocks();
  Object.defineProperty(AppState, 'currentState', { value: 'active', writable: true, configurable: true });
  mockAuth.user = { userId: 'user-a' }; mockAuth.activeTenant = { tenantId: 'tenant-a' };
- mockNetwork.isConnected = true; mockNetwork.isInternetReachable = true;
+ mockNetwork.isConnected = true; mockNetwork.isInternetReachable = true; onlineManager.setOnline(true);
  jest.spyOn(AppState, 'addEventListener').mockImplementation((_event, callback) => {
   changeState = callback as (state: string) => void;
   return { remove: jest.fn() };
@@ -58,12 +59,12 @@ it('opens one stream, applies complete snapshots and expires without route reque
 it('stops when offline and reconnects once the network returns', async () => {
  const { rerender, unmount } = await renderHook(() => useFeatureFlagRuntime()); await flush();
  const firstSignal = signal;
- mockNetwork.isConnected = false;
- await rerender({}); await flush();
+ // Network ownership lives in useNetworkStatusRuntime, which feeds onlineManager.
+ await act(async () => { onlineManager.setOnline(false); }); await flush();
  expect(firstSignal.aborted).toBe(true);
  await act(async () => { jest.advanceTimersByTime(30000); }); await flush();
  expect(expoFetch).toHaveBeenCalledTimes(1);
- mockNetwork.isConnected = true; await rerender({}); await flush();
+ await act(async () => { onlineManager.setOnline(true); }); await flush();
  expect(expoFetch).toHaveBeenCalledTimes(2);
  await unmount();
 });

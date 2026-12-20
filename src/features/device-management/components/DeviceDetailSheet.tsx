@@ -52,7 +52,7 @@ export function DeviceDetailSheet({ deviceId, onClose }: Props) {
       ...(canUpdate ? [{ key: 'edit', label: 'Chỉnh sửa', variant: 'primary' as const, onPress: () => { if (device) { onClose(); router.push(`/admin/devices/${device.deviceId}/edit` as Href); } } }] : []),
       ...(canDelete ? [{ key: 'delete', label: '', variant: 'ghost' as const, icon: <Trash6 />, accessibilityLabel: 'Xóa thiết bị', flex: 0, onPress: () => setConfirmingDelete(true) }] : []),
     ]} />}
-    overlay={<ConfirmationDialog presentation="inline" visible={confirmingDelete} title="Xóa thiết bị?" description="Thiết bị và lịch sử cảnh báo liên quan sẽ bị xóa vĩnh viễn." confirmLabel="Xóa" confirmVariant="danger" pending={false} onCancel={() => setConfirmingDelete(false)} onConfirm={() => void remove()} />}
+    overlay={<ConfirmationDialog requiresNetwork presentation="inline" visible={confirmingDelete} title="Xóa thiết bị?" description="Thiết bị và lịch sử cảnh báo liên quan sẽ bị xóa vĩnh viễn." confirmLabel="Xóa" confirmVariant="danger" pending={false} onCancel={() => setConfirmingDelete(false)} onConfirm={() => void remove()} />}
   >
     {detail.isLoading ? <View style={styles.state}><ActivityIndicator color={Colors.light.primary} /><ThemedText>Đang tải thông tin thiết bị…</ThemedText></View> : null}
     {detail.isError ? <ThemedText style={styles.error}>Không thể tải thông tin. Nhấn Làm mới để thử lại.</ThemedText> : null}

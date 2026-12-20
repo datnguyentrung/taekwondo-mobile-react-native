@@ -29,3 +29,10 @@ Q1 thêm `query_cache` (2→3 bảng) · Q2 `offline-readonly` · Q3 PII không 
 | P6 | Xong | debug storage chỉ `__DEV__`; `logSQLite` không in payload `query_cache`; `app_metadata` giữ lại (không còn dùng cho cache) |
 
 Chưa làm: disable từng nút ghi theo màn hình (dùng `useIsReadOnly()`), kiểm tra trên thiết bị, đo hiệu năng, retry mutation offline.
+
+## Hoàn thiện Offline Read-only UI (2026-12-20)
+- **Cơ chế duy nhất**: `useNetworkBlocked(requiresNetwork)` / `useIsReadOnly()` trong `infrastructure/query/connectivity.ts`. Các primitive dùng chung nhận prop `requiresNetwork` và OR vào `disabled` sẵn có: `AdminButton`, `AdminAddIconButton` (mặc định true), `PrimaryActionButton`, `PrimaryButton` (auth), `ConfirmationDialog` (nút xác nhận), `FloatingActionBar` (mỗi action), `FloatingActionButton` (nút + từng mục menu), `HeaderActionButton`, `AnnouncementActionButton`, `StepFlow` (bước cuối).
+- **Tương thích Hybrid Permission**: `requiresNetwork` chỉ là *một điều kiện* trong biểu thức `disabled`. Khi có Global Permission / Resource Capability: quyền → quyết định *ẩn*; offline, điều kiện nghiệp vụ, pending → *disable*. Chỉ cần thêm điều kiện vào cùng chỗ, không phải gỡ lớp guard riêng.
+- Lớp chặn thật vẫn ở `javaApi` interceptor (`OfflineWriteError`); UI chỉ báo trước.
+- **Race**: `cacheEpoch` trong `queryCacheStore` — request bắt đầu trước logout/đổi scope không được ghi lại vào SQLite.
+- P4: loại bỏ. P5 (offline mutation): **DEFERRED** (cần idempotency key + chính sách xung đột từ backend).

@@ -286,7 +286,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
       floatingContent={
         <>
           {announce.canSend ? (
-            <FloatingActionButton
+            <FloatingActionButton requiresNetwork
               icon={<Bullhorn />}
               accessibilityLabel={
                 personType === "coach"
@@ -325,6 +325,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
                     key: "delete",
                     label: "",
                     accessibilityLabel: "Xóa học viên",
+                    requiresNetwork: true,
                     variant: "ghost" as const,
                     disabled: deleting,
                     onPress: () => setConfirmDelete(true),
@@ -447,7 +448,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
         visible={editVisible}
         onClose={() => setEditVisible(false)}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
           visible={confirmDelete}
           title="Xóa học viên"
           description={`Bạn có chắc muốn xóa học viên "${student?.fullName ?? "này"}" không? Thao tác này không thể hoàn tác.`}

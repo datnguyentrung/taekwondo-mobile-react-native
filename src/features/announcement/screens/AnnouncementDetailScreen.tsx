@@ -193,6 +193,7 @@ export default function AnnouncementDetailScreen({
                       key: "revoke",
                       label: "",
                       accessibilityLabel: "Thu hồi thông báo",
+                      requiresNetwork: true,
                       variant: "ghost" as const,
                       flex: 0,
                       style: styles.revokeIconButton,
@@ -352,7 +353,7 @@ export default function AnnouncementDetailScreen({
         </>
       )}
 
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmRemind}
         title="Nhắc người chưa đọc"
         description={`Hệ thống sẽ gửi lại push cho các tài khoản chưa đọc thông báo này (${stats?.unreadRecipientCount ?? 0} dòng chưa đọc). Không tạo thêm thông báo trong hộp thư. Mỗi thông báo nhắc tối đa ${actions?.remindMax ?? 0} lần.`}
@@ -367,7 +368,7 @@ export default function AnnouncementDetailScreen({
         onClose={() => setRevokeOpen(false)}
         onConfirm={handleRevoke}
       />
-      <ConfirmationDialog
+      <ConfirmationDialog requiresNetwork
         visible={confirmRetry}
         title="Gửi lại push thất bại"
         description={`Hệ thống sẽ thử gửi lại push cho ${retryableCount} lượt thất bại. Thông báo trong app không bị ảnh hưởng.`}

@@ -339,6 +339,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
               },
               {
                 label: isEditing ? "Lưu thay đổi" : "Lưu ghi danh",
+                requiresNetwork: true,
                 variant: "primary",
                 loading: isSubmitting,
                 disabled:

@@ -19,6 +19,7 @@ import {
   type StatusBadgeTone,
 } from "@/shared/ui/StatusBadge";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
+import { useNetworkBlocked } from "@/infrastructure/query/connectivity";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, effects, radii } from "@/theme";
 
@@ -51,16 +52,21 @@ export function StatusBadge({
 export function PrimaryActionButton({
   title,
   variant = "primary",
-  disabled = false,
+  disabled: disabledProp = false,
   loading = false,
+  requiresNetwork = false,
   onPress,
 }: {
   title: string;
   variant?: "primary" | "outline";
   disabled?: boolean;
   loading?: boolean;
+  /** The action writes to the server; disabled while offline/read-only. */
+  requiresNetwork?: boolean;
   onPress?: () => void;
 }) {
+  const offlineBlocked = useNetworkBlocked(requiresNetwork);
+  const disabled = disabledProp || offlineBlocked;
   const primary = variant === "primary";
   return (
     <Pressable

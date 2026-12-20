@@ -19,6 +19,7 @@ import {
   Search,
 } from "reicon-react-native";
 
+import { useNetworkBlocked } from "@/infrastructure/query/connectivity";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -114,20 +115,27 @@ export function AdminAddIconButton({
   onPress,
   accessibilityLabel = "Thêm mới",
   testID,
+  requiresNetwork = true,
 }: {
   onPress: () => void;
   accessibilityLabel?: string;
   testID?: string;
+  /** Adding writes to the server; defaults to true. */
+  requiresNetwork?: boolean;
 }) {
+  const blocked = useNetworkBlocked(requiresNetwork);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: blocked }}
+      disabled={blocked}
       hitSlop={4}
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [
         styles.searchAddButton,
+        blocked && styles.disabled,
         pressed && styles.pressed,
       ]}
     >
@@ -232,9 +240,10 @@ export function AdminButton({
   label,
   onPress,
   variant = "primary",
-  disabled,
+  disabled: disabledProp,
   loading,
   style,
+  requiresNetwork = false,
 }: {
   label: string;
   onPress: () => void;
@@ -242,7 +251,11 @@ export function AdminButton({
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** The action writes to the server; disabled while offline/read-only. */
+  requiresNetwork?: boolean;
 }) {
+  const offlineBlocked = useNetworkBlocked(requiresNetwork);
+  const disabled = Boolean(disabledProp) || offlineBlocked;
   return (
     <Pressable
       accessibilityRole="button"

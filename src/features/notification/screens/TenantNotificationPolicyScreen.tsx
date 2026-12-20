@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useState } from "react";
 import {
   Pressable,
@@ -21,6 +22,7 @@ import {
 } from "../api/notificationPolicyApi";
 
 export default function TenantNotificationPolicyScreen() {
+  const offline = useIsReadOnly();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
@@ -113,7 +115,7 @@ export default function TenantNotificationPolicyScreen() {
                 </View>
                 <Switch
                   value={item.enabled}
-                  disabled={item.mandatory || updateMutation.isPending}
+                  disabled={item.mandatory || updateMutation.isPending || offline}
                   onValueChange={(val) =>
                     updateMutation.mutate({
                       key: item.notificationKey,
@@ -140,6 +142,7 @@ export default function TenantNotificationPolicyScreen() {
 
               <View style={styles.actionsRow}>
                 <Pressable
+                  disabled={offline}
                   onPress={() => handleSaveParams(item)}
                   style={styles.saveBtn}
                 >
@@ -147,6 +150,7 @@ export default function TenantNotificationPolicyScreen() {
                 </Pressable>
                 {item.overridden ? (
                   <Pressable
+                    disabled={offline}
                     onPress={() => resetMutation.mutate(item.notificationKey)}
                     style={styles.resetBtn}
                   >

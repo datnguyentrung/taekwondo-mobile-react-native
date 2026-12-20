@@ -264,7 +264,7 @@ export function CreateMarketingStaffSheet({
       backdropAccessibilityLabel="Đóng tạo mới nhân sự"
       onClose={handleClose}
       footer={
-        <AdminButton
+        <AdminButton requiresNetwork
           label="Thêm nhân sự"
           variant="primary"
           disabled={!canSubmit}

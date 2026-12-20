@@ -180,7 +180,7 @@ export function DeviceManagementScreen() {
       <DeviceProvisioningSheet visible={createVisible} devices={devices.data ?? []} onClose={() => setCreateVisible(false)} onCreated={() => { void client.invalidateQueries({ queryKey }); }} />
       <FogRuntimeConfigSheet key={configuredFog?.deviceId ?? "closed"} device={configuredFog} onClose={() => setConfiguredFog(null)} onSaved={() => { void client.invalidateQueries({ queryKey }); }} />
       <DeviceDetailSheet deviceId={selectedDeviceId} onClose={() => setSelectedDeviceId(null)} />
-      <ConfirmationDialog visible={Boolean(deviceToDelete)} title="Xóa thiết bị?" description={`Thiết bị ${deviceToDelete?.displayName ?? ''} và lịch sử cảnh báo liên quan sẽ bị xóa vĩnh viễn.`} confirmLabel="Xóa" confirmVariant="danger" pending={deleting} onCancel={() => setDeviceToDelete(null)} onConfirm={() => void removeDevice()} />
+      <ConfirmationDialog requiresNetwork visible={Boolean(deviceToDelete)} title="Xóa thiết bị?" description={`Thiết bị ${deviceToDelete?.displayName ?? ''} và lịch sử cảnh báo liên quan sẽ bị xóa vĩnh viễn.`} confirmLabel="Xóa" confirmVariant="danger" pending={deleting} onCancel={() => setDeviceToDelete(null)} onConfirm={() => void removeDevice()} />
     </StackScreenLayout>
   );
 }

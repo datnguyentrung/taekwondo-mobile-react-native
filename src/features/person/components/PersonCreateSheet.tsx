@@ -297,7 +297,7 @@ export function PersonCreateSheet({
       // heightRatio={0.8}
       onClose={onClose}
       footer={
-        <AdminButton
+        <AdminButton requiresNetwork
           label={mode === "edit" ? "Lưu thay đổi" : "Tạo mới"}
           loading={isSubmitting}
           onPress={submit}
@@ -371,7 +371,7 @@ export function PersonCreateSheet({
                     onChangeText={setQuickPositionName}
                     placeholder="Ví dụ: Trợ giảng"
                   />
-                  <AdminButton
+                  <AdminButton requiresNetwork
                     label="Tạo chức vụ"
                     loading={createPosition.isPending}
                     onPress={handleQuickCreatePosition}

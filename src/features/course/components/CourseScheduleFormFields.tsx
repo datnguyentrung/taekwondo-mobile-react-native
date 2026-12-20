@@ -215,6 +215,7 @@ export function useCourseScheduleFormState({
         {
           key: "submit",
           label: submitLabel,
+          requiresNetwork: true,
           variant: "primary",
           loading: submitting,
           onPress: () => {

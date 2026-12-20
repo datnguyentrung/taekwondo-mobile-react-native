@@ -284,6 +284,7 @@ export function SupplementSessionAttendanceScreen({
           actions={[
             {
               label: isLeadMode ? "Lưu lịch tập thử" : "Bổ sung điểm danh",
+              requiresNetwork: true,
               variant: "primary",
               disabled: !selectedSessionId || !selectedTarget,
               loading: isSubmitting,

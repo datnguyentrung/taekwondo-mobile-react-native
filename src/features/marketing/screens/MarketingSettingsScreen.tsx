@@ -202,6 +202,7 @@ export function MarketingSettingsScreen() {
             actions={[
               {
                 label: upsertTarget.isPending ? "Đang lưu..." : "Lưu chỉ tiêu",
+                requiresNetwork: true,
                 variant: "primary",
                 disabled: upsertTarget.isPending,
                 onPress: () => {
@@ -268,6 +269,7 @@ export function MarketingSettingsScreen() {
             actions={[
               {
                 label: upsertTarget.isPending ? "Đang lưu..." : "Lưu KPI",
+                requiresNetwork: true,
                 variant: "primary",
                 disabled: upsertTarget.isPending,
                 onPress: () => {

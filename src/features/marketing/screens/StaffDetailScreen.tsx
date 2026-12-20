@@ -115,7 +115,7 @@ export function StaffDetailScreen({ staffId }: { staffId: string }) {
       </View>)}
     </BottomSheetWindow>
     <BottomSheetWindow visible={targetSheetOpen} title="Giao chỉ tiêu tuyển sinh tháng" onClose={() => { if (!save.isPending) setTargetSheetOpen(false); }}
-      footer={<AdminButton label={save.isPending ? 'Đang lưu…' : 'Lưu chỉ tiêu'} disabled={save.isPending || !mayEdit || !/^\d+$/.test(targetInput) || Number(targetInput) < 1} onPress={() => {
+      footer={<AdminButton requiresNetwork label={save.isPending ? 'Đang lưu…' : 'Lưu chỉ tiêu'} disabled={save.isPending || !mayEdit || !/^\d+$/.test(targetInput) || Number(targetInput) < 1} onPress={() => {
         setError(''); void save.mutateAsync({ value: targetInput, existing: target?.target }).then(() => setTargetSheetOpen(false)).catch(e => setError(e instanceof Error ? e.message : 'Không lưu được chỉ tiêu.'));
       }} />}>
       <View style={styles.sheetForm}><ThemedText type="bodySmall">Chỉ tiêu tháng hiện tại của {q.name}</ThemedText><TextInput accessibilityLabel="Chỉ tiêu học viên đóng phí" value={targetInput} onChangeText={setTargetInput} keyboardType="number-pad" style={styles.inputBox} />

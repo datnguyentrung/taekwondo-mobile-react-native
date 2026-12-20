@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useNetworkBlocked } from "@/infrastructure/query/connectivity";
 import { Pressable, StyleSheet } from "react-native";
 import { Bullhorn } from "reicon-react-native";
 
@@ -48,6 +49,7 @@ export function AnnouncementActionButton({
 }: AnnouncementActionButtonProps) {
   const refs = useMemo(() => toTargetRefs(targets), [targets]);
   const access = useAnnouncementTargetAccess(refs);
+  const offlineBlocked = useNetworkBlocked(true);
   if (!access.canSend) return null;
 
   const context: AnnouncementComposerContext = {
@@ -65,9 +67,12 @@ export function AnnouncementActionButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
+      accessibilityState={{ disabled: offlineBlocked }}
+      disabled={offlineBlocked}
       onPress={() => openAnnouncementComposer(context)}
       style={({ pressed }) => [
         variant === "icon" ? styles.icon : styles.button,
+        offlineBlocked && { opacity: 0.4 },
         pressed && styles.pressed,
       ]}
     >

@@ -104,6 +104,7 @@ export function ScheduleDetailSheet({
     footerActions.push({
       label: "",
       accessibilityLabel: "Xóa lịch học",
+      requiresNetwork: true,
       variant: "ghost",
       disabled: actions.disabled,
       loading: actions.loading,
@@ -133,7 +134,7 @@ export function ScheduleDetailSheet({
       overlay={
         actions?.onDelete && schedule ? (
           <>
-            <ConfirmationDialog
+            <ConfirmationDialog requiresNetwork
               visible={deleteConfirmationVisible}
               presentation="inline"
               title="Xóa lịch học"

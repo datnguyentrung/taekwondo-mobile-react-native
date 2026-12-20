@@ -167,6 +167,7 @@ export function SessionTrialStudentsScreen({
               {
                 key: "add-trial",
                 label: "Thêm học viên tập thử",
+                requiresNetwork: true,
                 variant: "primary",
                 accessibilityLabel: "Thêm học viên tập thử",
                 icon: (

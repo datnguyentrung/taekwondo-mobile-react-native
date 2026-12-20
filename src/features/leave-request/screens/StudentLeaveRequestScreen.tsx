@@ -256,6 +256,7 @@ export function StudentLeaveRequestScreen({
                 {
                   key: "submit-leave",
                   label: "Gửi đơn xin nghỉ",
+                  requiresNetwork: true,
                   variant: "primary",
                   loading: createLeave.isPending,
                   disabled: !canSubmit,
