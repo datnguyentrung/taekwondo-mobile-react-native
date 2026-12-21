@@ -1,9 +1,20 @@
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryCacheScope } from '@/features/authentication/hooks/useQueryCacheScope';
 import { useAuthStore } from '@/features/authentication/store/auth.store';
 import { Permission, useCan } from '@/features/authorization';
 import { marketingApi } from '../api/marketing.api';
 import { allMarketingPages, fetchMarketingRoster } from '../services/marketingRoster';
-import { monthlyStaffSeries, monthlyTargetInput, staffMetrics, type StaffAnalyticsMember, type StaffFilter, type StaffTarget } from '../domain/staffAnalytics';
+import {
+  monthlyStaffSeries,
+  staffMetrics,
+  staffTargetInput,
+  type StaffAnalyticsMember,
+  type StaffFilter,
+  type StaffTarget,
+  type StaffTargetKind,
+} from '../domain/staffAnalytics';
 import { recruitmentTrendParams } from '../domain/recruitmentTrends';
 
 function useStaffRoster() {
@@ -55,36 +66,60 @@ export function useStaffDirectory(filter: StaffFilter) {
 }
 export type StaffDirectory = ReturnType<typeof useStaffDirectory>;
 
+function useStaffDate() {
+  const [day, setDay] = useState(() => recruitmentTrendParams({ period: 'today' }).fromDate);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
+      clearTimeout(timer);
+      const now = new Date();
+      setDay(recruitmentTrendParams({ period: 'today' }, now).fromDate);
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(update, midnight.getTime() - now.getTime());
+    };
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') update();
+    });
+    update();
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, []);
+  return day;
+}
+
 export function useStaffDetailAnalytics(id: string, filter: StaffFilter) {
-  const { tenant, actor, roster } = useStaffRoster();
+  const { tenantId, userId, personId, permissionSignature } = useQueryCacheScope();
   const canReadDashboard = useCan(Permission.MARKETING_DASHBOARD_READ);
-  const params = recruitmentTrendParams({ ...filter, userId: id });
-  const yearParams = { ...recruitmentTrendParams({ period: 'this_year', userId: id }), granularity: 'MONTHLY' as const };
-  const currentParams = recruitmentTrendParams({ period: 'today', userId: id });
-  const enabled = !!tenant && !!actor && !!id && canReadDashboard;
-  const detail = useQuery({ queryKey: ['marketing-staff-detail', tenant, actor, id, params], enabled,
-    queryFn: ({ signal }) => marketingApi.getUserPerformance(id, params, signal), staleTime: 60_000 });
-  // UserPerformance.kpi is anchored to fromDate; request today's anchor for current KPI,
-  // independently of the selected recruitment reporting period.
-  const currentKpi = useQuery({ queryKey: ['marketing-staff-detail', tenant, actor, id, currentParams], enabled,
-    queryFn: ({ signal }) => marketingApi.getUserPerformance(id, currentParams, signal), select: result => result.kpi, staleTime: 60_000 });
-  const performance = useQuery({ queryKey: ['marketing-staff-detail-metrics', tenant, actor, id, params], enabled,
-    queryFn: async ({ signal }) => (await marketingApi.getStaffPerformanceRows({ ...params, page: 0, size: 1 }, signal)).content.find(row => row.subjectId === id) ?? null, staleTime: 60_000 });
-  const months = useQuery({ queryKey: ['marketing-staff-months', tenant, actor, id, yearParams], enabled,
-    queryFn: async ({ signal }) => monthlyStaffSeries(await marketingApi.getRecruitmentTrends(yearParams, signal)), staleTime: 60_000 });
-  const membership = roster.data?.flatMap(entry => entry.members).find(member => member.userId === id);
-  const groupName = roster.data?.filter(entry => entry.members.some(member => member.userId === id)).map(entry => entry.team.name).join(', ');
+  const canReadPerformance = useCan(Permission.MARKETING_PERFORMANCE_READ);
+  const canReadTeam = useCan(Permission.MARKETING_TEAM_READ);
+  const canReadMembers = useCan(Permission.MARKETING_TEAM_MEMBER_READ);
+  const canReadReport = canReadDashboard && canReadPerformance;
+  const enabled = !!tenantId && !!userId && !!id;
+  const canLoadReport = enabled && canReadReport;
+  const canLoadCurrent = enabled && (canReadReport || (canReadTeam && canReadMembers));
+  const day = useStaffDate();
+  const { fromDate, toDate } = recruitmentTrendParams(filter, new Date(`${day}T00:00:00`));
+  const scope = [tenantId, userId, id, personId, permissionSignature];
+  const current = useQuery({
+    queryKey: ['marketing-staff-current', ...scope, day],
+    enabled: canLoadCurrent,
+    queryFn: ({ signal }) => marketingApi.getStaffCurrent(id, signal),
+    staleTime: 60_000,
+  });
+  const report = useQuery({
+    queryKey: ['marketing-staff-report', ...scope, fromDate, toDate],
+    enabled: canLoadReport,
+    queryFn: ({ signal }) => marketingApi.getStaffReport(id, { fromDate, toDate }, signal),
+    staleTime: 60_000,
+  });
+  const trend = current.data?.monthlyTrend;
   return {
-    roster,
-    detail,
-    currentKpi,
-    performance,
-    months,
-    name:
-      membership?.fullName ||
-      (performance.data as { subjectName?: string | null } | null | undefined)?.subjectName ||
-      "Nhân sự",
-    groupName: groupName || 'Chưa thuộc nhóm',
+    current, report, canLoadCurrent, canLoadReport,
+    monthlySeries: trend ? monthlyStaffSeries(trend.points) : undefined,
+    name: current.data?.staff.fullName || 'Nhân sự',
+    groupName: current.data?.staff.teamNames.join(', ') || 'Chưa thuộc nhóm',
   };
 }
 export function useSaveStaffTarget(userId: string) {
@@ -92,8 +127,13 @@ export function useSaveStaffTarget(userId: string) {
   const tenant = useAuthStore(s => s.activeTenant?.tenantId);
   const actor = useAuthStore(s => s.user?.userId);
   return useMutation({
-    mutationFn: ({ value, existing }: { value: string; existing?: StaffTarget }) => {
-      const payload = monthlyTargetInput(userId, value);
+    mutationFn: ({ value, kind = 'monthly_enrollment', existing, asOfDate }: {
+      value: string;
+      kind?: StaffTargetKind;
+      existing?: Pick<StaffTarget, 'scope' | 'periodStart' | 'periodEnd' | 'marketingTargetId'>;
+      asOfDate?: string;
+    }) => {
+      const payload = staffTargetInput(userId, value, kind, asOfDate ? new Date(`${asOfDate}T00:00:00`) : undefined);
       if (existing?.scope === 'USER') {
         if (existing.periodStart <= payload.periodStart) throw new Error('KPI đã bắt đầu không thể điều chỉnh.');
         return marketingApi.updateTarget(existing.marketingTargetId, { ...payload, periodStart: existing.periodStart, periodEnd: existing.periodEnd });
@@ -101,8 +141,11 @@ export function useSaveStaffTarget(userId: string) {
       return marketingApi.createTarget(payload);
     },
     onSuccess: async () => {
-      await Promise.all(['marketing-staff-detail', 'marketing-staff-weekly', 'marketing-staff-performance', 'marketing-overview'].map(prefix =>
-        client.invalidateQueries({ queryKey: [prefix, tenant, actor] })));
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['marketing-staff-current', tenant, actor, userId] }),
+        ...['marketing-staff-weekly', 'marketing-staff-performance', 'marketing-overview'].map(prefix =>
+          client.invalidateQueries({ queryKey: [prefix, tenant, actor] })),
+      ]);
     },
   });
 }

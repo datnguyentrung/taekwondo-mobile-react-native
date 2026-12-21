@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import { needsRecovery } from "@/infrastructure/query/connectivity";
+import { connectionRecovery } from "@/infrastructure/query/connectionRecovery";
 import type { StyleProp, ViewStyle } from "react-native";
 import {
   Pressable,
@@ -67,7 +69,17 @@ export default function BottomTabScreenLayout({
   const actionColor = Colors.light.surface;
   const defaultRefresh = useActiveQueriesRefresh();
   const refreshing = controlledRefreshing ?? defaultRefresh.refreshing;
-  const onRefresh = customOnRefresh ?? defaultRefresh.onRefresh;
+  const baseOnRefresh = customOnRefresh ?? defaultRefresh.onRefresh;
+  const onRefresh = useCallback(async () => {
+    if (needsRecovery()) {
+      await Promise.all([
+        connectionRecovery.trigger("pull-to-refresh"),
+        Promise.resolve(baseOnRefresh()),
+      ]);
+      return;
+    }
+    await baseOnRefresh();
+  }, [baseOnRefresh]);
 
   const displayName = activeContext?.displayName ?? user?.phoneNumber ?? null;
 

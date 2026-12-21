@@ -12,8 +12,10 @@ import { env } from '@/config/env';
 import {
   connectivity,
   isWriteBlocked,
+  needsRecovery,
   OfflineWriteError,
 } from '@/infrastructure/query/connectivity';
+import { connectionRecovery } from '@/infrastructure/query/connectionRecovery';
 
 type RetriableRequest = InternalAxiosRequestConfig & {
   _authRetried?: boolean;
@@ -195,14 +197,29 @@ javaApi.interceptors.request.use((config) => {
 
 javaApi.interceptors.response.use(
   (response) => {
+    const wasDegraded = needsRecovery();
     connectivity.setBackendReachable(true);
     notifyFeatureFlagHeaders(response.headers, response.config?.url ?? '');
+    if (wasDegraded && !isAuthLifecycleRequest(response.config?.url ?? '')) {
+      void connectionRecovery.trigger('http-response');
+    }
     return response;
   },
   async (error: unknown) => {
     if (isAxiosError(error) && !isCancel(error)) {
       // Any HTTP status proves the server answered; only a missing response is a reachability failure.
-      connectivity.setBackendReachable(Boolean(error.response));
+      const reachable = Boolean(error.response);
+      const wasDegraded = needsRecovery();
+      connectivity.setBackendReachable(reachable);
+      if (!reachable) {
+        connectionRecovery.onBackendUnreachable();
+      } else if (
+        wasDegraded &&
+        error.response?.status !== 401 &&
+        !isAuthLifecycleRequest(error.config?.url ?? '')
+      ) {
+        void connectionRecovery.trigger('http-response');
+      }
     }
     if (!isAxiosError(error) || !error.config) throw error;
 

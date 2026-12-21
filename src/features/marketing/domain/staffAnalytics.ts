@@ -20,6 +20,32 @@ export interface StaffDetail {
   recruitmentRewardEligible: number;
   rewardStatus: string;
 }
+export type StaffKpiItem = Pick<StaffTarget, 'marketingTargetId' | 'scope' | 'targetType' | 'periodType' | 'periodStart' | 'periodEnd' | 'targetValue'> & {
+  actualValue: number | null;
+  completionPercentage: number | null;
+};
+export interface StaffCurrent {
+  staff: { fullName: string | null; teamNames: string[] };
+  currentKpi: { asOfDate: string; items: StaffKpiItem[] } | null;
+  monthlyTrend: { year: number; points: StaffMonth[] } | null;
+}
+export interface StaffReport {
+  fromDate: string;
+  toDate: string;
+  recruitment: {
+    paidEnrollmentCount: number;
+    leadCount: number;
+    trialAttendedCount: number;
+    conversionPercentage: number | null;
+    overdueCount: number;
+  };
+  content: { contentPrimary: number; contentParticipated: number; primaryViews: number | null } | null;
+  referral: { newVisitors: number; chatStarted: number; leadCount: number; paidEnrollmentCount: number };
+}
+interface StaffMonth {
+  month: string;
+  paidEnrollmentCount: number;
+}
 export type StaffFilter = RecruitmentTrendFilter;
 export interface StaffAnalyticsMember {
   id: string; name: string; groupId: string; groupIds: string[]; groupName: string;
@@ -40,14 +66,56 @@ export function weeklyKpiSummary(members: StaffAnalyticsMember[]) {
   return { completed: assigned.filter(member => member.weeklyKpiPercent! >= 100).length,
     incomplete: assigned.filter(member => member.weeklyKpiPercent! < 100).length, assigned: assigned.length };
 }
-export function monthlyStaffSeries(buckets: { key: string; recruitment: { paidEnrollmentCount: number } }[]) {
-  return [...buckets].sort((a, b) => a.key.localeCompare(b.key)).map(bucket => ({
-    month: `${bucket.key.slice(5, 7)}/${bucket.key.slice(0, 4)}`, paidCount: bucket.recruitment.paidEnrollmentCount,
+export function monthlyStaffSeries(points: StaffMonth[]) {
+  return [...points].sort((a, b) => a.month.localeCompare(b.month)).map(point => ({
+    month: `${point.month.slice(5, 7)}/${point.month.slice(0, 4)}`, paidCount: point.paidEnrollmentCount,
   }));
 }
+export type StaffTargetKind = 'monthly_enrollment' | 'weekly_content';
+
+function formatYmd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function staffTargetInput(
+  userId: string,
+  value: string,
+  kind: StaffTargetKind = 'monthly_enrollment',
+  now = new Date(),
+) {
+  if (!/^\d+$/.test(value.trim()) || Number(value) < 1 || Number(value) > 2147483647) {
+    throw new Error('Chỉ tiêu phải là số nguyên dương.');
+  }
+
+  if (kind === 'weekly_content') {
+    const day = now.getDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+    const nextMonday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7);
+    return {
+      scope: 'USER',
+      marketingTeamId: null,
+      userId,
+      targetType: 'CONTENT_PUBLISHED',
+      periodType: 'WEEKLY',
+      periodStart: formatYmd(monday),
+      periodEnd: formatYmd(nextMonday),
+      targetValue: Number(value),
+    };
+  }
+
+  return {
+    scope: 'USER',
+    marketingTeamId: null,
+    userId,
+    targetType: 'PAID_ENROLLMENT',
+    periodType: 'MONTHLY',
+    periodStart: formatYmd(new Date(now.getFullYear(), now.getMonth(), 1)),
+    periodEnd: formatYmd(new Date(now.getFullYear(), now.getMonth() + 1, 1)),
+    targetValue: Number(value),
+  };
+}
+
 export function monthlyTargetInput(userId: string, value: string, now = new Date()) {
-  if (!/^\d+$/.test(value.trim()) || Number(value) < 1 || Number(value) > 2147483647) throw new Error('Chỉ tiêu phải là số nguyên dương.');
-  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-  return { scope: 'USER', marketingTeamId: null, userId, targetType: 'PAID_ENROLLMENT', periodType: 'MONTHLY',
-    periodStart: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), periodEnd: ymd(new Date(now.getFullYear(), now.getMonth() + 1, 1)), targetValue: Number(value) };
+  return staffTargetInput(userId, value, 'monthly_enrollment', now);
 }

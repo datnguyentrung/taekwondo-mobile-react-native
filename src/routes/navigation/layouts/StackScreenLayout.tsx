@@ -4,7 +4,9 @@ import { getWindowDimensions } from "@/shared/utils/windowDimensions";
 import { Colors, effects, typography } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
 import { useRouter } from "expo-router";
-import { isValidElement, type ReactNode } from "react";
+import { isValidElement, useCallback, type ReactNode } from "react";
+import { needsRecovery } from "@/infrastructure/query/connectivity";
+import { connectionRecovery } from "@/infrastructure/query/connectionRecovery";
 import type { StyleProp, ViewStyle } from "react-native";
 import {
   Pressable,
@@ -70,7 +72,16 @@ export default function StackScreenLayout({
   const isDarkHeader = headerVariant === "dark";
   const actionColor = isDarkHeader ? Colors.light.surface : Colors.light.text;
   const refreshing = controlledRefreshing ?? false;
-  const onRefresh = customOnRefresh;
+  const onRefresh = useCallback(async () => {
+    if (needsRecovery()) {
+      await Promise.all([
+        connectionRecovery.trigger("pull-to-refresh"),
+        Promise.resolve(customOnRefresh?.()),
+      ]);
+      return;
+    }
+    await customOnRefresh?.();
+  }, [customOnRefresh]);
 
   return (
     <SafeAreaView edges={["left", "right"]} style={styles.safeArea}>
@@ -147,7 +158,7 @@ export default function StackScreenLayout({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.content, contentContainerStyle]}
-            refreshControl={refreshEnabled && onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
+            refreshControl={refreshEnabled && customOnRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
           >
             {children}
           </KeyboardAwareScrollView>
@@ -159,7 +170,7 @@ export default function StackScreenLayout({
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={[styles.content, contentContainerStyle]}
-            refreshControl={refreshEnabled && onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
+            refreshControl={refreshEnabled && customOnRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.light.primary} colors={[Colors.light.primary]} /> : undefined}
           >
             {children}
           </ScrollView>

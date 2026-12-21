@@ -1,13 +1,8 @@
+import { Permission, useCan } from "@/features/authorization";
+import { useRouter, type Href } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import {
-  ChevronRight,
-  Crown,
-  Tuning,
-  Users2,
-} from "reicon-react-native";
-import { useRouter, type Href } from "expo-router";
-import { Permission, useCan } from "@/features/authorization";
+import { ChevronRight, Crown, Tuning, Users2 } from "reicon-react-native";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
@@ -20,26 +15,13 @@ import { UserAvatar } from "@/shared/ui/UserAvatar";
 import {
   AdminAddIconButton,
   AdminButton,
-  AdminPickerField,
   AdminChip,
   AdminEmptyState,
   AdminInfoBanner,
+  AdminPickerField,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import { MarketingTeamSkeleton } from "../components/MarketingSkeletons";
-import {
-  Colors,
-  activeEffect,
-  hexToRgba,
-  radii,
-} from "@/theme";
-import {
-  STAFF_SORT_OPTIONS,
-  TIME_PERIOD_OPTIONS,
-  type StaffSortKey,
-} from "../constants/marketing.constants";
-import type { MarketingTimePeriod } from "../domain/marketing.types";
-import { useMarketingStore } from "../store/marketing.store";
+import { Colors, activeEffect, hexToRgba, radii } from "@/theme";
 import { CreateMarketingTeamSheet } from "../components/CreateMarketingTeamSheet";
 import { MarketingFilterSheet } from "../components/MarketingFilterSheet";
 import {
@@ -47,22 +29,37 @@ import {
   MarketingProgressBar,
   MarketingSectionHeader,
 } from "../components/MarketingPrimitives";
+import { MarketingTeamSkeleton } from "../components/MarketingSkeletons";
+import {
+  STAFF_SORT_OPTIONS,
+  TIME_PERIOD_OPTIONS,
+  type StaffSortKey,
+} from "../constants/marketing.constants";
+import type { MarketingTimePeriod } from "../domain/marketing.types";
+import { useMarketingStore } from "../store/marketing.store";
 
-import { DatePickerSheet } from '@/shared/ui/DatePickerSheet';
-import { overviewCount, overviewPercent } from '../domain/marketingOverview';
-import { weeklyKpiSummary, type StaffFilter } from '../domain/staffAnalytics';
-import { recruitmentTrendParams } from '../domain/recruitmentTrends';
-import type { StaffDirectory } from '../queries/staffAnalyticsQueries';
+import { DatePickerSheet } from "@/shared/ui/DatePickerSheet";
+import { overviewCount, overviewPercent } from "../domain/marketingOverview";
+import { recruitmentTrendParams } from "../domain/recruitmentTrends";
+import { weeklyKpiSummary, type StaffFilter } from "../domain/staffAnalytics";
+import type { StaffDirectory } from "../queries/staffAnalyticsQueries";
 
 type TeamSegmentKey = "staff" | "groups";
 
 export function TeamTab({
-  directory, filter, onFilterChange, activeSegment, onSegmentChange,
+  directory,
+  filter,
+  onFilterChange,
+  activeSegment,
+  onSegmentChange,
   filterSheetOpen,
   onCloseFilterSheet,
 }: {
-  directory: StaffDirectory; filter: StaffFilter; onFilterChange: (filter: StaffFilter) => void;
-  activeSegment: TeamSegmentKey; onSegmentChange: (segment: TeamSegmentKey) => void;
+  directory: StaffDirectory;
+  filter: StaffFilter;
+  onFilterChange: (filter: StaffFilter) => void;
+  activeSegment: TeamSegmentKey;
+  onSegmentChange: (segment: TeamSegmentKey) => void;
   filterSheetOpen: boolean;
   onCloseFilterSheet: () => void;
 }) {
@@ -72,7 +69,8 @@ export function TeamTab({
   const staff = directory.staff;
   const groups = useMarketingStore((s) => s.groups);
   const groupsTotalCount = useMarketingStore((s) => s.groupsTotalCount);
-  const isLoading = directory.performance.isPending || directory.roster.isPending;
+  const isLoading =
+    directory.performance.isPending || directory.roster.isPending;
   const isGroupsLoading = useMarketingStore((s) => s.isGroupsLoading);
   const groupsError = useMarketingStore((s) => s.groupsError);
   const fetchGroups = useMarketingStore((s) => s.fetchGroups);
@@ -86,10 +84,10 @@ export function TeamTab({
   const [groupSearchQuery, setGroupSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<StaffSortKey>("paid");
   const [sortSheetOpen, setSortSheetOpen] = useState(false);
-  const [draftStart, setDraftStart] = useState('');
-  const [draftEnd, setDraftEnd] = useState('');
-  const [picker, setPicker] = useState<'start' | 'end' | null>(null);
-  const [filterError, setFilterError] = useState('');
+  const [draftStart, setDraftStart] = useState("");
+  const [draftEnd, setDraftEnd] = useState("");
+  const [picker, setPicker] = useState<"start" | "end" | null>(null);
+  const [filterError, setFilterError] = useState("");
   const [createTeamSheetOpen, setCreateTeamSheetOpen] = useState(false);
 
   useEffect(() => {
@@ -100,7 +98,9 @@ export function TeamTab({
     return () => clearTimeout(timer);
   }, [activeSegment, canReadTeam, fetchGroups, groupSearchQuery]);
 
-  const segmentOptions = useMemo<readonly SegmentedControlOption<TeamSegmentKey>[]>(
+  const segmentOptions = useMemo<
+    readonly SegmentedControlOption<TeamSegmentKey>[]
+  >(
     () => [
       { value: "staff", label: "Nhân sự" },
       { value: "groups", label: "Nhóm đội", badge: groupsTotalCount },
@@ -111,7 +111,11 @@ export function TeamTab({
   const filteredStaff = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const base = staff.filter((s) => {
-      if (groupFilter !== "all" && !(s.groupIds ?? [s.groupId]).includes(groupFilter)) return false;
+      if (
+        groupFilter !== "all" &&
+        !(s.groupIds ?? [s.groupId]).includes(groupFilter)
+      )
+        return false;
       if (!query) return true;
       return (
         s.name.toLowerCase().includes(query) ||
@@ -120,15 +124,24 @@ export function TeamTab({
     });
 
     return [...base].sort((a, b) => {
-      if (sortBy === "enrolled") return (b.enrolledCount ?? -Infinity) - (a.enrolledCount ?? -Infinity);
-      if (sortBy === "conversion") return (b.conversionRate ?? -Infinity) - (a.conversionRate ?? -Infinity);
-      if (sortBy === "kpi") return (b.weeklyKpiPercent ?? -Infinity) - (a.weeklyKpiPercent ?? -Infinity);
+      if (sortBy === "enrolled")
+        return (b.enrolledCount ?? -Infinity) - (a.enrolledCount ?? -Infinity);
+      if (sortBy === "conversion")
+        return (
+          (b.conversionRate ?? -Infinity) - (a.conversionRate ?? -Infinity)
+        );
+      if (sortBy === "kpi")
+        return (
+          (b.weeklyKpiPercent ?? -Infinity) - (a.weeklyKpiPercent ?? -Infinity)
+        );
       return (b.paidCount ?? -Infinity) - (a.paidCount ?? -Infinity);
     });
   }, [groupFilter, searchQuery, sortBy, staff]);
 
   const podiumTop3 = useMemo(() => {
-    const byPaid = [...staff].sort((a, b) => (b.paidCount ?? -Infinity) - (a.paidCount ?? -Infinity));
+    const byPaid = [...staff].sort(
+      (a, b) => (b.paidCount ?? -Infinity) - (a.paidCount ?? -Infinity),
+    );
     return {
       first: byPaid[0],
       second: byPaid[1],
@@ -140,27 +153,77 @@ export function TeamTab({
 
   return (
     <View style={styles.container}>
-      <ThemedText type="bodySmall">{TIME_PERIOD_OPTIONS.find(option => option.value === filter.period)?.label} · KPI nội dung tuần hiện tại</ThemedText>
-      {(['roster', 'performance', 'weekly'] as const).map(key => directory[key].isError ? <View key={key}>
-        <AdminInfoBanner tone="warning">Không tải được {key === 'roster' ? 'hồ sơ đội ngũ' : key === 'weekly' ? 'KPI tuần' : 'hiệu suất tuyển sinh'}.</AdminInfoBanner>
-        <AdminButton label="Thử lại" onPress={() => { void directory[key].refetch(); }} /></View> : null)}
+      <ThemedText type="bodySmall">
+        {
+          TIME_PERIOD_OPTIONS.find((option) => option.value === filter.period)
+            ?.label
+        }{" "}
+        · KPI nội dung tuần hiện tại
+      </ThemedText>
+      {(["roster", "performance", "weekly"] as const).map((key) =>
+        directory[key].isError ? (
+          <View key={key}>
+            <AdminInfoBanner tone="warning">
+              Không tải được{" "}
+              {key === "roster"
+                ? "hồ sơ đội ngũ"
+                : key === "weekly"
+                  ? "KPI tuần"
+                  : "hiệu suất tuyển sinh"}
+              .
+            </AdminInfoBanner>
+            <AdminButton
+              label="Thử lại"
+              onPress={() => {
+                void directory[key].refetch();
+              }}
+            />
+          </View>
+        ) : null,
+      )}
 
       {/* 4 chỉ số tổng quan đội ngũ */}
       <View style={styles.kpiGrid}>
-        <KpiMetricCard label="Nhân sự Marketing" value={directory.performance.data !== undefined ? overviewCount(staff.length) : "—"} />
+        <KpiMetricCard
+          label="Nhân sự Marketing"
+          value={
+            directory.performance.data !== undefined
+              ? overviewCount(staff.length)
+              : "—"
+          }
+        />
         <KpiMetricCard
           label="Nhóm Marketing"
-          value={directory.roster.data !== undefined ? overviewCount(directory.roster.data.filter(entry => !filter.teamId || entry.team.marketingTeamId === filter.teamId).length) : '—'}
+          value={
+            directory.roster.data !== undefined
+              ? overviewCount(
+                  directory.roster.data.filter(
+                    (entry) =>
+                      !filter.teamId ||
+                      entry.team.marketingTeamId === filter.teamId,
+                  ).length,
+                )
+              : "—"
+          }
           onPress={() => setActiveSegment("groups")}
         />
         <KpiMetricCard
           label="Đạt KPI nội dung tuần"
-          value={directory.weekly.data !== undefined ? kpi.completed + "/" + kpi.assigned : "—"}
+          value={
+            directory.weekly.data !== undefined
+              ? kpi.completed + "/" + kpi.assigned
+              : "—"
+          }
         />
-        <KpiMetricCard label="Chưa hoàn thành KPI tuần" value={directory.weekly.data !== undefined ? overviewCount(kpi.incomplete) : "—"} />
+        <KpiMetricCard
+          label="Chưa hoàn thành KPI tuần"
+          value={
+            directory.weekly.data !== undefined
+              ? overviewCount(kpi.incomplete)
+              : "—"
+          }
+        />
       </View>
-      {directory.weekly.isSuccess && <ThemedText type="caption" style={styles.mutedText}>KPI tính trên {kpi.assigned} nhân sự có số liệu KPI tuần; {staff.length - kpi.assigned} nhân sự chưa có số liệu hoặc chưa được giao KPI.</ThemedText>}
-
       {/* Tab chuyển đổi Nhân sự / Nhóm đội */}
       <SegmentedControl
         value={activeSegment}
@@ -196,137 +259,213 @@ export function TeamTab({
             ) : null}
           </View>
 
-      {directory.performance.isSuccess && podiumTop3.first ? <View style={styles.section}>
-        <MarketingSectionHeader title="Xếp hạng tuyển sinh" actionLabel="Nhóm" onAction={() => router.push('/marketing/groups' as Href)} />
-        <View style={styles.podiumCard}><View style={styles.podiumRow}>
-          {[{ member: podiumTop3.second, rank: 2, block: styles.podiumSilver }, { member: podiumTop3.first, rank: 1, block: styles.podiumGold }, { member: podiumTop3.third, rank: 3, block: styles.podiumBronze }].filter(item => item.member).map(({ member, rank, block }) => <Pressable key={member.id} accessibilityRole="button" onPress={() => router.push(('/marketing/staff/' + member.id) as Href)} style={styles.podiumCol}>
-            {rank === 1 && <AppIcon icon={<Crown />} size={18} color={Colors.light.warning} />}
-            <UserAvatar name={member.name} mode="initials" size={40} />
-            <ThemedText type="caption" numberOfLines={1} style={styles.podiumName}>{member.name}</ThemedText>
-            <ThemedText type="title" style={styles.podiumScore}>{overviewCount(member.paidCount)}</ThemedText>
-            <View style={[styles.podiumBlock, block]}><ThemedText type="title" style={styles.podiumRankText}>{rank}</ThemedText></View>
-          </Pressable>)}
-        </View><ThemedText type="caption" style={styles.podiumCaption}>Xếp theo số học viên mới đã đóng phí trong kỳ</ThemedText></View>
-      </View> : null}
+          {directory.performance.isSuccess && podiumTop3.first ? (
+            <View style={styles.section}>
+              <MarketingSectionHeader
+                title="Xếp hạng tuyển sinh"
+                actionLabel="Nhóm"
+                onAction={() => router.push("/marketing/groups" as Href)}
+              />
+              <View style={styles.podiumCard}>
+                <View style={styles.podiumRow}>
+                  {[
+                    {
+                      member: podiumTop3.second,
+                      rank: 2,
+                      block: styles.podiumSilver,
+                    },
+                    {
+                      member: podiumTop3.first,
+                      rank: 1,
+                      block: styles.podiumGold,
+                    },
+                    {
+                      member: podiumTop3.third,
+                      rank: 3,
+                      block: styles.podiumBronze,
+                    },
+                  ]
+                    .filter((item) => item.member)
+                    .map(({ member, rank, block }) => (
+                      <Pressable
+                        key={member.id}
+                        accessibilityRole="button"
+                        onPress={() =>
+                          router.push(("/marketing/staff/" + member.id) as Href)
+                        }
+                        style={styles.podiumCol}
+                      >
+                        {rank === 1 && (
+                          <AppIcon
+                            icon={<Crown />}
+                            size={18}
+                            color={Colors.light.warning}
+                          />
+                        )}
+                        <UserAvatar
+                          name={member.name}
+                          mode="initials"
+                          size={40}
+                        />
+                        <ThemedText
+                          type="caption"
+                          numberOfLines={1}
+                          style={styles.podiumName}
+                        >
+                          {member.name}
+                        </ThemedText>
+                        <ThemedText type="title" style={styles.podiumScore}>
+                          {overviewCount(member.paidCount)}
+                        </ThemedText>
+                        <View style={[styles.podiumBlock, block]}>
+                          <ThemedText
+                            type="title"
+                            style={styles.podiumRankText}
+                          >
+                            {rank}
+                          </ThemedText>
+                        </View>
+                      </Pressable>
+                    ))}
+                </View>
+                <ThemedText type="caption" style={styles.podiumCaption}>
+                  Xếp theo số học viên mới đã đóng phí trong kỳ
+                </ThemedText>
+              </View>
+            </View>
+          ) : null}
 
-      {/* Danh sách nhân sự */}
-      <View style={styles.section}>
-        <View style={styles.listHeader}>
-          <ThemedText type="title">Danh sách nhân sự</ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Sắp xếp nhân sự"
-            hitSlop={8}
-            onPress={() => setSortSheetOpen(true)}
-            style={({ pressed }) => [
-              styles.sortButton,
-              activeEffect(pressed, "pressed"),
-            ]}
-          >
-            <AppIcon icon={<Tuning />} size={16} color={Colors.light.textSecondary} />
-            <ThemedText type="caption" style={styles.mutedText}>
-              {STAFF_SORT_OPTIONS.find((s) => s.value === sortBy)?.label}
-            </ThemedText>
-          </Pressable>
-        </View>
+          {/* Danh sách nhân sự */}
+          <View style={styles.section}>
+            <View style={styles.listHeader}>
+              <ThemedText type="title">Danh sách nhân sự</ThemedText>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Sắp xếp nhân sự"
+                hitSlop={8}
+                onPress={() => setSortSheetOpen(true)}
+                style={({ pressed }) => [
+                  styles.sortButton,
+                  activeEffect(pressed, "pressed"),
+                ]}
+              >
+                <AppIcon
+                  icon={<Tuning />}
+                  size={16}
+                  color={Colors.light.textSecondary}
+                />
+                <ThemedText type="caption" style={styles.mutedText}>
+                  {STAFF_SORT_OPTIONS.find((s) => s.value === sortBy)?.label}
+                </ThemedText>
+              </Pressable>
+            </View>
 
-        <View style={styles.staffList}>
-          {isLoading && staff.length === 0 ? (
-            <MarketingTeamSkeleton />
-          ) : filteredStaff.length === 0 ? (
-            <AdminEmptyState
-              message={
-                searchQuery.trim()
-                  ? "Không tìm thấy nhân sự phù hợp."
-                  : "Chưa có nhân sự trong đội ngũ."
-              }
-            />
-          ) : (
-            filteredStaff.map((member) => {
-              const kpiColor =
-                (member.weeklyKpiPercent ?? -1) >= 100
-                  ? Colors.light.success
-                  : Colors.light.warning;
+            <View style={styles.staffList}>
+              {isLoading && staff.length === 0 ? (
+                <MarketingTeamSkeleton />
+              ) : filteredStaff.length === 0 ? (
+                <AdminEmptyState
+                  message={
+                    searchQuery.trim()
+                      ? "Không tìm thấy nhân sự phù hợp."
+                      : "Chưa có nhân sự trong đội ngũ."
+                  }
+                />
+              ) : (
+                filteredStaff.map((member) => {
+                  const kpiColor =
+                    (member.weeklyKpiPercent ?? -1) >= 100
+                      ? Colors.light.success
+                      : Colors.light.warning;
 
-              return (
-                <Pressable
-                  key={member.id}
-                  accessibilityRole="button"
-                  onPress={() => router.push(`/marketing/staff/${member.id}` as Href)}
-                  style={({ pressed }) => [
-                    styles.staffCard,
-                    activeEffect(pressed, "pressedScale"),
-                  ]}
-                >
-                  <View style={styles.staffCardHeader}>
-                    <UserAvatar name={member.name} mode="initials" size={40} />
-                    <View style={styles.staffIdentity}>
-                      <ThemedText type="featureLabel">{member.name}</ThemedText>
-                      <ThemedText type="caption" style={styles.mutedText}>
-                        {member.groupName}
-                      </ThemedText>
-                    </View>
-                    <AppIcon
-                      icon={<ChevronRight />}
-                      size={18}
-                      color={Colors.light.textSecondary}
-                    />
-                  </View>
-
-                  <View style={styles.staffMetricsRow}>
-                    <View style={styles.staffMetricCol}>
-                      <ThemedText type="caption" style={styles.mutedText}>
-                        Đã đóng phí
-                      </ThemedText>
-                      <ThemedText type="title" style={styles.metricValue}>
-                        {overviewCount(member.paidCount)}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.staffMetricCol}>
-                      <ThemedText type="caption" style={styles.mutedText}>
-                        Ghi danh
-                      </ThemedText>
-                      <ThemedText type="title" style={styles.metricValue}>
-                        {overviewCount(member.enrolledCount)}
-                      </ThemedText>
-                    </View>
-                    <View style={styles.staffMetricCol}>
-                      <ThemedText type="caption" style={styles.mutedText}>
-                        Chuyển đổi
-                      </ThemedText>
-                      <ThemedText type="title" style={styles.metricValue}>
-                        {overviewPercent(member.conversionRate)}
-                      </ThemedText>
-                    </View>
-                  </View>
-
-                  <ThemedText type="caption" style={styles.mutedText}>
-                    {overviewCount(member.primaryContentCount)} nội dung chính ·{" "}
-                    {overviewCount(member.participatedContentCount)} nội dung tham gia trong kỳ
-                  </ThemedText>
-
-                  <View style={styles.kpiRow}>
-                    <ThemedText type="caption" style={styles.mutedText}>
-                      KPI nội dung tuần
-                    </ThemedText>
-                    <ThemedText
-                      type="caption"
-                      style={[styles.kpiPercent, { color: kpiColor }]}
+                  return (
+                    <Pressable
+                      key={member.id}
+                      accessibilityRole="button"
+                      onPress={() =>
+                        router.push(`/marketing/staff/${member.id}` as Href)
+                      }
+                      style={({ pressed }) => [
+                        styles.staffCard,
+                        activeEffect(pressed, "pressedScale"),
+                      ]}
                     >
-                      {overviewPercent(member.weeklyKpiPercent)}
-                    </ThemedText>
-                  </View>
-                  <MarketingProgressBar
-                    progress={(member.weeklyKpiPercent ?? 0) / 100}
-                    color={kpiColor}
-                    height={6}
-                  />
-                </Pressable>
-              );
-            })
-          )}
-        </View>
-      </View>
+                      <View style={styles.staffCardHeader}>
+                        <UserAvatar
+                          name={member.name}
+                          mode="initials"
+                          size={40}
+                        />
+                        <View style={styles.staffIdentity}>
+                          <ThemedText type="featureLabel">
+                            {member.name}
+                          </ThemedText>
+                          <ThemedText type="caption" style={styles.mutedText}>
+                            {member.groupName}
+                          </ThemedText>
+                        </View>
+                        <AppIcon
+                          icon={<ChevronRight />}
+                          size={18}
+                          color={Colors.light.textSecondary}
+                        />
+                      </View>
+
+                      <View style={styles.staffMetricsRow}>
+                        <View style={styles.staffMetricCol}>
+                          <ThemedText type="caption" style={styles.mutedText}>
+                            Đã đóng phí
+                          </ThemedText>
+                          <ThemedText type="title" style={styles.metricValue}>
+                            {overviewCount(member.paidCount)}
+                          </ThemedText>
+                        </View>
+                        <View style={styles.staffMetricCol}>
+                          <ThemedText type="caption" style={styles.mutedText}>
+                            Ghi danh
+                          </ThemedText>
+                          <ThemedText type="title" style={styles.metricValue}>
+                            {overviewCount(member.enrolledCount)}
+                          </ThemedText>
+                        </View>
+                        <View style={styles.staffMetricCol}>
+                          <ThemedText type="caption" style={styles.mutedText}>
+                            Chuyển đổi
+                          </ThemedText>
+                          <ThemedText type="title" style={styles.metricValue}>
+                            {overviewPercent(member.conversionRate)}
+                          </ThemedText>
+                        </View>
+                      </View>
+
+                      <ThemedText type="caption" style={styles.mutedText}>
+                        {overviewCount(member.primaryContentCount)} nội dung
+                        chính · {overviewCount(member.participatedContentCount)}{" "}
+                        nội dung tham gia trong kỳ
+                      </ThemedText>
+
+                      <View style={styles.kpiRow}>
+                        <ThemedText type="caption" style={styles.mutedText}>
+                          KPI nội dung tuần
+                        </ThemedText>
+                        <ThemedText
+                          type="caption"
+                          style={[styles.kpiPercent, { color: kpiColor }]}
+                        >
+                          {overviewPercent(member.weeklyKpiPercent)}
+                        </ThemedText>
+                      </View>
+                      <MarketingProgressBar
+                        progress={(member.weeklyKpiPercent ?? 0) / 100}
+                        color={kpiColor}
+                        height={6}
+                      />
+                    </Pressable>
+                  );
+                })
+              )}
+            </View>
+          </View>
         </>
       ) : (
         <>
@@ -392,7 +531,9 @@ export function TeamTab({
                           />
                         </View>
                         <View style={styles.staffIdentity}>
-                          <ThemedText type="featureLabel">{group.name}</ThemedText>
+                          <ThemedText type="featureLabel">
+                            {group.name}
+                          </ThemedText>
                           <ThemedText type="caption" style={styles.mutedText}>
                             {group.memberCount} thành viên · Trưởng nhóm:{" "}
                             {group.leaderName}
@@ -429,7 +570,19 @@ export function TeamTab({
       <MarketingFilterSheet
         visible={filterSheetOpen}
         title="Lọc đội ngũ"
-        overlay={<DatePickerSheet presentation="inline" visible={picker !== null} value={picker === 'start' ? draftStart : draftEnd} onClose={() => setPicker(null)} onConfirm={date => { if (picker === 'start') setDraftStart(date); else setDraftEnd(date); setPicker(null); }} />}
+        overlay={
+          <DatePickerSheet
+            presentation="inline"
+            visible={picker !== null}
+            value={picker === "start" ? draftStart : draftEnd}
+            onClose={() => setPicker(null)}
+            onConfirm={(date) => {
+              if (picker === "start") setDraftStart(date);
+              else setDraftEnd(date);
+              setPicker(null);
+            }}
+          />
+        }
         groups={[
           {
             key: "period",
@@ -461,9 +614,22 @@ export function TeamTab({
           setDraftGroupFilter("all");
         }}
         onApply={() => {
-          const next = { period: draftPeriod, teamId: draftGroupFilter === 'all' ? undefined : draftGroupFilter, startDate: draftStart, endDate: draftEnd };
-          try { recruitmentTrendParams(next); } catch (e) { setFilterError(e instanceof Error ? e.message : 'Khoảng thời gian không hợp lệ.'); return; }
-          setFilterError(''); onFilterChange(next);
+          const next = {
+            period: draftPeriod,
+            teamId: draftGroupFilter === "all" ? undefined : draftGroupFilter,
+            startDate: draftStart,
+            endDate: draftEnd,
+          };
+          try {
+            recruitmentTrendParams(next);
+          } catch (e) {
+            setFilterError(
+              e instanceof Error ? e.message : "Khoảng thời gian không hợp lệ.",
+            );
+            return;
+          }
+          setFilterError("");
+          onFilterChange(next);
           setPeriod(draftPeriod);
           setGroupFilter(draftGroupFilter);
           onCloseFilterSheet();
@@ -474,13 +640,31 @@ export function TeamTab({
           onCloseFilterSheet();
         }}
       >
-        {draftPeriod === 'custom' && <><AdminPickerField placeholder="Chọn ngày bắt đầu" label="Từ ngày" valueLabel={draftStart} onPress={() => setPicker('start')} /><AdminPickerField placeholder="Chọn ngày kết thúc" label="Đến ngày" valueLabel={draftEnd} onPress={() => setPicker('end')} /></>}
-        {!!filterError && <ThemedText accessibilityRole="alert">{filterError}</ThemedText>}
+        {draftPeriod === "custom" && (
+          <>
+            <AdminPickerField
+              placeholder="Chọn ngày bắt đầu"
+              label="Từ ngày"
+              valueLabel={draftStart}
+              onPress={() => setPicker("start")}
+            />
+            <AdminPickerField
+              placeholder="Chọn ngày kết thúc"
+              label="Đến ngày"
+              valueLabel={draftEnd}
+              onPress={() => setPicker("end")}
+            />
+          </>
+        )}
+        {!!filterError && (
+          <ThemedText accessibilityRole="alert">{filterError}</ThemedText>
+        )}
       </MarketingFilterSheet>
 
       <BottomSheetWindow
         visible={sortSheetOpen}
-        title="Xếp hạng theo tiêu chí" keyboardAware={false}
+        title="Xếp hạng theo tiêu chí"
+        keyboardAware={false}
         onClose={() => setSortSheetOpen(false)}
       >
         <View style={styles.sheetList}>

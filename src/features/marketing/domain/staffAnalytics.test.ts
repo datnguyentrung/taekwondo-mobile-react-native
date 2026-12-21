@@ -13,8 +13,8 @@ it('uses 100 percent completion and excludes unassigned staff from the KPI denom
 });
 it('uses real monthly buckets without filling missing months', () => {
   expect(monthlyStaffSeries([
-    { key: '2026-12-01 00:00:00', recruitment: { paidEnrollmentCount: 11 } },
-    { key: '2026-02-01', recruitment: { paidEnrollmentCount: 3 } },
+    { month: '2026-12', paidEnrollmentCount: 11 },
+    { month: '2026-02', paidEnrollmentCount: 3 },
   ])).toEqual([{ month: '02/2026', paidCount: 3 }, { month: '12/2026', paidCount: 11 }]);
   expect(monthlyStaffSeries([])).toEqual([]);
 });

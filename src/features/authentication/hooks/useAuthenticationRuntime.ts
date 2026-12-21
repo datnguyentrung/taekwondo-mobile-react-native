@@ -9,7 +9,13 @@ import {
   type PushTapData,
 } from '@/features/notification/navigation/pushNavigation';
 import { useNotificationStore } from '@/features/notification/store/notification.store';
-import { connectivity, useConnectivity } from '@/infrastructure/query/connectivity';
+import { syncFeatureFlags } from '@/features/activities/featureFlags';
+import {
+  connectivity,
+  needsRecovery,
+  useConnectivity,
+} from '@/infrastructure/query/connectivity';
+import { connectionRecovery } from '@/infrastructure/query/connectionRecovery';
 import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
 import { notificationService } from '@/infrastructure/notifications/notificationService';
 
@@ -33,9 +39,33 @@ export function useAuthenticationRuntime(): void {
     routerRef.current = router;
   }, [router]);
 
-  // Back online with a session opened from the snapshot: confirm it, then refetch.
+  // Configure unified connection & session recovery coordinator once.
   useEffect(() => {
-    if (offlineSession && deviceOnline) void authSessionService.verifyOfflineSession();
+    return connectionRecovery.configure({
+      hasSession: () => {
+        const s = useAuthStore.getState().status;
+        return s === 'authenticated' || s === 'selecting-context' || s === 'selecting-tenant';
+      },
+      verifySession: () => authSessionService.recoverSession(),
+      syncCapabilities: () =>
+        syncFeatureFlags({ force: true, reason: 'reconnect' }).then(() => undefined),
+      refetchActiveQueries: async () => {
+        await queryClient.refetchQueries({
+          type: 'active',
+          predicate: (query) =>
+            query.state.status === 'error' ||
+            query.state.fetchStatus === 'paused' ||
+            query.isStale(),
+        });
+      },
+    });
+  }, [queryClient]);
+
+  // Back online with a session opened from the snapshot: confirm it through the coordinator.
+  useEffect(() => {
+    if (offlineSession && deviceOnline) {
+      void connectionRecovery.trigger('network-restored');
+    }
   }, [deviceOnline, offlineSession]);
 
   /** Routes one tapped push; only called while authenticated. */
@@ -127,7 +157,11 @@ export function useAuthenticationRuntime(): void {
       if (nextState === 'active') {
         void authSessionService.syncFcm().catch(() => undefined);
         if (connectivity.getSnapshot().deviceOnline) {
-          void authSessionService.refreshAccountPermissions().catch(() => undefined);
+          if (needsRecovery()) {
+            void connectionRecovery.trigger('app-foreground');
+          } else {
+            void authSessionService.refreshAccountPermissions().catch(() => undefined);
+          }
         }
       }
     });

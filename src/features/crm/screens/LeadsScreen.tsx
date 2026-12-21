@@ -25,6 +25,10 @@ import {
 } from "@/shared/ui/MultiSelectFilterContent";
 import { SkeletonCardList } from "@/shared/ui/SkeletonCardList";
 import {
+  SegmentedControl,
+  type SegmentedControlOption,
+} from "@/shared/ui/SegmentedControl";
+import {
   AdminAddIconButton,
   AdminButton,
   AdminCard,
@@ -42,19 +46,31 @@ import {
 import { useLeadsQuery } from "../queries/crm.queries";
 import { Tuning } from "reicon-react-native";
 
+type StaffLeadFilterMode = "referred" | "assigned";
+
+const STAFF_LEAD_FILTER_OPTIONS: readonly SegmentedControlOption<StaffLeadFilterMode>[] =
+  [
+    { value: "referred", label: "Giới thiệu" },
+    { value: "assigned", label: "Phụ trách tư vấn & CSKH" },
+  ];
+
 type LeadsScreenProps = {
   initialStatus?: LeadStatus;
   initialSource?: LeadAcquisitionSource;
+  initialStaffId?: string;
 };
 
 export function LeadsScreen({
   initialStatus,
   initialSource,
+  initialStaffId,
 }: LeadsScreenProps) {
   const canCreate = useCan(Permission.LEAD_CREATE);
 
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [staffFilterMode, setStaffFilterMode] =
+    useState<StaffLeadFilterMode>("referred");
   const [status, setStatus] = useState<LeadStatus | undefined>(initialStatus);
   const [source, setSource] = useState<LeadAcquisitionSource | undefined>(
     initialSource,
@@ -80,15 +96,25 @@ export function LeadsScreen({
     search: debouncedSearch,
     status,
     acquisitionSource: source,
+    ...(initialStaffId
+      ? staffFilterMode === "referred"
+        ? { referredByUserId: initialStaffId }
+        : { assignedUserId: initialStaffId }
+      : {}),
     page,
     size: 20,
   });
 
   const rawLeads = query.data?.content ?? [];
-  const leads = useMemo(
-    () => sortLeadsForList(filterLeadsLocally(rawLeads, search)),
-    [rawLeads, search],
-  );
+  const leads = useMemo(() => {
+    const filtered = filterLeadsLocally(rawLeads, search).filter((lead) => {
+      if (!initialStaffId) return true;
+      return staffFilterMode === "referred"
+        ? lead.referredByUserId === initialStaffId
+        : lead.assignedUserId === initialStaffId;
+    });
+    return sortLeadsForList(filtered);
+  }, [initialStaffId, rawLeads, search, staffFilterMode]);
   const appliedFilterCount = Number(Boolean(status)) + Number(Boolean(source));
   const hasActiveFilterOrSearch = Boolean(search.trim()) || appliedFilterCount > 0;
   const filterGroups: MultiSelectFilterGroup[] = [
@@ -180,21 +206,33 @@ export function LeadsScreen({
           />
         }
         ListHeaderComponent={
-          <View style={styles.searchRow}>
-            <View style={styles.searchField}>
-              <AdminSearchField
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Tìm theo họ tên hoặc SĐT..."
-              />
-            </View>
-            {canCreate ? (
-              <AdminAddIconButton
-                accessibilityLabel="Thêm ghi danh"
-                onPress={() => router.push("/marketing/leads/create")}
-                testID="leads-add-button"
+          <View style={styles.listHeader}>
+            {initialStaffId ? (
+              <SegmentedControl
+                options={STAFF_LEAD_FILTER_OPTIONS}
+                value={staffFilterMode}
+                onChange={(mode) => {
+                  setStaffFilterMode(mode);
+                  setPage(0);
+                }}
               />
             ) : null}
+            <View style={styles.searchRow}>
+              <View style={styles.searchField}>
+                <AdminSearchField
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder="Tìm theo họ tên hoặc SĐT..."
+                />
+              </View>
+              {canCreate ? (
+                <AdminAddIconButton
+                  accessibilityLabel="Thêm ghi danh"
+                  onPress={() => router.push("/marketing/leads/create")}
+                  testID="leads-add-button"
+                />
+              ) : null}
+            </View>
           </View>
         }
         renderItem={({ item }) => (
@@ -303,6 +341,9 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 16,
     paddingBottom: 32,
+    gap: 12,
+  },
+  listHeader: {
     gap: 12,
   },
   searchRow: {

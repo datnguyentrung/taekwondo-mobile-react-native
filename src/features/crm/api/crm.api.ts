@@ -26,12 +26,14 @@ export type LeadListItem = {
   status: LeadStatus;
   assignedUserId: string | null;
   assignedUserName: string | null;
+  assignedPersonName?: string | null;
+  intakeChannel?: string | null;
   nextFollowUpAt: string | null;
   createdAt: string;
   birthDate: string | null;
   acquisitionSource: LeadAcquisitionSource | null;
   referredByUserId: string | null;
-  referredByUserName: string | null;
+  referredByPersonName: string | null;
 };
 
 export type LeadDetail = {
@@ -163,6 +165,8 @@ export async function fetchLeads(params: {
   search?: string;
   status?: LeadStatus;
   acquisitionSource?: LeadAcquisitionSource;
+  assignedUserId?: string;
+  referredByUserId?: string;
   page?: number;
   size?: number;
 }): Promise<PageResponse<LeadListItem>> {
@@ -174,6 +178,10 @@ export async function fetchLeads(params: {
       ...(params.status ? { status: params.status } : {}),
       ...(params.acquisitionSource
         ? { acquisitionSource: params.acquisitionSource }
+        : {}),
+      ...(params.assignedUserId ? { assignedUserId: params.assignedUserId } : {}),
+      ...(params.referredByUserId
+        ? { referredByUserId: params.referredByUserId }
         : {}),
     },
   });

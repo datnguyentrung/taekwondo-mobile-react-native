@@ -4,9 +4,9 @@ import { StyleSheet } from "react-native";
 
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import {
-  UnderlineTabs,
-  type UnderlineTabItem,
-} from "@/shared/ui/UnderlineTabs";
+  SegmentedControl,
+  type SegmentedControlOption,
+} from "@/shared/ui/SegmentedControl";
 import {
   AdminAddIconButton,
   AdminSectionHeader,
@@ -31,12 +31,12 @@ export function UserListScreen() {
 
   const pendingUsers = useUsers({ status: "PENDING" as UserStatus });
 
-  const tabOptions = useMemo<UnderlineTabItem<UserListTabStatus>[]>(
+  const tabOptions = useMemo<SegmentedControlOption<UserListTabStatus>[]>(
     () =>
       USER_STATUS_TABS.map((tab) => ({
         value: tab.value,
         label: tab.label,
-        count:
+        badge:
           tab.value === "PENDING" && !pendingUsers.isInitialLoading
             ? pendingUsers.totalElements
             : undefined,
@@ -57,9 +57,8 @@ export function UserListScreen() {
         onSelectUser={(user) => navigate(router, `/admin/users/${user.userId}`)}
         contentContainerStyle={styles.listContent}
         headerTop={
-          <UnderlineTabs
-            testID="user-status-tabs"
-            items={tabOptions}
+          <SegmentedControl
+            options={tabOptions}
             value={status}
             onChange={setStatus}
           />

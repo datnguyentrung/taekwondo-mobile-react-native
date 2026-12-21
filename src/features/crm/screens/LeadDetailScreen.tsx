@@ -1,14 +1,13 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
-import { Call, Clock } from "reicon-react-native";
+import { Call, Clock, Trash6 } from "reicon-react-native";
 
 import { Permission, useCan } from "@/features/authorization";
 import { LeadDetailSkeleton } from "@/features/crm/components/CrmSkeletons";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
-import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import {
@@ -22,7 +21,6 @@ import {
   AdminButton,
   AdminCard,
   AdminEmptyState,
-  AdminListRow,
   AdminSectionHeader,
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors } from "@/theme";
@@ -65,7 +63,6 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
   const deleteMutation = useDeleteLeadMutation();
   const transitionMutation = useLeadTransitionMutation();
 
-  const [footerMenuOpen, setFooterMenuOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmOfficialOpen, setConfirmOfficialOpen] = useState(false);
   const [confirmLostOpen, setConfirmLostOpen] = useState(false);
@@ -178,27 +175,38 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
       label: "Chỉnh sửa thông tin",
       accessibilityLabel: "Chỉnh sửa thông tin ghi danh",
       variant: "outline",
-      flex: 1,
+      flex: 1.3,
       onPress: () => router.push(`/marketing/leads/${leadId}/edit` as Href),
     });
-  }
-  if (lead && (canUpdate || canDelete)) {
     floatingActions.push({
-      key: "more",
+      key: "assign",
+      label: "Phân công",
+      accessibilityLabel: "Phân công người phụ trách",
+      variant: "primary",
+      flex: 1,
+      onPress: () => router.push(`/marketing/leads/${lead.leadId}/assign` as Href),
+      testID: "lead-footer-assign-button",
+    });
+  }
+  if (lead && canDelete) {
+    floatingActions.push({
+      key: "delete",
       label: "",
-      accessibilityLabel: "Thao tác khác",
+      accessibilityLabel: "Xóa ghi danh",
+      requiresNetwork: true,
       variant: "ghost",
       flex: 0,
-      style: styles.moreActionButton,
+      disabled: isDeleting,
+      style: styles.deleteActionButton,
       icon: (
-        <View style={styles.dotsRow} accessibilityElementsHidden>
-          <View style={styles.dotItem} />
-          <View style={styles.dotItem} />
-          <View style={styles.dotItem} />
-        </View>
+        <AppIcon
+          icon={<Trash6 />}
+          size={30}
+          color={isDeleting ? Colors.light.textSecondary : Colors.light.error}
+        />
       ),
-      onPress: () => setFooterMenuOpen(true),
-      testID: "lead-footer-more-button",
+      onPress: () => setConfirmDeleteOpen(true),
+      testID: "lead-footer-delete-button",
     });
   }
 
@@ -366,36 +374,6 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
           </>
         )}
       </StackScreenLayout>
-
-      <BottomSheetWindow
-        visible={footerMenuOpen}
-        title="Quản lý hồ sơ"
-        heightRatio={0.35}
-        onClose={() => setFooterMenuOpen(false)}
-      >
-        <View style={styles.menuList}>
-          {canUpdate && lead ? (
-            <AdminListRow
-              title="Phân công người phụ trách"
-              subtitle="Chọn nhân sự phụ trách tư vấn hồ sơ này"
-              onPress={() => {
-                setFooterMenuOpen(false);
-                router.push(`/marketing/leads/${lead.leadId}/assign` as Href);
-              }}
-            />
-          ) : null}
-          {canDelete ? (
-            <AdminListRow
-              title="Xóa ghi danh"
-              subtitle="Xóa vĩnh viễn hồ sơ chưa có lịch tập thử"
-              onPress={() => {
-                setFooterMenuOpen(false);
-                setConfirmDeleteOpen(true);
-              }}
-            />
-          ) : null}
-        </View>
-      </BottomSheetWindow>
 
       <ConfirmationDialog
         requiresNetwork
@@ -577,26 +555,11 @@ const styles = StyleSheet.create({
   errorCard: {
     gap: 12,
   },
-  moreActionButton: {
+  deleteActionButton: {
     width: 44,
     minWidth: 44,
     paddingHorizontal: 0,
     backgroundColor: "transparent",
     borderWidth: 0,
-  },
-  dotsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-  },
-  dotItem: {
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.light.text,
-  },
-  menuList: {
-    gap: 8,
-    paddingBottom: 12,
   },
 });

@@ -13,14 +13,24 @@ export type ConnectivitySnapshot = {
   deviceOnline: boolean;
   backendReachable: boolean;
   sessionVerified: boolean;
+  reconnecting: boolean;
+  reconnectedAt: number | null;
 };
 
-export type ConnectivityMode = 'online' | 'offline' | 'backend-unreachable' | 'unverified-session';
+export type ConnectivityMode =
+  | 'online'
+  | 'offline'
+  | 'backend-unreachable'
+  | 'reconnecting'
+  | 'unverified-session'
+  | 'reconnected';
 
 let snapshot: ConnectivitySnapshot = {
   deviceOnline: true,
   backendReachable: true,
   sessionVerified: true,
+  reconnecting: false,
+  reconnectedAt: null,
 };
 const listeners = new Set<() => void>();
 
@@ -29,7 +39,9 @@ function update(partial: Partial<ConnectivitySnapshot>): void {
   if (
     next.deviceOnline === snapshot.deviceOnline &&
     next.backendReachable === snapshot.backendReachable &&
-    next.sessionVerified === snapshot.sessionVerified
+    next.sessionVerified === snapshot.sessionVerified &&
+    next.reconnecting === snapshot.reconnecting &&
+    next.reconnectedAt === snapshot.reconnectedAt
   ) {
     return;
   }
@@ -45,19 +57,42 @@ export const connectivity = {
   },
   setDeviceOnline(deviceOnline: boolean): void {
     // Regaining the network invalidates the old "unreachable" verdict.
-    update(deviceOnline ? { deviceOnline, backendReachable: true } : { deviceOnline });
+    update(
+      deviceOnline
+        ? { deviceOnline, backendReachable: true }
+        : { deviceOnline, reconnecting: false, reconnectedAt: null },
+    );
   },
-  setBackendReachable: (backendReachable: boolean): void => update({ backendReachable }),
-  setSessionVerified: (sessionVerified: boolean): void => update({ sessionVerified }),
+  setBackendReachable: (backendReachable: boolean): void =>
+    update(backendReachable ? { backendReachable } : { backendReachable, reconnectedAt: null }),
+  setSessionVerified: (sessionVerified: boolean): void =>
+    update(sessionVerified ? { sessionVerified } : { sessionVerified, reconnectedAt: null }),
+  setReconnecting: (reconnecting: boolean): void =>
+    update(reconnecting ? { reconnecting, reconnectedAt: null } : { reconnecting }),
+  markReconnected: (at: number = Date.now()): void =>
+    update({ reconnecting: false, backendReachable: true, reconnectedAt: at }),
+  clearReconnected: (): void => update({ reconnectedAt: null }),
   reset(): void {
-    update({ deviceOnline: true, backendReachable: true, sessionVerified: true });
+    update({
+      deviceOnline: true,
+      backendReachable: true,
+      sessionVerified: true,
+      reconnecting: false,
+      reconnectedAt: null,
+    });
   },
 };
 
+export function needsRecovery(state: ConnectivitySnapshot = snapshot): boolean {
+  return !state.backendReachable || !state.sessionVerified;
+}
+
 export function getConnectivityMode(state: ConnectivitySnapshot = snapshot): ConnectivityMode {
   if (!state.deviceOnline) return 'offline';
+  if (state.reconnecting) return 'reconnecting';
   if (!state.sessionVerified) return 'unverified-session';
   if (!state.backendReachable) return 'backend-unreachable';
+  if (state.reconnectedAt !== null) return 'reconnected';
   return 'online';
 }
 

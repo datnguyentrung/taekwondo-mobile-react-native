@@ -5,7 +5,7 @@ import type { ContentCreateInput } from "./socialAccounts.api";
 import type { PageResponse } from "@/infrastructure/http/pagination.types";
 import type { MarketingTimePeriod } from "../domain/marketing.types";
 import type { RecruitmentStats } from "../domain/enrollmentAnalytics";
-import type { StaffPerformance, StaffDetail } from "../domain/staffAnalytics";
+import type { StaffPerformance, StaffDetail, StaffCurrent, StaffReport } from "../domain/staffAnalytics";
 import type { LeadAcquisitionSource } from "@/contract/java-enums";
 import type { MarketingOverviewData, OverviewAlert, OverviewPerformance } from "../domain/marketingOverview";
 import type { RecruitmentTrendParams, RecruitmentTrendBucket } from "../domain/recruitmentTrends";
@@ -172,6 +172,18 @@ export const marketingApi = {
   },
   async getUserPerformance(userId: string | number, params?: MarketingDashboardParams, signal?: AbortSignal) {
     const res = await javaApi.get<StaffDetail>(`/marketing/performance/users/${userId}`, { params, signal });
+    return res.data;
+  },
+  async getStaffCurrent(userId: string, signal?: AbortSignal) {
+    const res = await javaApi.get<StaffCurrent>(`/marketing/performance/users/${userId}`, {
+      params: { view: "staff-current" }, signal,
+    });
+    return res.data;
+  },
+  async getStaffReport(userId: string, dates: { fromDate: string; toDate: string }, signal?: AbortSignal) {
+    const res = await javaApi.get<StaffReport>(`/marketing/performance/users/${userId}`, {
+      params: { view: "staff-report", ...dates }, signal,
+    });
     return res.data;
   },
 

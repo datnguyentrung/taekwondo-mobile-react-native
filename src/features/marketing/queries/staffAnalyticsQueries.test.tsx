@@ -5,9 +5,10 @@ import { fetchMarketingRoster } from '../services/marketingRoster';
 import { useSaveStaffTarget, useStaffDetailAnalytics, useStaffDirectory } from './staffAnalyticsQueries';
 import type { StaffFilter, StaffTarget } from '../domain/staffAnalytics';
 import { recruitmentTrendParams } from '../domain/recruitmentTrends';
-const mockState = { activeTenant: { tenantId: 'tenant' }, user: { userId: 'actor', permissions: ['MARKETING_DASHBOARD_READ', 'MARKETING_TEAM_READ'] } };
+const mockPermissions = ['MARKETING_DASHBOARD_READ', 'MARKETING_PERFORMANCE_READ', 'MARKETING_TEAM_READ', 'MARKETING_TEAM_MEMBER_READ'];
+const mockState = { activeTenant: { tenantId: 'tenant' }, user: { userId: 'actor', permissions: mockPermissions } };
 jest.mock('@/features/authentication/store/auth.store', () => ({ useAuthStore: (select: (state: typeof mockState) => unknown) => select(mockState) }));
-jest.mock('../api/marketing.api', () => ({ marketingApi: { getStaffPerformanceRows: jest.fn(), getUserPerformance: jest.fn(), getRecruitmentTrends: jest.fn(), createTarget: jest.fn(), updateTarget: jest.fn() } }));
+jest.mock('../api/marketing.api', () => ({ marketingApi: { getStaffPerformanceRows: jest.fn(), getStaffCurrent: jest.fn(), getStaffReport: jest.fn(), createTarget: jest.fn(), updateTarget: jest.fn() } }));
 jest.mock('../services/marketingRoster', () => ({ ...jest.requireActual('../services/marketingRoster'), fetchMarketingRoster: jest.fn() }));
 const row = { subjectId: 'user', leadGenerated: 2, trialAttended: 1, paidEnrollment: 1, contentPrimary: 3, contentParticipated: 2, primaryViews: null, kpiCompletionPercentage: 80, kpiStatus: 'AVAILABLE' };
 function setup() {
@@ -17,10 +18,20 @@ function setup() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  mockState.user.permissions = mockPermissions;
   jest.mocked(fetchMarketingRoster).mockResolvedValue([{ team: { marketingTeamId: 'team', name: 'Nhóm A' }, members: [{ userId: 'user', fullName: 'An' }] }] as never);
   jest.mocked(marketingApi.getStaffPerformanceRows).mockResolvedValue({ content: [row], last: true } as never);
-  jest.mocked(marketingApi.getUserPerformance).mockResolvedValue({ recruitmentRewardEligible: 1, kpi: [] } as never);
-  jest.mocked(marketingApi.getRecruitmentTrends).mockResolvedValue([{ key: '2026-12-01', recruitment: { leadCount: 2, trialAttendedCount: 1, paidEnrollmentCount: 1 } }]);
+  jest.mocked(marketingApi.getStaffCurrent).mockResolvedValue({
+    staff: { fullName: 'Tên đúng ID', teamNames: ['Nhóm B'] },
+    currentKpi: { asOfDate: '2026-12-21', items: [] },
+    monthlyTrend: { year: 2026, points: [{ month: '2026-12', paidEnrollmentCount: 1 }] },
+  });
+  jest.mocked(marketingApi.getStaffReport).mockImplementation(async (_id, dates) => ({
+    ...dates,
+    recruitment: { leadCount: 2, trialAttendedCount: 1, paidEnrollmentCount: 1, overdueCount: 0, conversionPercentage: 50 },
+    content: null,
+    referral: { newVisitors: 0, chatStarted: 0, leadCount: 0, paidEnrollmentCount: 0 },
+  }));
 });
 it('loads real recruitment and weekly KPI fields and scopes both queries by team', async () => {
   const { client, wrapper } = setup();
@@ -34,21 +45,44 @@ it('loads real recruitment and weekly KPI fields and scopes both queries by team
   await waitFor(() => expect(marketingApi.getStaffPerformanceRows).toHaveBeenCalledWith(expect.objectContaining({ teamId: 'team', metric: 'KPI_COMPLETION' }), expect.any(AbortSignal)));
   await hook.unmount(); client.clear();
 });
-it('loads the requested detail directly and never substitutes the first roster member', async () => {
+it('loads staff in two requests and only refreshes the report when the period changes', async () => {
   const { client, wrapper } = setup();
-  const hook = await renderHook(() => {
-    const result = useStaffDetailAnalytics('other-user', { period: 'this_month' });
-    return { ...result, detail: { ...result.detail }, months: { ...result.months } };
-  }, { wrapper });
-  await waitFor(() => expect(hook.result.current.months.data?.[0]).toEqual({ month: '12/2026', paidCount: 1 }));
-  expect(hook.result.current.name).toBe('other-user');
-  expect(marketingApi.getUserPerformance).toHaveBeenCalledWith('other-user', expect.objectContaining({ userId: 'other-user' }), expect.any(AbortSignal));
-  expect(marketingApi.getUserPerformance).toHaveBeenCalledWith('other-user', recruitmentTrendParams({ period: 'today', userId: 'other-user' }), expect.any(AbortSignal));
-  expect(marketingApi.getRecruitmentTrends).toHaveBeenCalledWith(expect.objectContaining({ userId: 'other-user', granularity: 'MONTHLY' }), expect.any(AbortSignal));
-  jest.mocked(marketingApi.getUserPerformance).mockRejectedValue(new Error('Missing user'));
-  await act(async () => { await hook.result.current.detail.refetch(); });
-  await waitFor(() => expect(hook.result.current.detail.isError).toBe(true));
-  expect(hook.result.current.name).not.toBe('An');
+  const initialFilter: StaffFilter = { period: 'this_month' };
+  let filter = initialFilter;
+  const hook = await renderHook(() => useStaffDetailAnalytics('other-user', filter), { wrapper });
+  await waitFor(() => expect(hook.result.current.monthlySeries?.[0]).toEqual({ month: '12/2026', paidCount: 1 }));
+  expect(hook.result.current.name).toBe('Tên đúng ID');
+  expect(hook.result.current.groupName).toBe('Nhóm B');
+  expect(marketingApi.getStaffCurrent).toHaveBeenCalledWith('other-user', expect.any(AbortSignal));
+  const { fromDate, toDate } = recruitmentTrendParams(initialFilter);
+  expect(marketingApi.getStaffReport).toHaveBeenCalledWith('other-user', { fromDate, toDate }, expect.any(AbortSignal));
+  expect(marketingApi.getStaffReport).toHaveBeenCalledTimes(1);
+  expect(marketingApi.getStaffCurrent).toHaveBeenCalledTimes(1);
+  expect(fetchMarketingRoster).not.toHaveBeenCalled();
+  expect(marketingApi.getStaffPerformanceRows).not.toHaveBeenCalled();
+
+  filter = { period: 'custom', startDate: '2025-01-01', endDate: '2025-01-31' };
+  await hook.rerender({});
+  await waitFor(() => expect(hook.result.current.report.data?.toDate).toBe('2025-02-01'));
+  expect(marketingApi.getStaffReport).toHaveBeenCalledTimes(2);
+  expect(marketingApi.getStaffCurrent).toHaveBeenCalledTimes(1);
+  expect(hook.result.current.current.data?.currentKpi?.asOfDate).toBe('2026-12-21');
+  filter = initialFilter;
+  await hook.rerender({});
+  await waitFor(() => expect(hook.result.current.report.data?.fromDate).toBe(fromDate));
+  expect(marketingApi.getStaffReport).toHaveBeenCalledTimes(2);
+  await hook.unmount(); client.clear();
+});
+it('skips the report when only roster permissions are available', async () => {
+  mockState.user.permissions = ['MARKETING_TEAM_READ', 'MARKETING_TEAM_MEMBER_READ'];
+  jest.mocked(marketingApi.getStaffCurrent).mockResolvedValue({
+    staff: { fullName: 'Tên đúng ID', teamNames: ['Nhóm B'] }, currentKpi: null, monthlyTrend: null,
+  });
+  const { client, wrapper } = setup();
+  const hook = await renderHook(() => useStaffDetailAnalytics('other-user', { period: 'this_month' }), { wrapper });
+  await waitFor(() => expect(hook.result.current.name).toBe('Tên đúng ID'));
+  expect(marketingApi.getStaffReport).not.toHaveBeenCalled();
+  expect(fetchMarketingRoster).not.toHaveBeenCalled();
   await hook.unmount(); client.clear();
 });
 it('persists an individual override instead of editing a default KPI or only updating local state', async () => {

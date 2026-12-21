@@ -4,6 +4,10 @@ import { useNotificationStore } from '@/features/notification/store/notification
 import { configureAuthHttp } from '@/infrastructure/http/httpClient';
 import { notificationService } from '@/infrastructure/notifications/notificationService';
 import { connectivity } from '@/infrastructure/query/connectivity';
+import {
+  connectionRecovery,
+  type VerifySessionOutcome,
+} from '@/infrastructure/query/connectionRecovery';
 import { queryClient } from '@/infrastructure/query/queryClient';
 import {
   clearQueryCache,
@@ -151,6 +155,7 @@ function syncFcm(options: SyncFcmOptions = {}): Promise<void> {
 }
 
 async function invalidateSession(reason: SessionInvalidReason): Promise<void> {
+  connectionRecovery.cancel();
   lastSyncedFcmToken = null;
   await queryClient.cancelQueries?.();
   await Promise.allSettled([
@@ -309,7 +314,7 @@ export const authSessionService = {
         void queryClient.refetchQueries({ type: 'active', stale: true });
         void syncFcm().catch(() => undefined);
       } catch (error: unknown) {
-        if (isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)) {
+        if (isAxiosError(error) && error.response?.status === 401) {
           await invalidateSession('refresh-rejected');
         }
       } finally {
@@ -317,6 +322,48 @@ export const authSessionService = {
       }
     })();
     return verifyingOfflineSession;
+  },
+
+  async recoverSession(): Promise<VerifySessionOutcome> {
+    const state = useAuthStore.getState();
+    if (state.status === 'anonymous' || state.status === 'bootstrapping') {
+      return 'auth-invalid';
+    }
+
+    if (state.offlineSession) {
+      await authSessionService.verifyOfflineSession();
+      const next = useAuthStore.getState();
+      if (next.status === 'anonymous') return 'auth-invalid';
+      return next.offlineSession ? 'retry' : 'verified';
+    }
+
+    try {
+      const tokens = await authSessionStorageService.tokens.read();
+      if (!tokens?.refreshToken) {
+        await invalidateSession('missing-refresh-token');
+        return 'auth-invalid';
+      }
+      if (!isAccessTokenUsable(tokens.accessToken)) {
+        await refreshSession();
+      } else {
+        const account = await authApi.getAccount();
+        await applyAndPersist(account, tokens.accessToken);
+      }
+      return 'verified';
+    } catch (error: unknown) {
+      if (isAxiosError(error)) {
+        const status = error.response?.status;
+        if (status === 401) {
+          await invalidateSession('refresh-rejected');
+          return 'auth-invalid';
+        }
+        if (status === 403) {
+          // 403 on account/capability check is not a revoked session.
+          return 'verified';
+        }
+      }
+      return 'retry';
+    }
   },
 
   async login(input: Pick<LoginRequest, 'phoneNumber' | 'password'>): Promise<AuthResponse> {
@@ -331,6 +378,7 @@ export const authSessionService = {
   },
 
   async selectTenant(request: SelectTenantRequest): Promise<AuthResponse> {
+    connectionRecovery.cancel();
     const previous = useAuthStore.getState();
     const previousScope = buildTenantCacheScope(
       previous.activeTenant?.tenantId ?? null,
@@ -359,6 +407,7 @@ export const authSessionService = {
   },
 
   async switchContext(request: SwitchContextRequest): Promise<AuthResponse> {
+    connectionRecovery.cancel();
     const previous = useAuthStore.getState();
     const previousScope = buildPersonCacheScope(
       previous.activeTenant?.tenantId ?? null,

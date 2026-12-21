@@ -20,7 +20,7 @@ const BASE_LEAD: LeadListItem = {
   birthDate: '2000-01-01',
   acquisitionSource: 'REFERRAL',
   referredByUserId: null,
-  referredByUserName: null,
+  referredByPersonName: null,
 };
 
 describe('leadList.domain', () => {

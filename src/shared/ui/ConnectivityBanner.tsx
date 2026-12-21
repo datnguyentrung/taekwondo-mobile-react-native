@@ -1,6 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMemo, type PropsWithChildren } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import {
   SafeAreaInsetsContext,
   useSafeAreaInsets,
@@ -10,13 +10,16 @@ import {
   useConnectivityMode,
   type ConnectivityMode,
 } from '@/infrastructure/query/connectivity';
+import { connectionRecovery } from '@/infrastructure/query/connectionRecovery';
 import { useTheme } from '@/shared/hooks/useTheme';
 import { ThemedText } from '@/shared/ui/ThemedText';
 
 const MESSAGES: Record<Exclude<ConnectivityMode, 'online'>, string> = {
-  offline: 'Không có kết nối mạng. Đang hiển thị dữ liệu đã lưu.',
-  'backend-unreachable': 'Không kết nối được máy chủ. Đang hiển thị dữ liệu đã lưu.',
-  'unverified-session': 'Đang xem dữ liệu đã lưu. Phiên sẽ được xác minh khi có mạng.',
+  offline: 'Không có kết nối mạng',
+  'backend-unreachable': 'Mất kết nối máy chủ. Hệ thống sẽ tự động kết nối lại',
+  reconnecting: 'Đang kết nối lại...',
+  'unverified-session': 'Đang xác minh phiên đăng nhập',
+  reconnected: 'Đã kết nối lại',
 };
 
 function pad(value: number): string {
@@ -55,11 +58,14 @@ export function ConnectivityBanner({ updatedAt, withTopInset = false }: BannerPr
   const last = useMemo(
     () => (mode === 'online' ? null : updatedAt ?? latestActiveDataUpdatedAt(queryClient)),
     // Recomputed whenever the mode changes; the timestamp only matters while degraded.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [mode, updatedAt, queryClient],
   );
 
   if (mode === 'online') return null;
+
+  const showTimestamp = mode !== 'reconnected' && Boolean(last);
+  const canManualRetry = mode === 'backend-unreachable' || mode === 'unverified-session';
+  const backgroundColor = mode === 'reconnected' ? theme.successSoft : theme.warningSoft;
 
   return (
     <View
@@ -67,14 +73,34 @@ export function ConnectivityBanner({ updatedAt, withTopInset = false }: BannerPr
       accessibilityLiveRegion="polite"
       style={[
         styles.container,
-        { backgroundColor: theme.warningSoft, paddingTop: withTopInset ? insets.top + 6 : 6 },
+        { backgroundColor, paddingTop: withTopInset ? insets.top + 6 : 6 },
       ]}>
-      <ThemedText type="caption">{MESSAGES[mode]}</ThemedText>
-      {last ? (
-        <ThemedText type="caption" themeColor="textSecondary">
-          Cập nhật gần nhất: {formatUpdatedAt(last)}
-        </ThemedText>
-      ) : null}
+      <View style={styles.row}>
+        <View style={styles.copy}>
+          <ThemedText type="caption">{MESSAGES[mode]}</ThemedText>
+          {showTimestamp ? (
+            <ThemedText type="caption" themeColor="textSecondary">
+              Cập nhật gần nhất: {formatUpdatedAt(last!)}
+            </ThemedText>
+          ) : null}
+        </View>
+        {canManualRetry ? (
+          <Pressable
+            testID="connectivity-retry-button"
+            accessibilityRole="button"
+            accessibilityLabel="Thử kết nối lại"
+            hitSlop={8}
+            onPress={() => {
+              void connectionRecovery.trigger('manual');
+            }}
+            style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
+          >
+            <ThemedText type="caption" style={[styles.retryText, { color: theme.primary }]}>
+              Thử lại
+            </ThemedText>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -103,4 +129,9 @@ export function ConnectivityBannerHost({ children }: PropsWithChildren) {
 const styles = StyleSheet.create({
   host: { flex: 1 },
   container: { paddingHorizontal: 16, paddingBottom: 6, gap: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  copy: { flex: 1, gap: 2 },
+  retryButton: { paddingHorizontal: 8, paddingVertical: 4 },
+  retryButtonPressed: { opacity: 0.7 },
+  retryText: { fontWeight: '700' },
 });
