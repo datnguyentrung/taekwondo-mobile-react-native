@@ -1,18 +1,11 @@
-import { ChevronLeft } from "reicon-react-native";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 
-import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, effects, radii } from "@/theme";
+import { Colors } from "@/theme";
 
 import type { NotificationRecipientMine } from "../api/notification.dto";
-import {
-  getNotificationTypeLabel,
-  NotificationRecipientStatusLabel,
-} from "../constants/notification.constants";
+import { getNotificationTypeLabel } from "../constants/notification.constants";
 import { formatNotificationDate } from "../utils/formatNotificationDate";
-import { NotificationPill } from "./NotificationPill";
-import { NotificationTypeIcon } from "./NotificationTypeIcon";
 
 export type NotificationDetailInfoPanelProps = {
   detail: NotificationRecipientMine;
@@ -20,9 +13,12 @@ export type NotificationDetailInfoPanelProps = {
   onOpenTarget?: () => void;
 };
 
-const detailDateOptions: Intl.DateTimeFormatOptions = {
+const timeOptions: Intl.DateTimeFormatOptions = {
   hour: "2-digit",
   minute: "2-digit",
+};
+
+const dateOptions: Intl.DateTimeFormatOptions = {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
@@ -30,175 +26,72 @@ const detailDateOptions: Intl.DateTimeFormatOptions = {
 
 export function NotificationDetailInfoPanel({
   detail,
-  onBackToList,
-  onOpenTarget,
 }: NotificationDetailInfoPanelProps) {
+  const categoryLabel = getNotificationTypeLabel(
+    detail.notificationType,
+  ).toUpperCase();
+  const kicker = detail.urgent ? `KHẨN · ${categoryLabel}` : categoryLabel;
+  const timeText = formatNotificationDate(detail.createdAt, timeOptions);
+  const dateText = formatNotificationDate(detail.createdAt, dateOptions);
+  const timestamp =
+    timeText !== "—" && dateText !== "—"
+      ? `${timeText} · ${dateText}`
+      : formatNotificationDate(detail.createdAt, { ...timeOptions, ...dateOptions });
+
   return (
-    <>
-      <View style={styles.hero}>
-        <View style={styles.titleRow}>
-          <View style={styles.iconWrap}>
-            <NotificationTypeIcon type={detail.notificationType} />
-          </View>
-          <View style={styles.titleCopy}>
-            <ThemedText type="subtitle" style={styles.title}>
-              {detail.title}
-            </ThemedText>
-            <View style={styles.meta}>
-              <NotificationPill>
-                {getNotificationTypeLabel(detail.notificationType)}
-              </NotificationPill>
-              <NotificationPill tone={detail.read ? "neutral" : "primary"}>
-                {detail.read ? "Đã đọc" : "Chưa đọc"}
-              </NotificationPill>
-              <NotificationPill>
-                {NotificationRecipientStatusLabel[
-                  detail.notificationRecipientStatus
-                ] ?? detail.notificationRecipientStatus}
-              </NotificationPill>
-            </View>
-          </View>
-        </View>
+    <View style={styles.article}>
+      <View style={styles.header}>
+        <ThemedText type="caption" style={styles.kicker}>
+          {kicker}
+        </ThemedText>
+
+        {detail.title ? (
+          <ThemedText type="heading" selectable style={styles.headline}>
+            {detail.title}
+          </ThemedText>
+        ) : null}
+
+        <ThemedText type="caption" themeColor="textSecondary">
+          {timestamp}
+        </ThemedText>
       </View>
 
-      <View style={styles.bodyCard}>
-        <ThemedText type="body" style={styles.bodyText}>
+      <View style={styles.divider} />
+
+      {detail.body ? (
+        <ThemedText type="body" selectable style={styles.body}>
           {detail.body}
         </ThemedText>
-      </View>
-
-      <View style={styles.referencePanel}>
-        <ThemedText type="title" style={styles.referenceTitle}>
-          Thông tin
-        </ThemedText>
-        <View style={styles.referenceGrid}>
-          <ReferenceItem
-            label="Đã tạo"
-            value={formatNotificationDate(detail.createdAt, detailDateOptions)}
-          />
-          <ReferenceItem
-            label="Đã gửi"
-            value={formatNotificationDate(detail.deliveredAt, detailDateOptions)}
-          />
-          <ReferenceItem
-            label="Đã đọc"
-            value={formatNotificationDate(detail.readAt, detailDateOptions)}
-          />
-          {detail.referenceType ? (
-            <ReferenceItem label="Loại liên kết" value={detail.referenceType} />
-          ) : null}
-          {detail.referenceId ? (
-            <ReferenceItem label="Mã liên kết" value={detail.referenceId} />
-          ) : null}
-        </View>
-      </View>
-    </>
-  );
-}
-
-function ReferenceItem({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.referenceItem}>
-      <ThemedText type="caption" style={styles.referenceLabel}>
-        {label}
-      </ThemedText>
-      <ThemedText type="bodySmall" style={styles.referenceValue}>
-        {value}
-      </ThemedText>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.light.divider,
-    borderRadius: radii.lg,
-    backgroundColor: Colors.light.surface,
-    padding: 16,
-    ...effects.soft,
+  article: {
+    gap: 16,
   },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 12,
+  header: {
+    gap: 10,
   },
-  iconWrap: {
-    width: 44,
-    height: 44,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.md,
-    backgroundColor: Colors.light.backgroundElement,
+  kicker: {
+    color: Colors.light.primary,
+    fontWeight: "700",
+    letterSpacing: 0.6,
   },
-  titleCopy: {
-    flex: 1,
-    minWidth: 0,
-  },
-  title: {
+  headline: {
     color: Colors.light.text,
+    fontSize: 22,
+    lineHeight: 30,
+    fontWeight: "700",
   },
-  meta: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 12,
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.light.divider,
   },
-  bodyCard: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.light.divider,
-    borderRadius: radii.lg,
-    backgroundColor: Colors.light.surface,
-    padding: 16,
-    ...effects.soft,
-  },
-  bodyText: {
-    color: Colors.light.textSecondary,
-  },
-  referencePanel: {
-    gap: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.light.divider,
-    borderRadius: radii.lg,
-    backgroundColor: Colors.light.surface,
-    padding: 16,
-    ...effects.soft,
-  },
-  referenceTitle: {
+  body: {
     color: Colors.light.text,
-  },
-  referenceGrid: {
-    gap: 8,
-  },
-  referenceItem: {
-    gap: 3,
-    borderRadius: radii.md,
-    backgroundColor: Colors.light.backgroundElement,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-  },
-  referenceLabel: {
-    color: Colors.light.textSecondary,
-  },
-  referenceValue: {
-    color: Colors.light.text,
-  },
-  backButton: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.light.divider,
-    borderRadius: radii.pill,
-    backgroundColor: Colors.light.surface,
-    paddingHorizontal: 18,
-  },
-  backText: {
-    color: Colors.light.text,
-  },
-  pressed: {
-    opacity: 0.78,
+    fontSize: 15,
+    lineHeight: 24,
   },
 });

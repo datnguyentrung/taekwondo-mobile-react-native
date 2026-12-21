@@ -1,29 +1,17 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { StatusBadge, type StatusBadgeTone } from "@/shared/ui/StatusBadge";
 import { ThemedText } from "@/shared/ui/ThemedText";
+import { UserAvatar } from "@/shared/ui/UserAvatar";
 import { Colors, effects, radii } from "@/theme";
 
-import type {
-  AnnouncementPushStatus,
-  AnnouncementRecipientItem,
-} from "../api/announcement.dto";
+import type { AnnouncementRecipientItem } from "../api/announcement.dto";
 import {
   PUSH_STATUS_LABELS,
   formatAudiences,
-  formatServerDateTime,
+  formatServerTime,
   pushErrorLabel,
 } from "../domain/announcementFormat";
-
-const PUSH_TONE: Record<AnnouncementPushStatus, StatusBadgeTone> = {
-  ACCEPTED: "success",
-  FAILED: "primary",
-  SKIPPED: "neutral",
-  PENDING: "warning",
-  PROCESSING: "warning",
-  COALESCED: "neutral",
-};
 
 type AnnouncementRecipientRowProps = {
   item: AnnouncementRecipientItem;
@@ -33,44 +21,65 @@ type AnnouncementRecipientRowProps = {
 function AnnouncementRecipientRowComponent({
   item,
 }: AnnouncementRecipientRowProps) {
-  const errorLabel = item.pushStatus === "FAILED" ? pushErrorLabel(item.pushErrorCode) : null;
+  const displayName = item.recipientDisplayName ?? "Tài khoản";
+  const audienceLabel = formatAudiences(item.audienceTypes);
+  const errorLabel =
+    item.pushStatus === "FAILED" ? pushErrorLabel(item.pushErrorCode) : null;
+  const secondaryLine = item.contextPersonName
+    ? `${audienceLabel} · ${item.contextPersonName}`
+    : audienceLabel;
+  const rightMeta = item.readAt
+    ? formatServerTime(item.readAt)
+    : errorLabel
+      ? errorLabel
+      : item.pushStatus
+        ? (PUSH_STATUS_LABELS[item.pushStatus] ?? item.pushStatus)
+        : "—";
+
   return (
     <View
       style={styles.row}
       accessible
-      accessibilityLabel={`${item.recipientDisplayName ?? "Người nhận"}, ${item.read ? "đã đọc" : "chưa đọc"}`}
+      accessibilityLabel={`${displayName}, ${item.read ? "đã đọc" : "chưa đọc"}`}
     >
-      <View style={styles.top}>
-        <ThemedText type="featureLabel" numberOfLines={1} style={styles.name}>
-          {item.recipientDisplayName ?? "Tài khoản"}
-        </ThemedText>
-        <StatusBadge
-          label={item.read ? "Đã đọc" : "Chưa đọc"}
-          tone={item.read ? "success" : "neutral"}
-        />
-      </View>
-      {item.contextPersonName ? (
-        <ThemedText type="bodySmall" themeColor="textSecondary" numberOfLines={1}>
-          Học viên: {item.contextPersonName}
-        </ThemedText>
-      ) : null}
-      <ThemedText type="caption" themeColor="textSecondary">
-        {formatAudiences(item.audienceTypes)}
-        {item.readAt ? ` · đọc lúc ${formatServerDateTime(item.readAt)}` : ""}
-      </ThemedText>
-      {item.pushStatus ? (
-        <View style={styles.push}>
-          <StatusBadge
-            label={`Push: ${PUSH_STATUS_LABELS[item.pushStatus] ?? item.pushStatus}`}
-            tone={PUSH_TONE[item.pushStatus] ?? "neutral"}
-          />
-          {errorLabel ? (
-            <ThemedText type="caption" style={styles.error}>
-              {errorLabel}
-            </ThemedText>
-          ) : null}
+      <View style={styles.container}>
+        <UserAvatar name={displayName} mode="initials" size={40} />
+        <View style={styles.middle}>
+          <ThemedText type="featureLabel" numberOfLines={1}>
+            {displayName}
+          </ThemedText>
+          <ThemedText
+            type="caption"
+            themeColor="textSecondary"
+            numberOfLines={1}
+          >
+            {secondaryLine}
+          </ThemedText>
         </View>
-      ) : null}
+        <View style={styles.right}>
+          <ThemedText
+            type="caption"
+            style={[
+              styles.readStatus,
+              {
+                color: item.read
+                  ? Colors.light.success
+                  : Colors.light.textSecondary,
+              },
+            ]}
+          >
+            {item.read ? "Đã đọc" : "Chưa đọc"}
+          </ThemedText>
+          <ThemedText
+            type="caption"
+            themeColor={errorLabel ? undefined : "textSecondary"}
+            style={errorLabel ? styles.errorText : undefined}
+            numberOfLines={1}
+          >
+            {rightMeta}
+          </ThemedText>
+        </View>
+      </View>
     </View>
   );
 }
@@ -79,14 +88,29 @@ export const AnnouncementRecipientRow = memo(AnnouncementRecipientRowComponent);
 
 const styles = StyleSheet.create({
   row: {
-    gap: 4,
     padding: 14,
     borderRadius: radii.md,
     backgroundColor: Colors.light.surface,
     ...effects.soft,
   },
-  top: { flexDirection: "row", alignItems: "center", gap: 8 },
-  name: { flex: 1 },
-  push: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 },
-  error: { color: Colors.light.error, flexShrink: 1 },
+  container: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  middle: {
+    flex: 1,
+    gap: 2,
+  },
+  right: {
+    alignItems: "flex-end",
+    gap: 2,
+    maxWidth: "36%",
+  },
+  readStatus: {
+    fontWeight: "600",
+  },
+  errorText: {
+    color: Colors.light.error,
+  },
 });

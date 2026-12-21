@@ -1,6 +1,6 @@
 import { AxiosError, AxiosHeaders, type InternalAxiosRequestConfig } from 'axios';
 
-import { configureAuthHttp, javaApi } from './httpClient';
+import { configureAuthHttp, configureFeatureFlagHttp, javaApi } from './httpClient';
 
 function unauthorized(config: InternalAxiosRequestConfig): AxiosError {
   return new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, undefined, {
@@ -216,5 +216,61 @@ describe('403 ACCESS_DENIED controlled resync', () => {
 
     await expect(javaApi.post('/courses', {})).rejects.toMatchObject({ response: { status: 403 } });
     expect(onAccessDenied).not.toHaveBeenCalled();
+  });
+});
+
+describe('feature flag HTTP interceptor', () => {
+  const originalAdapter = javaApi.defaults.adapter;
+  let disposeFlags: (() => void) | undefined;
+
+  afterEach(() => {
+    disposeFlags?.();
+    disposeFlags = undefined;
+    javaApi.defaults.adapter = originalAdapter;
+  });
+
+  it('forwards X-Feature-Flags-Version from non-snapshot responses and ignores /activity-features/snapshot', async () => {
+    const onVersionHeader = jest.fn();
+    disposeFlags = configureFeatureFlagHttp({ onVersionHeader });
+
+    javaApi.defaults.adapter = async (config) => ({
+      data: {},
+      status: 200,
+      statusText: 'OK',
+      headers: { 'X-Feature-Flags-Version': '12' },
+      config,
+    });
+
+    await javaApi.get('/courses');
+    expect(onVersionHeader).toHaveBeenCalledWith('12');
+
+    onVersionHeader.mockClear();
+    await javaApi.get('/activity-features/snapshot');
+    expect(onVersionHeader).not.toHaveBeenCalled();
+  });
+
+  it('notifies onFeatureDisabled with featureId on 403 FEATURE_DISABLED without retrying writes', async () => {
+    const onFeatureDisabled = jest.fn();
+    const onVersionHeader = jest.fn();
+    disposeFlags = configureFeatureFlagHttp({ onFeatureDisabled, onVersionHeader });
+
+    const adapter = jest.fn(async (config: InternalAxiosRequestConfig) => {
+      throw new AxiosError('Forbidden', 'ERR_BAD_REQUEST', config, undefined, {
+        data: { code: 'FEATURE_DISABLED', featureId: 'sparring' },
+        status: 403,
+        statusText: 'Forbidden',
+        headers: { 'X-Feature-Flags-Version': '15' },
+        config,
+      });
+    });
+    javaApi.defaults.adapter = adapter;
+
+    await expect(javaApi.post('/sparring/matches', {})).rejects.toMatchObject({
+      response: { status: 403 },
+    });
+
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(onFeatureDisabled).toHaveBeenCalledWith('sparring');
+    expect(onVersionHeader).toHaveBeenCalledWith('15');
   });
 });

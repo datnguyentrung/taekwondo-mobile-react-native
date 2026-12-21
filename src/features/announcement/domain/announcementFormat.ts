@@ -23,6 +23,51 @@ export function formatServerDate(value: string | null | undefined): string {
   return match ? `${match[3]}/${match[2]}/${match[1]}` : value;
 }
 
+export function formatServerTime(value: string | null | undefined): string {
+  if (!value) return "—";
+  const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(value);
+  return match ? `${match[4]}:${match[5]}` : value;
+}
+
+function vnDateParts(date: Date): { year: number; month: number; day: number } {
+  const vnMs = date.getTime() + 7 * 60 * 60 * 1000;
+  const shifted = new Date(vnMs);
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+  };
+}
+
+function formatYmd(parts: { year: number; month: number; day: number }): string {
+  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+}
+
+export function getAnnouncementDateSectionLabel(
+  value: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  if (!value) return "KHÁC";
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return "KHÁC";
+  const itemYmd = `${match[1]}-${match[2]}-${match[3]}`;
+  const todayYmd = formatYmd(vnDateParts(now));
+  if (itemYmd === todayYmd) return "HÔM NAY";
+  const yesterdayYmd = formatYmd(
+    vnDateParts(new Date(now.getTime() - 24 * 60 * 60 * 1000)),
+  );
+  if (itemYmd === yesterdayYmd) return "HÔM QUA";
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
+
+export function computeReadRatio(
+  readCount: number,
+  recipientCount: number,
+): number {
+  if (!Number.isFinite(recipientCount) || recipientCount <= 0) return 0;
+  return Math.max(0, Math.min(1, readCount / recipientCount));
+}
+
 export const PUBLISH_STATUS_LABELS: Readonly<
   Record<AnnouncementPublishStatus, string>
 > = {

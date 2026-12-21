@@ -190,7 +190,9 @@ export default function ActivitiesScreen() {
 
       if (action.id === "announcement-management") {
         router.push(
-          (announcementAccess.canSend ? "/announcements/create" : "/notifications") as Href,
+          (announcementAccess.canAccess
+            ? "/announcements/manage"
+            : "/notifications") as Href,
         );
         return;
       }

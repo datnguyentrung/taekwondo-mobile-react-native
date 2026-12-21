@@ -1,11 +1,25 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { AdminChip, AdminField } from "@/shared/ui/admin/AdministrationPrimitives";
+import {
+  AdminField,
+  AdminPickerField,
+  AdminPickerSheet,
+  type PickerOption,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors } from "@/theme";
 
 import type { AnnouncementDraftErrors } from "../domain/announcement.types";
 import { ANNOUNCEMENT_TEMPLATES } from "../domain/announcementTemplates";
+
+const TEMPLATE_OPTIONS: readonly PickerOption[] = ANNOUNCEMENT_TEMPLATES.map(
+  (template) => ({
+    value: template.id,
+    label: template.label,
+    description: template.title,
+  }),
+);
 
 type AnnouncementContentFieldsProps = {
   title: string;
@@ -15,6 +29,7 @@ type AnnouncementContentFieldsProps = {
   templateId: string | null;
   errors: AnnouncementDraftErrors;
   showErrors: boolean;
+  pickerPresentation?: "modal" | "inline";
   onChangeTitle: (value: string) => void;
   onChangeBody: (value: string) => void;
   onApplyTemplate: (templateId: string) => void;
@@ -28,32 +43,37 @@ export function AnnouncementContentFields({
   templateId,
   errors,
   showErrors,
+  pickerPresentation = "modal",
   onChangeTitle,
   onChangeBody,
   onApplyTemplate,
 }: AnnouncementContentFieldsProps) {
+  const [templateSheetVisible, setTemplateSheetVisible] = useState(false);
+  const selectedTemplate = useMemo(
+    () => ANNOUNCEMENT_TEMPLATES.find((item) => item.id === templateId),
+    [templateId],
+  );
+
   return (
     <View style={styles.wrap}>
-      <View style={styles.templates}>
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          Mẫu nội dung
-        </ThemedText>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.templateRow}
-          keyboardShouldPersistTaps="handled"
-        >
-          {ANNOUNCEMENT_TEMPLATES.map((template) => (
-            <AdminChip
-              key={template.id}
-              label={template.label}
-              selected={templateId === template.id}
-              onPress={() => onApplyTemplate(template.id)}
-            />
-          ))}
-        </ScrollView>
-      </View>
+      <AdminPickerField
+        label="Mẫu nội dung"
+        valueLabel={selectedTemplate?.label}
+        placeholder="Chọn mẫu nội dung"
+        onPress={() => setTemplateSheetVisible(true)}
+      />
+
+      <AdminPickerSheet
+        visible={templateSheetVisible}
+        title="Chọn mẫu nội dung"
+        options={TEMPLATE_OPTIONS}
+        selectedValue={templateId ?? undefined}
+        searchable
+        searchPlaceholder="Tìm mẫu nội dung..."
+        presentation={pickerPresentation}
+        onSelect={onApplyTemplate}
+        onClose={() => setTemplateSheetVisible(false)}
+      />
 
       <AdminField
         label="Tiêu đề"
@@ -92,7 +112,5 @@ export function AnnouncementContentFields({
 
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
-  templates: { gap: 6 },
-  templateRow: { gap: 8, paddingRight: 8 },
   error: { color: Colors.light.error },
 });

@@ -5,8 +5,6 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import {
   type LeadAcquisitionSource,
   LeadAcquisitionSourceContract,
-  type LeadStatus,
-  LeadStatusContract,
 } from "@/contract/java-enums";
 import { useAuthStore } from "@/features/authentication/store/auth.store";
 import { WheelColumn } from "@/features/person/components/PersonCreateSheet";
@@ -35,7 +33,6 @@ import {
   ParentWishesField,
   parseLeadNote,
 } from "../components/ParentWishesField";
-import { getLeadStatusBadge } from "../domain/leadList.domain";
 import {
   useCreateLeadMutation,
   useLeadDetailQuery,
@@ -66,8 +63,6 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
   const [fullName, setFullName] = useState("");
   const [birthDate, setBirthDate] = useState("");
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<LeadStatus>("NEW");
-  const [statusPickerOpen, setStatusPickerOpen] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
   const [year, setYear] = useState(2000);
   const [month, setMonth] = useState(1);
@@ -141,7 +136,6 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
       normalizePhoneNumber(phoneNumber) !==
         normalizePhoneNumber(original.phoneNumber ?? "") ||
       email.trim() !== (original.email ?? "").trim() ||
-      status !== (original.status ?? "NEW") ||
       currentNote !== originalNote ||
       acquisitionSource !== (original.acquisitionSource ?? "DIRECT") ||
       (referrer?.userId ?? null) !== (original.referredByUserId ?? null)
@@ -158,7 +152,6 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
     phoneNumber,
     referrer?.userId,
     selectedWishes,
-    status,
   ]);
 
   const applyLeadSnapshot = (lead: LeadDetail) => {
@@ -166,7 +159,6 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
     setBirthDate(lead.birthDate ?? "");
     setPhoneNumber(lead.phoneNumber ?? "");
     setEmail(lead.email ?? "");
-    setStatus(lead.status ?? "NEW");
     setReferrer(
       lead.referredByUserId
         ? {
@@ -224,7 +216,6 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
     setBirthDate("");
     setPhoneNumber("");
     setEmail("");
-    setStatus("NEW");
     setSelectedWishes([]);
     setOtherSelected(false);
     setOtherWish("");
@@ -280,7 +271,7 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
             birthDate: trimmedBirth,
             phoneNumber: normalizedPhone,
             email: email.trim() || null,
-            status,
+            status: existing.status,
             assignedUserId: existing.assignedUserId,
             nextFollowUpAt: existing.nextFollowUpAt,
             lastContactedAt: existing.lastContactedAt,
@@ -388,15 +379,6 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
             placeholder="example@email.com"
             keyboardType="email-address"
           />
-
-          {isEditing ? (
-            <AdminPickerField
-              label="Trạng thái"
-              valueLabel={getLeadStatusBadge(status).label}
-              placeholder="Chọn trạng thái"
-              onPress={() => setStatusPickerOpen(true)}
-            />
-          ) : null}
 
           <ParentWishesField
             selectedWishes={selectedWishes}
@@ -548,17 +530,6 @@ export function CreateLeadScreen({ leadId }: CreateLeadScreenProps) {
         onClose={() => setSourcePickerOpen(false)}
       />
 
-      <AdminPickerSheet
-        visible={statusPickerOpen}
-        title="Trạng thái ghi danh"
-        options={LeadStatusContract.options.map((option) => ({
-          value: option.code,
-          label: getLeadStatusBadge(option.code).label,
-        }))}
-        selectedValue={status}
-        onSelect={(value) => setStatus(value as LeadStatus)}
-        onClose={() => setStatusPickerOpen(false)}
-      />
       <AdminPickerSheet
         visible={referrerPersonPickerOpen}
         title="Chọn hồ sơ người giới thiệu"

@@ -64,6 +64,10 @@ export default function NotificationDetailScreen() {
     <StackScreenLayout
       title="Chi tiết thông báo"
       rightActions={<HomeHeaderButton color={Colors.light.text} />}
+      contentContainerStyle={[
+        styles.screenContent,
+        openTarget ? styles.screenContentWithBar : null,
+      ]}
       floatingContent={
         openTarget ? (
           <FloatingActionBar
@@ -115,10 +119,17 @@ export default function NotificationDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  screenContent: {
+    flexGrow: 1,
+    backgroundColor: Colors.light.surface,
+  },
+  screenContentWithBar: {
+    paddingBottom: 112,
+  },
   content: {
     gap: 14,
-    paddingHorizontal: 16,
-    paddingTop: 20,
-    paddingBottom: 16,
+    paddingHorizontal: 20,
+    paddingTop: 18,
+    paddingBottom: 32,
   },
 });

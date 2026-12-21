@@ -52,16 +52,25 @@ export function getLeadStatusBadge(
   }
   if (FOLLOW_UP_STATUSES.has(code)) {
     return {
-      label: 'Đang chăm sóc',
+      label: 'Đã liên hệ',
       backgroundColor: '#E0F2FE',
       dotColor: '#0284C7',
       textColor: '#0369A1',
       isClosed: false,
     };
   }
+  if (code === 'TRIAL_ATTENDED') {
+    return {
+      label: 'Đã thử',
+      backgroundColor: '#FEF0C7',
+      dotColor: '#F79009',
+      textColor: '#B54708',
+      isClosed: false,
+    };
+  }
   if (TRIAL_STATUSES.has(code)) {
     return {
-      label: 'Hẹn học thử',
+      label: 'Hẹn thử',
       backgroundColor: '#FEF0C7',
       dotColor: '#F79009',
       textColor: '#B54708',
@@ -70,7 +79,7 @@ export function getLeadStatusBadge(
   }
   if (ENROLLED_STATUSES.has(code)) {
     return {
-      label: 'Đã ghi danh',
+      label: 'Chính thức',
       backgroundColor: '#D1FADF',
       dotColor: '#12B76A',
       textColor: '#027A48',
@@ -79,7 +88,7 @@ export function getLeadStatusBadge(
   }
   if (CLOSED_STATUSES.has(code)) {
     return {
-      label: 'Đã hủy',
+      label: 'Ngừng chăm sóc',
       backgroundColor: '#F2F4F7',
       dotColor: '#98A2B3',
       textColor: '#667085',

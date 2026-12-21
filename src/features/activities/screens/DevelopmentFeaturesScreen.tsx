@@ -3,7 +3,7 @@ import { isAxiosError } from "axios";
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { Pressable, StyleSheet, Switch, View } from "react-native";
 import { DEVELOPMENT_FEATURE_GROUPS } from "../components/activities.constants";
-import { useFeatureFlags, useUpdateFeatureFlag, retryFeatureFlagSync } from "../featureFlags";
+import { useFeatureFlags, useUpdateFeatureFlag } from "../featureFlags";
 import { useIsPlatformOwner } from "@/features/authorization";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AdminCard, AdminEmptyState, AdminSearchField } from "@/shared/ui/admin/AdministrationPrimitives";
@@ -47,9 +47,17 @@ export function DevelopmentFeaturesScreen() {
   return (
     <StackScreenLayout title={id ? "Chi tiết tính năng" : "Tính năng phát triển"} refreshEnabled={false}>
       <View style={styles.content}>
-        {!flags.data ? <Pressable accessibilityRole="button" onPress={retryFeatureFlagSync} style={{ padding: 12 }}>
-          <ThemedText type="bodySmall">Không thể tải trạng thái tính năng. Nhấn để thử lại.</ThemedText>
-        </Pressable> : null}
+        {!flags.data ? (
+          flags.isSyncing ? (
+            <ThemedText type="bodySmall" style={{ padding: 12 }}>
+              Đang tải trạng thái tính năng...
+            </ThemedText>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={flags.retry} style={{ padding: 12 }}>
+              <ThemedText type="bodySmall">Không thể tải trạng thái tính năng. Nhấn để thử lại.</ThemedText>
+            </Pressable>
+          )
+        ) : null}
         {id ? action ? (
           <AdminCard style={styles.detail}>
             <AppIcon icon={action.icon} size={56} color={Colors.light.primary} />

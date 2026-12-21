@@ -1,41 +1,46 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
-import { Call, Trash6, UserAdd } from "reicon-react-native";
+import { Call, Clock } from "reicon-react-native";
 
 import { Permission, useCan } from "@/features/authorization";
+import { LeadDetailSkeleton } from "@/features/crm/components/CrmSkeletons";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
+import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import {
   FloatingActionBar,
   type FloatingActionItem,
 } from "@/shared/ui/FloatingActionBar";
-import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
+import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import {
   AdminButton,
   AdminCard,
   AdminEmptyState,
+  AdminListRow,
   AdminSectionHeader,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import { LeadDetailSkeleton } from "@/features/crm/components/CrmSkeletons";
 import { Colors } from "@/theme";
+
+import { LeadEnrollmentProgressCard } from "../components/LeadEnrollmentProgressCard";
 import {
   getLeadAssigneeDisplay,
   getLeadSourceLabel,
   getLeadStatusBadge,
   getLeadTimestampDisplay,
 } from "../domain/leadList.domain";
+import type { LeadProgressActionId } from "../domain/leadStage.config";
 import {
+  type LeadTransitionAction,
   useDeleteLeadMutation,
   useLeadDetailQuery,
-  useUpdateLeadMutation,
+  useLeadTransitionMutation,
 } from "../queries/crm.queries";
-import { LeadEnrollmentProgressCard } from "../components/LeadEnrollmentProgressCard";
 
 export interface LeadDetailScreenProps {
   leadId: string;
@@ -47,16 +52,10 @@ function formatBirthDate(date?: string | null): string {
   return year && month && day ? `${day}/${month}/${year}` : date;
 }
 
-/**
- * Displays full CRM lead details with edit, trial history, and delete actions.
- */
 export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
   const router = useRouter();
   const toast = useToast();
-  const { name: routeNameParam } = useLocalSearchParams<{ name?: string }>();
-  const routeName = Array.isArray(routeNameParam)
-    ? routeNameParam[0]
-    : routeNameParam;
+  useLocalSearchParams<{ name?: string }>();
 
   const canUpdate = useCan(Permission.LEAD_UPDATE);
   const canDelete = useCan(Permission.LEAD_DELETE);
@@ -64,16 +63,107 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
 
   const detailQuery = useLeadDetailQuery(leadId);
   const deleteMutation = useDeleteLeadMutation();
-  const updateMutation = useUpdateLeadMutation();
+  const transitionMutation = useLeadTransitionMutation();
 
+  const [footerMenuOpen, setFooterMenuOpen] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [confirmOfficialOpen, setConfirmOfficialOpen] = useState(false);
+  const [confirmLostOpen, setConfirmLostOpen] = useState(false);
+  const [confirmReopenOpen, setConfirmReopenOpen] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    LeadProgressActionId | "lost" | null
+  >(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const deleteAbortRef = useRef<AbortController | null>(null);
 
   const lead = detailQuery.data;
-  // const displayName = lead?.fullName?.trim() || routeName?.trim();
-  // const headerTitle = displayName ? `Ghi danh: ${displayName}` : "Ghi danh";
+
+  const runTransition = useCallback(
+    async (
+      action: LeadTransitionAction,
+      successMessage: string,
+      fallbackError: string,
+    ) => {
+      if (!lead) return;
+      setPendingAction(action);
+      try {
+        await transitionMutation.mutateAsync({
+          leadId,
+          action,
+          ...(action === "convert"
+            ? { convertedPersonId: lead.convertedPersonId }
+            : {}),
+        });
+        toast.show({ message: successMessage, variant: "success" });
+      } catch (error) {
+        toast.show({
+          message: getApiErrorMessage(error, fallbackError),
+          variant: "error",
+        });
+      } finally {
+        setPendingAction(null);
+      }
+    },
+    [lead, leadId, toast, transitionMutation],
+  );
+
+  const handleProgressAction = useCallback(
+    (action: LeadProgressActionId) => {
+      if (!lead) return;
+      if (action === "contact") {
+        void runTransition(
+          "contact",
+          "Đã xác nhận liên hệ khách hàng.",
+          "Không thể xác nhận đã liên hệ.",
+        );
+        return;
+      }
+      if (action === "bookTrial") {
+        router.push({
+          pathname: "/class-sessions/supplement-attendance",
+          params: { leadId, leadName: lead.fullName },
+        } as Href);
+        return;
+      }
+      if (action === "viewTrials") {
+        router.push(
+          `/history/trial?leadId=${encodeURIComponent(leadId)}&leadName=${encodeURIComponent(lead.fullName)}` as Href,
+        );
+        return;
+      }
+      if (action === "convert") {
+        setConfirmOfficialOpen(true);
+        return;
+      }
+      if (action === "reopen") {
+        setConfirmReopenOpen(true);
+      }
+    },
+    [lead, leadId, router, runTransition],
+  );
+
+  const handleConfirmDelete = useCallback(async () => {
+    setConfirmDeleteOpen(false);
+    setIsDeleting(true);
+    const controller = new AbortController();
+    deleteAbortRef.current = controller;
+    try {
+      await deleteMutation.mutateAsync({ leadId, signal: controller.signal });
+      toast.show({ message: "Đã xóa hồ sơ ghi danh.", variant: "success" });
+      router.back();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      toast.show({
+        message: getApiErrorMessage(error, "Không thể xóa hồ sơ ghi danh."),
+        variant: "error",
+      });
+    } finally {
+      if (deleteAbortRef.current === controller) {
+        deleteAbortRef.current = null;
+      }
+      setIsDeleting(false);
+    }
+  }, [deleteMutation, leadId, router, toast]);
 
   const handleCancelDelete = useCallback(() => {
     deleteAbortRef.current?.abort();
@@ -81,117 +171,35 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
     setIsDeleting(false);
   }, []);
 
-  const handleConfirmDelete = useCallback(async () => {
-    if (!leadId) return;
-    setConfirmDeleteOpen(false);
-    setIsDeleting(true);
-
-    const controller = new AbortController();
-    deleteAbortRef.current = controller;
-
-    try {
-      await deleteMutation.mutateAsync({
-        leadId,
-        signal: controller.signal,
-      });
-      toast.show({ message: "Đã xóa hồ sơ ghi danh.", variant: "success" });
-      router.replace("/marketing/leads" as Href);
-    } catch (error) {
-      if ((error as { name?: string })?.name !== "AbortError") {
-        toast.show({
-          message: getApiErrorMessage(
-            error,
-            "Không thể xóa ghi danh (có thể đã có lịch học thử).",
-          ),
-          variant: "error",
-        });
-      }
-    } finally {
-      deleteAbortRef.current = null;
-      setIsDeleting(false);
-    }
-  }, [deleteMutation, leadId, router, toast]);
-
-  const handleConfirmOfficialRegister = useCallback(async () => {
-    if (!lead || !leadId) return;
-    setConfirmOfficialOpen(false);
-    try {
-      await updateMutation.mutateAsync({
-        leadId,
-        payload: {
-          fullName: lead.fullName,
-          birthDate: lead.birthDate ?? "",
-          phoneNumber: lead.phoneNumber,
-          email: lead.email,
-          status: "CONVERTED",
-          assignedUserId: lead.assignedUserId,
-          nextFollowUpAt: lead.nextFollowUpAt,
-          lastContactedAt: lead.lastContactedAt,
-          note: lead.note,
-          convertedPersonId: lead.convertedPersonId,
-          convertedAt: lead.convertedAt ?? new Date().toISOString(),
-          acquisitionSource: lead.acquisitionSource,
-          marketingContentId: lead.marketingContentId,
-        },
-      });
-      toast.show({
-        message: "Đã cập nhật trạng thái đăng ký chính thức.",
-        variant: "success",
-      });
-    } catch (error) {
-      toast.show({
-        message: getApiErrorMessage(
-          error,
-          "Không thể cập nhật trạng thái đăng ký chính thức.",
-        ),
-        variant: "error",
-      });
-    }
-  }, [lead, leadId, toast, updateMutation]);
-
   const floatingActions: FloatingActionItem[] = [];
-  if (lead) {
-    if (canUpdate) {
-      floatingActions.push({
-        key: "edit",
-        label: "Chỉnh sửa",
-        accessibilityLabel: "Chỉnh sửa ghi danh",
-        variant: "outline",
-        flex: 1,
-        onPress: () => router.push(`/marketing/leads/${leadId}/edit` as Href),
-      });
-    }
+  if (lead && canUpdate) {
     floatingActions.push({
-      key: "trial-history",
-      label: "Lịch sử tập thử",
-      accessibilityLabel: "Xem lịch sử tập thử",
-      variant: "primary",
-      flex: 1.3,
-      onPress: () =>
-        router.push(
-          `/history/trial?leadId=${encodeURIComponent(leadId)}&leadName=${encodeURIComponent(lead.fullName)}` as Href,
-        ),
+      key: "edit",
+      label: "Chỉnh sửa thông tin",
+      accessibilityLabel: "Chỉnh sửa thông tin ghi danh",
+      variant: "outline",
+      flex: 1,
+      onPress: () => router.push(`/marketing/leads/${leadId}/edit` as Href),
     });
-    if (canDelete) {
-      floatingActions.push({
-        key: "delete",
-        label: "",
-        accessibilityLabel: "Xóa ghi danh",
-        requiresNetwork: true,
-        variant: "ghost",
-        flex: 0,
-        disabled: isDeleting,
-        onPress: () => setConfirmDeleteOpen(true),
-        style: styles.deleteActionButton,
-        icon: (
-          <AppIcon
-            icon={<Trash6 />}
-            size={30}
-            color={isDeleting ? Colors.light.textSecondary : Colors.light.error}
-          />
-        ),
-      });
-    }
+  }
+  if (lead && (canUpdate || canDelete)) {
+    floatingActions.push({
+      key: "more",
+      label: "",
+      accessibilityLabel: "Thao tác khác",
+      variant: "ghost",
+      flex: 0,
+      style: styles.moreActionButton,
+      icon: (
+        <View style={styles.dotsRow} accessibilityElementsHidden>
+          <View style={styles.dotItem} />
+          <View style={styles.dotItem} />
+          <View style={styles.dotItem} />
+        </View>
+      ),
+      onPress: () => setFooterMenuOpen(true),
+      testID: "lead-footer-more-button",
+    });
   }
 
   const hasFloating = floatingActions.length > 0;
@@ -210,7 +218,7 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
   return (
     <>
       <StackScreenLayout
-        title={"Ghi danh"}
+        title="Chi tiết ghi danh"
         refreshing={detailQuery.isRefetching}
         onRefresh={() => void detailQuery.refetch()}
         contentContainerStyle={[
@@ -218,21 +226,9 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
           hasFloating ? styles.contentWithFloating : styles.contentDefault,
         ]}
         floatingContent={
-          <>
-            {lead && canUpdate ? (
-              <FloatingActionButton requiresNetwork
-                icon={<UserAdd />}
-                accessibilityLabel="Phân công người phụ trách tư vấn"
-                bottomOffset={hasFloating ? 108 : 24}
-                onPress={() =>
-                  router.push(`/marketing/leads/${lead.leadId}/assign` as Href)
-                }
-              />
-            ) : null}
-            {hasFloating ? (
-              <FloatingActionBar actions={floatingActions} />
-            ) : null}
-          </>
+          hasFloating ? (
+            <FloatingActionBar actions={floatingActions} />
+          ) : undefined
         }
       >
         {detailQuery.isPending ? (
@@ -307,19 +303,14 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
 
             <LeadEnrollmentProgressCard
               status={lead.status}
-              canTrialRegister={canCreateTrial}
-              onTrialRegister={() =>
-                router.push({
-                  pathname: "/class-sessions/supplement-attendance",
-                  params: {
-                    leadId,
-                    leadName: lead.fullName,
-                  },
-                } as Href)
-              }
-              canOfficialRegister={canUpdate}
-              officialRegisterLoading={updateMutation.isPending}
-              onOfficialRegister={() => setConfirmOfficialOpen(true)}
+              createdAt={lead.createdAt}
+              lastContactedAt={lead.lastContactedAt}
+              convertedAt={lead.convertedAt}
+              canUpdateLead={canUpdate}
+              canCreateTrial={canCreateTrial}
+              pendingAction={pendingAction}
+              onAction={handleProgressAction}
+              onMarkLost={() => setConfirmLostOpen(true)}
             />
 
             <AdminCard>
@@ -360,11 +351,54 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
                 ) : null}
               </View>
             </AdminCard>
+
+            <NavigationMenu>
+              <NavigationMenuItem
+                icon={<Clock />}
+                title="Lịch sử tập thử"
+                onPress={() =>
+                  router.push(
+                    `/history/trial?leadId=${encodeURIComponent(leadId)}&leadName=${encodeURIComponent(lead.fullName)}` as Href,
+                  )
+                }
+              />
+            </NavigationMenu>
           </>
         )}
       </StackScreenLayout>
 
-      <ConfirmationDialog requiresNetwork
+      <BottomSheetWindow
+        visible={footerMenuOpen}
+        title="Quản lý hồ sơ"
+        heightRatio={0.35}
+        onClose={() => setFooterMenuOpen(false)}
+      >
+        <View style={styles.menuList}>
+          {canUpdate && lead ? (
+            <AdminListRow
+              title="Phân công người phụ trách"
+              subtitle="Chọn nhân sự phụ trách tư vấn hồ sơ này"
+              onPress={() => {
+                setFooterMenuOpen(false);
+                router.push(`/marketing/leads/${lead.leadId}/assign` as Href);
+              }}
+            />
+          ) : null}
+          {canDelete ? (
+            <AdminListRow
+              title="Xóa ghi danh"
+              subtitle="Xóa vĩnh viễn hồ sơ chưa có lịch tập thử"
+              onPress={() => {
+                setFooterMenuOpen(false);
+                setConfirmDeleteOpen(true);
+              }}
+            />
+          ) : null}
+        </View>
+      </BottomSheetWindow>
+
+      <ConfirmationDialog
+        requiresNetwork
         visible={confirmDeleteOpen}
         title="Xóa ghi danh"
         description={`Bạn có chắc muốn xóa hồ sơ "${lead?.fullName ?? ""}" không? Thao tác này không thể hoàn tác.`}
@@ -374,13 +408,56 @@ export function LeadDetailScreen({ leadId }: LeadDetailScreenProps) {
         onConfirm={handleConfirmDelete}
       />
 
-      <ConfirmationDialog requiresNetwork
+      <ConfirmationDialog
+        requiresNetwork
         visible={confirmOfficialOpen}
         title="Đăng ký chính thức"
         description={`Xác nhận chuyển hồ sơ "${lead?.fullName ?? ""}" sang trạng thái đã ghi danh chính thức?`}
         confirmLabel="Xác nhận"
         onCancel={() => setConfirmOfficialOpen(false)}
-        onConfirm={handleConfirmOfficialRegister}
+        onConfirm={() => {
+          setConfirmOfficialOpen(false);
+          void runTransition(
+            "convert",
+            "Đã chuyển hồ sơ sang chính thức.",
+            "Không thể cập nhật trạng thái đăng ký chính thức.",
+          );
+        }}
+      />
+
+      <ConfirmationDialog
+        requiresNetwork
+        visible={confirmLostOpen}
+        title="Ngừng chăm sóc"
+        description={`Xác nhận đóng quy trình chăm sóc hồ sơ "${lead?.fullName ?? ""}"?`}
+        confirmLabel="Ngừng chăm sóc"
+        confirmVariant="danger"
+        onCancel={() => setConfirmLostOpen(false)}
+        onConfirm={() => {
+          setConfirmLostOpen(false);
+          void runTransition(
+            "lost",
+            "Đã chuyển hồ sơ sang ngừng chăm sóc.",
+            "Không thể ngừng chăm sóc hồ sơ.",
+          );
+        }}
+      />
+
+      <ConfirmationDialog
+        requiresNetwork
+        visible={confirmReopenOpen}
+        title="Mở lại chăm sóc"
+        description={`Khôi phục chăm sóc hồ sơ "${lead?.fullName ?? ""}" dựa trên dữ liệu hiện có?`}
+        confirmLabel="Mở lại"
+        onCancel={() => setConfirmReopenOpen(false)}
+        onConfirm={() => {
+          setConfirmReopenOpen(false);
+          void runTransition(
+            "reopen",
+            "Đã mở lại chăm sóc hồ sơ.",
+            "Không thể mở lại chăm sóc hồ sơ.",
+          );
+        }}
       />
 
       <CancellableLoadingOverlay
@@ -500,11 +577,26 @@ const styles = StyleSheet.create({
   errorCard: {
     gap: 12,
   },
-  deleteActionButton: {
+  moreActionButton: {
     width: 44,
     minWidth: 44,
     paddingHorizontal: 0,
     backgroundColor: "transparent",
     borderWidth: 0,
+  },
+  dotsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+  },
+  dotItem: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.light.text,
+  },
+  menuList: {
+    gap: 8,
+    paddingBottom: 12,
   },
 });

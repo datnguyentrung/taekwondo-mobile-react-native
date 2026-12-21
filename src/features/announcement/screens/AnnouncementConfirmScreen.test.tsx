@@ -56,7 +56,6 @@ jest.mock("@/shared/ui/FloatingActionBar", () => {
 jest.mock("@/shared/ui/BottomSheetWindow", () => ({ BottomSheetWindow: () => null }));
 jest.mock("@/shared/ui/DatePickerSheet", () => ({ DatePickerSheet: () => null }));
 jest.mock("@/shared/ui/TimePickerSheet", () => ({ TimePickerSheet: () => null }));
-jest.mock("../components/RecipientStatsCard", () => ({ RecipientStatsCard: () => null }));
 
 jest.mock("../hooks/useAnnouncementComposer", () => ({
   useAnnouncementComposer: () => ({
@@ -64,7 +63,10 @@ jest.mock("../hooks/useAnnouncementComposer", () => ({
     preview: {
       canSend: true,
       confirmationReasons: [],
-      warnings: [],
+      missingAccountStudentCount: 24,
+      uniqueAccountCount: 117,
+      pushEligibleAccountCount: 1,
+      warnings: ["116 tài khoản chưa có thiết bị push (vẫn nhận trong inbox)"],
       targets: [],
     },
     result: null,
@@ -113,5 +115,15 @@ describe("AnnouncementConfirmScreen", () => {
       expect(mockReplace).toHaveBeenCalledWith("/notifications");
       expect(mockReset).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it("shows only missing-account student warning and hides stats card and push warnings", async () => {
+    const screen = await render(<AnnouncementConfirmScreen />);
+    expect(
+      screen.getByText("24 học viên chưa có tài khoản nhận thông báo."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/không đủ điều kiện push/)).toBeNull();
+    expect(screen.queryByText(/chưa có thiết bị push/)).toBeNull();
+    expect(screen.queryByText("Học viên liên quan")).toBeNull();
   });
 });

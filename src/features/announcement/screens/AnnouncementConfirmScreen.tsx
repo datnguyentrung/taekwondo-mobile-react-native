@@ -16,7 +16,6 @@ import {
   adminStyles,
 } from "@/shared/ui/admin/AdministrationPrimitives";
 
-import { RecipientStatsCard } from "../components/RecipientStatsCard";
 import { AUDIENCE_LABELS } from "../domain/announcementAudience";
 import {
   SCHEDULE_RECIPIENT_WARNING,
@@ -154,8 +153,6 @@ export default function AnnouncementConfirmScreen() {
               {draft.urgent ? <AdminChip label="Khẩn" tone="danger" /> : null}
             </View>
           </AdminCard>
-
-          <RecipientStatsCard preview={preview} />
 
           {warnings.map((warning) => (
             <AdminInfoBanner key={warning} tone="warning">

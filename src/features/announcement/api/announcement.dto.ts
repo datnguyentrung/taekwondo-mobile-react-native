@@ -224,6 +224,7 @@ export interface AnnouncementHistoryParams {
   keyword?: string;
   targetType?: AnnouncementTargetType;
   targetId?: string;
+  senderUserId?: string;
   status?: AnnouncementPublishStatus;
   urgent?: boolean;
   fromDate?: string;

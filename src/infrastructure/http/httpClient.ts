@@ -29,9 +29,15 @@ export type AuthHttpRuntime = {
   }) => void | Promise<void>;
 };
 
+export type FeatureFlagHttpRuntime = {
+  onVersionHeader?: (version: string) => void;
+  onFeatureDisabled?: (featureId: string | null) => void;
+};
+
 const FORBIDDEN_SYNC_COOLDOWN_MS = 15_000;
 
 let authRuntime: AuthHttpRuntime | null = null;
+let featureFlagRuntime: FeatureFlagHttpRuntime | null = null;
 let refreshPromise: Promise<string> | null = null;
 let last403SyncAt = 0;
 
@@ -43,12 +49,72 @@ export function configureAuthHttp(runtime: AuthHttpRuntime): () => void {
   };
 }
 
+export function configureFeatureFlagHttp(
+  runtime: FeatureFlagHttpRuntime,
+): () => void {
+  featureFlagRuntime = runtime;
+  return () => {
+    if (featureFlagRuntime === runtime) featureFlagRuntime = null;
+  };
+}
+
 function extractErrorCode(data: unknown): string | null {
-  if (typeof data !== 'object' || data === null || !('code' in data)) {
+  if (typeof data !== 'object' || data === null) {
     return null;
   }
-  const code = (data as { code?: unknown }).code;
-  return typeof code === 'string' ? code : null;
+  const record = data as { code?: unknown; errorCode?: unknown };
+  if (typeof record.code === 'string') return record.code;
+  return typeof record.errorCode === 'string' ? record.errorCode : null;
+}
+
+function extractFeatureId(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null) {
+    return null;
+  }
+  const record = data as {
+    featureId?: unknown;
+    details?: { featureId?: unknown };
+  };
+  if (typeof record.featureId === 'string' && record.featureId.trim()) {
+    return record.featureId.trim();
+  }
+  if (
+    typeof record.details?.featureId === 'string' &&
+    record.details.featureId.trim()
+  ) {
+    return record.details.featureId.trim();
+  }
+  return null;
+}
+
+function extractFeatureFlagsVersion(headers: unknown): string | null {
+  if (!headers || typeof headers !== 'object') return null;
+  const getter = (headers as { get?: (name: string) => unknown }).get;
+  if (typeof getter === 'function') {
+    const value = getter.call(headers, 'x-feature-flags-version');
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  for (const [key, value] of Object.entries(headers as Record<string, unknown>)) {
+    if (key.toLowerCase() === 'x-feature-flags-version') {
+      if (typeof value === 'string' && value.trim()) return value.trim();
+      if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) {
+        return value[0].trim();
+      }
+    }
+  }
+  return null;
+}
+
+function isFeatureSnapshotRequest(url: string): boolean {
+  return url.includes('/activity-features/snapshot');
+}
+
+function notifyFeatureFlagHeaders(headers: unknown, url: string): void {
+  if (isFeatureSnapshotRequest(url)) return;
+  const version = extractFeatureFlagsVersion(headers);
+  if (version) {
+    featureFlagRuntime?.onVersionHeader?.(version);
+  }
 }
 
 function isAuthLifecycleRequest(url: string): boolean {
@@ -130,6 +196,7 @@ javaApi.interceptors.request.use((config) => {
 javaApi.interceptors.response.use(
   (response) => {
     connectivity.setBackendReachable(true);
+    notifyFeatureFlagHeaders(response.headers, response.config?.url ?? '');
     return response;
   },
   async (error: unknown) => {
@@ -144,10 +211,20 @@ javaApi.interceptors.response.use(
     const runtime = authRuntime;
     const status = error.response?.status;
 
+    if (error.response) {
+      notifyFeatureFlagHeaders(error.response.headers, url);
+    }
+
     if (status === 403) {
       const code = extractErrorCode(error.response?.data);
       if (__DEV__) {
         console.warn('[AUTHZ] http_403', { url, code });
+      }
+      if (code === 'FEATURE_DISABLED' && !isFeatureSnapshotRequest(url)) {
+        featureFlagRuntime?.onFeatureDisabled?.(
+          extractFeatureId(error.response?.data),
+        );
+        throw error;
       }
       if (
         code === 'ACCESS_DENIED' &&

@@ -11,6 +11,8 @@ import {
   type UpdateLeadPayload,
   type UpdateTrialRegistrationPayload,
   assignLead,
+  confirmLeadContact,
+  convertLeadOfficial,
   createLead,
   createTrialRegistration,
   deleteLead,
@@ -19,6 +21,8 @@ import {
   fetchLeads,
   fetchTrialRegistrationById,
   fetchTrialRegistrations,
+  markLeadLost,
+  reopenLead,
   updateLead,
   updateTrialRegistration,
 } from "../api/crm.api";
@@ -147,6 +151,49 @@ export function useAssignLeadMutation() {
       void queryClient.invalidateQueries({
         queryKey: crmKeys.leads(tenantId),
       });
+    },
+  });
+}
+
+export type LeadTransitionAction = "contact" | "lost" | "reopen" | "convert";
+
+export function useLeadTransitionMutation() {
+  const tenantId = useCrmTenantId();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      leadId,
+      action,
+      convertedPersonId,
+    }: {
+      leadId: string;
+      action: LeadTransitionAction;
+      convertedPersonId?: string | null;
+    }) => {
+      switch (action) {
+        case "contact":
+          return confirmLeadContact(leadId);
+        case "lost":
+          return markLeadLost(leadId);
+        case "reopen":
+          return reopenLead(leadId);
+        case "convert":
+          return convertLeadOfficial(leadId, convertedPersonId);
+      }
+    },
+    onSuccess: async (updated, variables) => {
+      queryClient.setQueryData(
+        crmKeys.leadDetail(tenantId, variables.leadId),
+        updated,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: crmKeys.all(tenantId) }),
+        queryClient.invalidateQueries({ queryKey: ["marketing", tenantId] }),
+        ...(variables.action === "convert"
+          ? [queryClient.invalidateQueries({ queryKey: ["students"] })]
+          : []),
+      ]);
     },
   });
 }

@@ -30,6 +30,7 @@ export { AnnouncementHistoryList } from "./components/AnnouncementHistoryList";
 export { default as AnnouncementCreateScreen } from "./screens/AnnouncementCreateScreen";
 export { default as AnnouncementConfirmScreen } from "./screens/AnnouncementConfirmScreen";
 export { default as AnnouncementDetailScreen } from "./screens/AnnouncementDetailScreen";
+export { default as AnnouncementManagementScreen } from "./screens/AnnouncementManagementScreen";
 export { default as AnnouncementRecipientsScreen } from "./screens/AnnouncementRecipientsScreen";
 
 // Phase 3/4 host-screen helpers.

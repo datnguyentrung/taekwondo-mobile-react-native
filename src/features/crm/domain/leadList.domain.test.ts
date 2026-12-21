@@ -26,10 +26,11 @@ const BASE_LEAD: LeadListItem = {
 describe('leadList.domain', () => {
   it('maps status badges and closed flag accurately', () => {
     expect(getLeadStatusBadge('NEW')).toMatchObject({ label: 'Mới', isClosed: false });
-    expect(getLeadStatusBadge('CONTACTED')).toMatchObject({ label: 'Đang chăm sóc', isClosed: false });
-    expect(getLeadStatusBadge('TRIAL_BOOKED')).toMatchObject({ label: 'Hẹn học thử', isClosed: false });
-    expect(getLeadStatusBadge('CONVERTED')).toMatchObject({ label: 'Đã ghi danh', isClosed: false });
-    expect(getLeadStatusBadge('LOST')).toMatchObject({ label: 'Đã hủy', isClosed: true });
+    expect(getLeadStatusBadge('CONTACTED')).toMatchObject({ label: 'Đã liên hệ', isClosed: false });
+    expect(getLeadStatusBadge('TRIAL_BOOKED')).toMatchObject({ label: 'Hẹn thử', isClosed: false });
+    expect(getLeadStatusBadge('TRIAL_ATTENDED')).toMatchObject({ label: 'Đã thử', isClosed: false });
+    expect(getLeadStatusBadge('CONVERTED')).toMatchObject({ label: 'Chính thức', isClosed: false });
+    expect(getLeadStatusBadge('LOST')).toMatchObject({ label: 'Ngừng chăm sóc', isClosed: true });
   });
 
   it('maps acquisitionSource and hides when null or empty', () => {

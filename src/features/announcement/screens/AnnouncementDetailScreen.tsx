@@ -1,11 +1,10 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Trash6, Users } from "reicon-react-native";
+import { Users } from "reicon-react-native";
 
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { AppIcon } from "@/shared/ui/AppIcon";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
@@ -22,9 +21,7 @@ import { Colors, radii } from "@/theme";
 import { classifyAnnouncementError } from "../domain/announcementErrors";
 
 import { AnnouncementDetailSkeleton } from "../components/AnnouncementSkeletons";
-import { PushDeliveryTiles } from "../components/PushDeliveryTiles";
 import { ReadDonut } from "../components/ReadDonut";
-import { RevokeAnnouncementSheet } from "../components/RevokeAnnouncementSheet";
 import {
   PUBLISH_STATUS_LABELS,
   formatAudiences,
@@ -40,7 +37,6 @@ import {
   useAnnouncementDetail,
   useRemindUnreadAnnouncement,
   useRetryAnnouncementPush,
-  useRevokeAnnouncement,
 } from "../queries/announcementQueries";
 
 type AnnouncementDetailScreenProps = {
@@ -68,10 +64,8 @@ export default function AnnouncementDetailScreen({
   const capabilities = useAnnouncementCapabilities(undefined, true);
   const retry = useRetryAnnouncementPush(announcementId);
   const remind = useRemindUnreadAnnouncement(announcementId);
-  const revoke = useRevokeAnnouncement(announcementId);
   const [confirmRetry, setConfirmRetry] = useState(false);
   const [confirmRemind, setConfirmRemind] = useState(false);
-  const [revokeOpen, setRevokeOpen] = useState(false);
 
   const detail = detailQuery.data;
   const stats = detail?.statistics;
@@ -82,9 +76,9 @@ export default function AnnouncementDetailScreen({
     detail,
     Boolean(capabilities.data?.canRetry) && failedCount > 0,
   );
-  const { revoked, canRetry, canRemind, canRevoke } = actionState;
+  const { revoked, canRetry, canRemind } = actionState;
   const lifecycle = detail?.lifecycle;
-  const hasBar = canRetry || canRemind || canRevoke;
+  const hasBar = canRetry || canRemind;
 
   const handleServerError = (error: unknown, fallback: string) => {
     const classified = classifyAnnouncementError(error, fallback);
@@ -108,24 +102,6 @@ export default function AnnouncementDetailScreen({
         }),
       onError: (error) =>
         handleServerError(error, "Không thể nhắc người chưa đọc."),
-    });
-  };
-
-  const handleRevoke = (reason: string) => {
-    revoke.mutate(reason, {
-      onSuccess: (response) => {
-        setRevokeOpen(false);
-        toast.show({
-          message: response.alreadyRevoked
-            ? "Thông báo đã được thu hồi trước đó."
-            : "Đã thu hồi thông báo.",
-          variant: "success",
-        });
-      },
-      onError: (error) => {
-        setRevokeOpen(false);
-        handleServerError(error, "Không thể thu hồi thông báo.");
-      },
     });
   };
 
@@ -187,29 +163,6 @@ export default function AnnouncementDetailScreen({
                     },
                   ]
                 : []),
-              ...(canRevoke
-                ? [
-                    {
-                      key: "revoke",
-                      label: "",
-                      accessibilityLabel: "Thu hồi thông báo",
-                      requiresNetwork: true,
-                      variant: "ghost" as const,
-                      flex: 0,
-                      style: styles.revokeIconButton,
-                      icon: (
-                        <AppIcon
-                          icon={<Trash6 />}
-                          size={28}
-                          color={Colors.light.error}
-                        />
-                      ),
-                      disabled: revoke.isPending,
-                      onPress: () => setRevokeOpen(true),
-                      testID: "announcement-revoke-button",
-                    },
-                  ]
-                : []),
             ]}
           />
         ) : undefined
@@ -237,6 +190,33 @@ export default function AnnouncementDetailScreen({
         </AdminCard>
       ) : (
         <>
+          <AdminCard style={styles.card}>
+            <ThemedText type="featureLabel">Tình trạng đọc inbox</ThemedText>
+            <View style={styles.donutRow}>
+              <ReadDonut
+                read={stats.readRecipientCount}
+                unread={stats.unreadRecipientCount}
+              />
+              <View style={styles.legend}>
+                <LegendRow
+                  color={Colors.light.primary}
+                  label="Đã đọc"
+                  value={stats.readRecipientCount}
+                />
+                <LegendRow
+                  color={Colors.light.backgroundSelected}
+                  label="Chưa đọc"
+                  value={stats.unreadRecipientCount}
+                />
+                <LegendRow
+                  color={Colors.light.text}
+                  label="Tổng dòng inbox"
+                  value={stats.recipientCount}
+                />
+              </View>
+            </View>
+          </AdminCard>
+
           <AdminCard style={styles.card}>
             <View style={adminStyles.chips}>
               <StatusBadge
@@ -281,47 +261,6 @@ export default function AnnouncementDetailScreen({
             ) : null}
           </AdminCard>
 
-          <AdminCard style={styles.card}>
-            <ThemedText type="featureLabel">Tình trạng đọc inbox</ThemedText>
-            <View style={styles.donutRow}>
-              <ReadDonut
-                read={stats.readRecipientCount}
-                unread={stats.unreadRecipientCount}
-              />
-              <View style={styles.legend}>
-                <LegendRow
-                  color={Colors.light.primary}
-                  label="Đã đọc"
-                  value={stats.readRecipientCount}
-                />
-                <LegendRow
-                  color={Colors.light.backgroundSelected}
-                  label="Chưa đọc"
-                  value={stats.unreadRecipientCount}
-                />
-                <LegendRow
-                  color={Colors.light.text}
-                  label="Tổng dòng inbox"
-                  value={stats.recipientCount}
-                />
-              </View>
-            </View>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Tính theo dòng thông báo trong app (người nhận + học viên liên
-              quan). {stats.uniqueAccountCount} tài khoản duy nhất.
-            </ThemedText>
-          </AdminCard>
-
-          <AdminCard style={styles.card}>
-            <ThemedText type="featureLabel">Kết quả gửi push</ThemedText>
-            <PushDeliveryTiles stats={stats.push} />
-            {canRetry ? (
-              <ThemedText type="bodySmall" themeColor="textSecondary">
-                {retryableCount} lượt thất bại có thể gửi lại.
-              </ThemedText>
-            ) : null}
-          </AdminCard>
-
           {canRemind && actions ? (
             <AdminCard style={styles.card}>
               <ThemedText type="featureLabel">Nhắc người chưa đọc</ThemedText>
@@ -353,7 +292,8 @@ export default function AnnouncementDetailScreen({
         </>
       )}
 
-      <ConfirmationDialog requiresNetwork
+      <ConfirmationDialog
+        requiresNetwork
         visible={confirmRemind}
         title="Nhắc người chưa đọc"
         description={`Hệ thống sẽ gửi lại push cho các tài khoản chưa đọc thông báo này (${stats?.unreadRecipientCount ?? 0} dòng chưa đọc). Không tạo thêm thông báo trong hộp thư. Mỗi thông báo nhắc tối đa ${actions?.remindMax ?? 0} lần.`}
@@ -362,13 +302,8 @@ export default function AnnouncementDetailScreen({
         onCancel={() => setConfirmRemind(false)}
         onConfirm={handleRemind}
       />
-      <RevokeAnnouncementSheet
-        visible={revokeOpen}
-        pending={revoke.isPending}
-        onClose={() => setRevokeOpen(false)}
-        onConfirm={handleRevoke}
-      />
-      <ConfirmationDialog requiresNetwork
+      <ConfirmationDialog
+        requiresNetwork
         visible={confirmRetry}
         title="Gửi lại push thất bại"
         description={`Hệ thống sẽ thử gửi lại push cho ${retryableCount} lượt thất bại. Thông báo trong app không bị ảnh hưởng.`}
@@ -422,11 +357,4 @@ const styles = StyleSheet.create({
   legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   legendLabel: { flex: 1 },
   dot: { width: 10, height: 10, borderRadius: radii.pill },
-  revokeIconButton: {
-    width: 44,
-    minWidth: 44,
-    paddingHorizontal: 0,
-    backgroundColor: "transparent",
-    borderWidth: 0,
-  },
 });

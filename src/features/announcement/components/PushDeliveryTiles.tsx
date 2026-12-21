@@ -72,10 +72,6 @@ export function PushDeliveryTiles({ stats }: PushDeliveryTilesProps) {
           {inFlight} tài khoản đang chờ hoặc đang gửi push.
         </ThemedText>
       ) : null}
-      <ThemedText type="caption" themeColor="textSecondary">
-        Tính theo tài khoản. &ldquo;FCM tiếp nhận&rdquo; nghĩa là hệ thống push đã
-        nhận yêu cầu, chưa chắc thiết bị đã hiển thị.
-      </ThemedText>
     </View>
   );
 }

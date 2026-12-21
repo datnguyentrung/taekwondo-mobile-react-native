@@ -223,6 +223,32 @@ export async function deleteLead(
   await apiClient.delete(`/leads/${leadId}`, { signal });
 }
 
+export async function confirmLeadContact(leadId: string): Promise<LeadDetail> {
+  const { data } = await apiClient.post<LeadDetail>(`/leads/${leadId}/contact`);
+  return data;
+}
+
+export async function markLeadLost(leadId: string): Promise<LeadDetail> {
+  const { data } = await apiClient.post<LeadDetail>(`/leads/${leadId}/lost`);
+  return data;
+}
+
+export async function reopenLead(leadId: string): Promise<LeadDetail> {
+  const { data } = await apiClient.post<LeadDetail>(`/leads/${leadId}/reopen`);
+  return data;
+}
+
+export async function convertLeadOfficial(
+  leadId: string,
+  convertedPersonId?: string | null,
+): Promise<LeadDetail> {
+  const { data } = await apiClient.post<LeadDetail>(
+    `/leads/${leadId}/convert`,
+    convertedPersonId ? { convertedPersonId } : undefined,
+  );
+  return data;
+}
+
 export async function fetchLeadReferrers(params: {
   search?: string;
   page?: number;

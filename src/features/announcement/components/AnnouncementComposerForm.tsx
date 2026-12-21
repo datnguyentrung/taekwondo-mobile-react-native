@@ -20,12 +20,14 @@ import { LockedContextCard } from "./LockedContextCard";
 type AnnouncementComposerFormProps = {
   composer: AnnouncementComposer;
   variant: "screen" | "sheet";
+  step?: "scope" | "content";
 };
 
 /** Shared body of the full-screen composer and the contextual sheet. */
 export function AnnouncementComposerForm({
   composer,
   variant,
+  step,
 }: AnnouncementComposerFormProps) {
   const [pickerType, setPickerType] = useState<AnnouncementTargetType | null>(
     null,
@@ -35,7 +37,9 @@ export function AnnouncementComposerForm({
     (state) => state.session?.context.pickerFilters,
   );
   const isSheet = variant === "sheet";
-  const showTargetSection = !(composer.locked && isSheet);
+  const showScopeStep = !step || step === "scope";
+  const showContentStep = !step || step === "content";
+  const showTargetSection = showScopeStep && !(composer.locked && isSheet);
 
   return (
     <View style={styles.form}>
@@ -83,7 +87,7 @@ export function AnnouncementComposerForm({
         </ComposerSection>
       ) : null}
 
-      {composer.showAudienceSelector ? (
+      {showScopeStep && composer.showAudienceSelector ? (
         <ComposerSection
           index={isSheet ? undefined : "02"}
           title={isSheet ? "Gửi cho" : "Nhóm người nhận"}
@@ -97,38 +101,43 @@ export function AnnouncementComposerForm({
         </ComposerSection>
       ) : null}
 
-      <ComposerSection
-        index={isSheet ? undefined : "03"}
-        title="Nội dung thông báo"
-      >
-        <AnnouncementContentFields
-          title={draft.title}
-          body={draft.body}
-          maxTitleLength={composer.limits.maxTitleLength}
-          maxBodyLength={composer.limits.maxBodyLength}
-          templateId={draft.templateId}
-          errors={errors}
-          showErrors={showErrors}
-          onChangeTitle={actions.setTitle}
-          onChangeBody={actions.setBody}
-          onApplyTemplate={actions.applyTemplate}
-        />
-      </ComposerSection>
+      {showContentStep ? (
+        <>
+          <ComposerSection
+            index={isSheet || step === "content" ? undefined : "03"}
+            title="Nội dung thông báo"
+          >
+            <AnnouncementContentFields
+              title={draft.title}
+              body={draft.body}
+              maxTitleLength={composer.limits.maxTitleLength}
+              maxBodyLength={composer.limits.maxBodyLength}
+              templateId={draft.templateId}
+              errors={errors}
+              showErrors={showErrors}
+              pickerPresentation={isSheet ? "inline" : "modal"}
+              onChangeTitle={actions.setTitle}
+              onChangeBody={actions.setBody}
+              onApplyTemplate={actions.applyTemplate}
+            />
+          </ComposerSection>
 
-      {composer.canSendUrgent ? (
-        <AdminSwitchField
-          label="Thông báo khẩn"
-          description="Hiển thị nổi bật và cần xác nhận trước khi gửi."
-          value={draft.urgent}
-          onValueChange={actions.setUrgent}
-        />
-      ) : composer.capabilities ? (
-        <ThemedText type="bodySmall" themeColor="textSecondary">
-          Bạn không có quyền gửi thông báo khẩn.
-        </ThemedText>
+          {composer.canSendUrgent ? (
+            <AdminSwitchField
+              label="Thông báo khẩn"
+              description="Hiển thị nổi bật và cần xác nhận trước khi gửi."
+              value={draft.urgent}
+              onValueChange={actions.setUrgent}
+            />
+          ) : composer.capabilities ? (
+            <ThemedText type="bodySmall" themeColor="textSecondary">
+              Bạn không có quyền gửi thông báo khẩn.
+            </ThemedText>
+          ) : null}
+        </>
       ) : null}
 
-      {!composer.locked ? (
+      {showScopeStep && !composer.locked ? (
         <AnnouncementTargetPickerSheet
           visible={pickerType !== null}
           type={pickerType}
