@@ -131,8 +131,11 @@ function TabButton({ tab, isFocused, ...props }: TabButtonProps) {
       <View style={styles.iconContainer}>
         <AppIcon icon={iconName} size={35} color={iconColor} />
         {badge !== undefined ? (
-          <View style={styles.badge}>
-            <ThemedText type="caption" style={styles.badgeText}>
+          <View style={[styles.badge, !active && styles.badgeInactive]}>
+            <ThemedText
+              type="caption"
+              style={[styles.badgeText, !active && styles.badgeTextInactive]}
+            >
               {badge}
             </ThemedText>
           </View>
@@ -213,6 +216,13 @@ const styles = StyleSheet.create({
     lineHeight: Platform.OS === "ios" ? 12 : 13,
     fontWeight: "800",
     fontVariant: ["tabular-nums"],
+  },
+  badgeInactive: {
+    backgroundColor: Colors.light.primary,
+    borderColor: Colors.light.surface,
+  },
+  badgeTextInactive: {
+    color: Colors.light.surface,
   },
   centerTabButton: {
     flex: 1,
