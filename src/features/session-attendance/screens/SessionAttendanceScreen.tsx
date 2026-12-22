@@ -161,7 +161,13 @@ export function SessionAttendanceScreen({
             onPress={() =>
               router.push({
                 pathname: "/class-sessions/[classSessionId]/supplement-attendance",
-                params: { classSessionId },
+                params: {
+                  classSessionId,
+                  courseName: data?.classSession.course.name,
+                  sessionDate: data?.classSession.sessionDate,
+                  startTime: data?.classSession.startTime,
+                  endTime: data?.classSession.endTime,
+                },
               })
             }
           />

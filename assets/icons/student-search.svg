@@ -1,0 +1,47 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="150"
+     height="150"
+     viewBox="0 0 150 150">
+
+  <!-- Background -->
+  <circle cx="75" cy="75" r="68" fill="#F5F6F8"/>
+  <circle cx="75" cy="75" r="54" fill="#EDEFF2"/>
+
+  <!-- Student card -->
+  <rect x="34" y="43"
+        width="74" height="55" rx="10"
+        fill="#FFFFFF"
+        stroke="#9CA3AF"
+        stroke-width="2"/>
+
+  <!-- Avatar -->
+  <circle cx="53" cy="60" r="7" fill="#C4CAD3"/>
+  <path d="M40 81 Q40 69 53 69 Q66 69 66 81"
+        fill="#C4CAD3"/>
+
+  <!-- Student information -->
+  <path d="M73 59 H94 M73 69 H89 M73 79 H84"
+        stroke="#B0B7C2"
+        stroke-width="3"
+        stroke-linecap="round"/>
+
+  <!-- Magnifying glass -->
+  <circle cx="100" cy="91" r="20"
+          fill="#FFFFFF"
+          stroke="#6B7280"
+          stroke-width="3"/>
+
+  <path d="M114 105 L127 118"
+        stroke="#6B7280"
+        stroke-width="6"
+        stroke-linecap="round"/>
+
+  <!-- Decorations -->
+  <path d="M28 25 V39 M21 32 H35
+           M129 44 V54 M124 49 H134"
+        stroke="#C2C7D0"
+        stroke-width="2"
+        stroke-linecap="round"/>
+
+</svg>

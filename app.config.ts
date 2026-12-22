@@ -6,7 +6,7 @@ const ANDROID_GOOGLE_SERVICES_FILE = process.env.GOOGLE_SERVICES_JSON;
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
 
-  name: "Taek Link",
+  name: "TaekLink",
   slug: "taekwondo-mobile",
   version: "2.0.0",
   platforms: ["ios", "android"],

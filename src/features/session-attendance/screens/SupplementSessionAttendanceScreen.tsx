@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "expo-router";
 import { Check, ChevronRight, Plus, User } from "reicon-react-native";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { SvgXml } from "react-native-svg";
 import { AttendanceListSkeleton } from "../components/SessionAttendanceSkeletons";
+import studentSearchSvg from "../../../../assets/icons/student-search.svg";
 
 import type { TrialRegistrationStatus } from "@/contract/java-enums";
 import { Permission, useCan } from "@/features/authorization";
@@ -97,11 +99,19 @@ export function SupplementSessionAttendanceScreen({
   initialLeadId,
   initialLeadName,
   initialParticipantKind,
+  initialCourseName,
+  initialSessionDate,
+  initialStartTime,
+  initialEndTime,
 }: {
   classSessionId?: string;
   initialLeadId?: string;
   initialLeadName?: string;
   initialParticipantKind?: ParticipantKind;
+  initialCourseName?: string;
+  initialSessionDate?: string;
+  initialStartTime?: string;
+  initialEndTime?: string;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -147,11 +157,17 @@ export function SupplementSessionAttendanceScreen({
     };
   }, []);
 
+  const hasInitialSessionInfo = Boolean(
+    initialCourseName && initialSessionDate && initialStartTime && initialEndTime,
+  );
   const calendarSessionsQuery = useClassSessionCalendarQuery(
     upcomingRange,
     !classSessionId,
   );
-  const sessionQuery = useClassSessionDetail(selectedSessionId);
+  const sessionQuery = useClassSessionDetail(
+    selectedSessionId,
+    !hasInitialSessionInfo,
+  );
   const leadDetailQuery = useLeadDetailQuery(initialLeadId ?? "");
 
   useEffect(() => {
@@ -194,8 +210,26 @@ export function SupplementSessionAttendanceScreen({
   const createAttendance = useCreateSessionAttendance();
   const createTrialRegistration = useCreateTrialRegistrationMutation();
 
-  const people = useMemo(() => peopleQuery.data?.content ?? [], [peopleQuery.data]);
-  const leads = useMemo(() => leadsQuery.data?.content ?? [], [leadsQuery.data]);
+  const hasPersonSearch = Boolean(debouncedPersonSearch.trim());
+  const shouldFetchPeople =
+    canReadPeople &&
+    picker === "person" &&
+    participantKind === "student" &&
+    hasPersonSearch;
+  const shouldFetchLeads =
+    canReadLeads &&
+    picker === "person" &&
+    participantKind === "lead" &&
+    hasPersonSearch;
+
+  const people = useMemo(
+    () => (hasPersonSearch ? (peopleQuery.data?.content ?? []) : []),
+    [hasPersonSearch, peopleQuery.data],
+  );
+  const leads = useMemo(
+    () => (hasPersonSearch ? (leadsQuery.data?.content ?? []) : []),
+    [hasPersonSearch, leadsQuery.data],
+  );
   const upcomingSessions = useMemo(
     () =>
       (calendarSessionsQuery.data ?? []).filter(
@@ -313,25 +347,29 @@ export function SupplementSessionAttendanceScreen({
 
   const sessionLabel = session
     ? session.course.name
-    : selectedCalendarSession
-      ? selectedCalendarSession.courseName
-      : classSessionId
-        ? "Buổi học đang chọn"
-        : "Chọn buổi học";
+    : initialCourseName
+      ? initialCourseName
+      : selectedCalendarSession
+        ? selectedCalendarSession.courseName
+        : classSessionId
+          ? "Buổi học đang chọn"
+          : "Chọn buổi học";
   const sessionDetail = session
     ? `${formatSessionDateLabel(session.sessionDate)} · ${session.startTime.slice(0, 5)} - ${session.endTime.slice(0, 5)}`
-    : selectedCalendarSession
-      ? `${formatSessionDateLabel(selectedCalendarSession.sessionDate)} · ${selectedCalendarSession.startTime.slice(0, 5)} - ${selectedCalendarSession.endTime.slice(0, 5)}`
-      : classSessionId
-        ? "Đang tải thông tin buổi học..."
-        : undefined;
+    : initialSessionDate && initialStartTime && initialEndTime
+      ? `${formatSessionDateLabel(initialSessionDate)} · ${initialStartTime.slice(0, 5)} - ${initialEndTime.slice(0, 5)}`
+      : selectedCalendarSession
+        ? `${formatSessionDateLabel(selectedCalendarSession.sessionDate)} · ${selectedCalendarSession.startTime.slice(0, 5)} - ${selectedCalendarSession.endTime.slice(0, 5)}`
+        : classSessionId
+          ? "Đang tải thông tin buổi học..."
+          : undefined;
 
   return (
     <>
-      {canReadPeople ? (
+      {shouldFetchPeople ? (
         <PeopleQueryBridge params={peopleParams} onState={setPeopleQuery} />
       ) : null}
-      {canReadLeads ? (
+      {shouldFetchLeads ? (
         <LeadsQueryBridge params={leadsParams} onState={setLeadsQuery} />
       ) : null}
       <StackScreenLayout
@@ -585,6 +623,7 @@ export function SupplementSessionAttendanceScreen({
               : selectedTarget?.personId
           }
           searchable
+          searchAutoFocus
           searchPlaceholder={
             participantKind === "lead"
               ? "Tìm tên hoặc số điện thoại..."
@@ -593,9 +632,27 @@ export function SupplementSessionAttendanceScreen({
           searchValue={personSearch}
           onSearchChange={setPersonSearch}
           loading={
-            participantKind === "lead"
+            hasPersonSearch &&
+            (participantKind === "lead"
               ? leadsQuery.isFetching
-              : peopleQuery.isFetching
+              : peopleQuery.isFetching)
+          }
+          emptyContent={
+            !hasPersonSearch ? (
+              <View style={styles.searchEmptyState}>
+                <SvgXml xml={studentSearchSvg} width={140} height={140} />
+                <ThemedText type="subtitle" style={styles.searchEmptyTitle}>
+                  {participantKind === "lead"
+                    ? "Tìm kiếm học viên ghi danh"
+                    : "Tìm kiếm học viên"}
+                </ThemedText>
+                <ThemedText type="bodySmall" style={styles.searchEmptyDescription}>
+                  {participantKind === "lead"
+                    ? "Nhập tên hoặc số điện thoại vào ô tìm kiếm\nđể tìm và chọn học viên cần bổ sung."
+                    : "Nhập tên hoặc mã học viên vào ô tìm kiếm\nđể tìm và chọn học viên cần bổ sung."}
+                </ThemedText>
+              </View>
+            ) : undefined
           }
           onSelect={(valueId) => {
             if (participantKind === "lead") {
@@ -835,6 +892,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.light.divider,
     backgroundColor: Colors.light.surface,
+  },
+  searchEmptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 32,
+    paddingHorizontal: 24,
+    gap: 8,
+  },
+  searchEmptyTitle: {
+    color: Colors.light.text,
+    fontWeight: "700",
+    marginTop: 4,
+    textAlign: "center",
+  },
+  searchEmptyDescription: {
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+    lineHeight: 20,
   },
   pressed: { opacity: 0.75 },
 });

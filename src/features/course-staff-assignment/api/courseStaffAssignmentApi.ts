@@ -1,6 +1,7 @@
 import { javaApi } from '@/infrastructure/http/httpClient';
 
 import type {
+  CourseStaffAssignmentBatchCreateRequest,
   CourseStaffAssignmentCreateRequest,
   CourseStaffAssignmentListParams,
   CourseStaffAssignmentListResponse,
@@ -28,6 +29,17 @@ export const courseStaffAssignmentApi = {
   ): Promise<CourseStaffAssignmentResponse> {
     const response = await javaApi.post<CourseStaffAssignmentResponse>(
       '/course-staff-assignments',
+      request,
+      { signal: options?.signal },
+    );
+    return response.data;
+  },
+  async createBatch(
+    request: CourseStaffAssignmentBatchCreateRequest,
+    options?: { signal?: AbortSignal },
+  ): Promise<CourseStaffAssignmentResponse[]> {
+    const response = await javaApi.post<CourseStaffAssignmentResponse[]>(
+      '/course-staff-assignments/batch',
       request,
       { signal: options?.signal },
     );

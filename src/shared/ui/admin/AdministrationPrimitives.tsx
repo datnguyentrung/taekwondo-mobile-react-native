@@ -87,12 +87,14 @@ export function AdminSearchField({
   placeholder = "Tìm kiếm",
   accessibilityLabel,
   clearButtonMode,
+  autoFocus,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
   accessibilityLabel?: string;
   clearButtonMode?: TextInputProps["clearButtonMode"];
+  autoFocus?: boolean;
 }) {
   return (
     <View style={styles.search}>
@@ -104,6 +106,7 @@ export function AdminSearchField({
         placeholder={placeholder}
         placeholderTextColor={Colors.light.textSecondary}
         clearButtonMode={clearButtonMode}
+        autoFocus={autoFocus}
         style={styles.searchInput}
         returnKeyType="search"
       />
@@ -524,6 +527,8 @@ export function AdminPickerSheet({
   searchPlaceholder,
   searchValue,
   onSearchChange,
+  searchAutoFocus,
+  emptyContent,
   loading,
   presentation,
 }: {
@@ -537,6 +542,8 @@ export function AdminPickerSheet({
   searchPlaceholder?: string;
   searchValue?: string;
   onSearchChange?: (text: string) => void;
+  searchAutoFocus?: boolean;
+  emptyContent?: ReactNode;
   loading?: boolean;
   presentation?: "modal" | "inline";
 }) {
@@ -581,6 +588,7 @@ export function AdminPickerSheet({
               value={currentSearch}
               onChangeText={handleSearchChange}
               placeholder={searchPlaceholder ?? "Tìm kiếm..."}
+              autoFocus={searchAutoFocus && visible}
             />
           </View>
         ) : null}
@@ -588,7 +596,7 @@ export function AdminPickerSheet({
         {loading ? (
           <AdminLoadingState />
         ) : displayOptions.length === 0 ? (
-          <AdminEmptyState message="Không tìm thấy kết quả" />
+          emptyContent ?? <AdminEmptyState message="Không tìm thấy kết quả" />
         ) : (
           displayOptions.map((option) => (
             <AdminListRow

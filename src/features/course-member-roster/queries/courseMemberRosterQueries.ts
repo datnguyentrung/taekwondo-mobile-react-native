@@ -10,6 +10,7 @@ import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPer
 
 import { courseStaffAssignmentApi } from "@/features/course-staff-assignment/api/courseStaffAssignmentApi";
 import type {
+  CourseStaffAssignmentBatchCreateRequest,
   CourseStaffAssignmentCreateRequest,
   CourseStaffAssignmentSimpleResponse,
 } from "@/features/course-staff-assignment/api/course-staff-assignment.dto";
@@ -102,6 +103,25 @@ export function useCreateCourseStaffAssignment(courseId: string) {
       request: CourseStaffAssignmentCreateRequest;
       signal?: AbortSignal;
     }) => courseStaffAssignmentApi.create(request, { signal }),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateEntity(queryClient, courseMemberRosterKeys.all),
+        invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
+      ]);
+    },
+  });
+}
+
+export function useCreateCourseStaffAssignmentsBatch(courseId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      request,
+      signal,
+    }: {
+      request: CourseStaffAssignmentBatchCreateRequest;
+      signal?: AbortSignal;
+    }) => courseStaffAssignmentApi.createBatch(request, { signal }),
     onSuccess: async () => {
       await Promise.all([
         invalidateEntity(queryClient, courseMemberRosterKeys.all),

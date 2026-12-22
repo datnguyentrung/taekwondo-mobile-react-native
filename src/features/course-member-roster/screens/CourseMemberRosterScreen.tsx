@@ -1,16 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "expo-router";
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   View,
 } from "react-native";
-import { Plus } from "reicon-react-native";
 import { RosterListSkeleton } from "../components/RosterSkeletons";
 
 import { Permission, useCan } from "@/features/authorization";
-import { useCourseDetail } from "@/features/course/queries/courseCatalogQueries";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infiniteList.config";
 import { useShortListPrefetch } from "@/infrastructure/query/useShortListPrefetch";
@@ -22,7 +20,6 @@ import {
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { UserAvatar } from "@/shared/ui/UserAvatar";
 import { CourseStudentsScreen } from "./CourseStudentsScreen";
-import { AppIcon } from "@/shared/ui/AppIcon";
 import {
   PrimaryActionButton,
   SurfaceCard,
@@ -30,7 +27,6 @@ import {
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { Colors, effects, radii, Spacing } from "@/theme";
 
-import { StaffAssignmentSheet } from "../components/StaffAssignmentSheet";
 import {
   courseMemberConfig,
   type CourseMemberKind,
@@ -105,24 +101,19 @@ export function CourseMemberRosterScreen(props: Props) {
 }
 
 function CourseStaffRosterScreen({ courseId, memberKind }: { courseId: string; memberKind: Exclude<CourseMemberKind, 'students'> }) {
+  const router = useRouter();
   const config = courseMemberConfig[memberKind];
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [sheetVisible, setSheetVisible] = useState(false);
   const canAddStaff = useCan(Permission.COURSE_STAFF_ASSIGNMENT_CREATE);
   const canAdd = canAddStaff;
   const roster = useCourseStaffRoster(courseId, memberKind, search);
-  const course = useCourseDetail(sheetVisible ? courseId : undefined);
 
   useEffect(() => {
     const timeout = setTimeout(() => setSearch(searchInput.trim()), 350);
     return () => clearTimeout(timeout);
   }, [searchInput]);
 
-  const schedules = useMemo(
-    () => course.data?.courseSchedules ?? [],
-    [course.data],
-  );
   const isInitialLoading = roster.isInitialLoading;
   const isFiltered = search.length > 0;
   const shortListPrefetch = useShortListPrefetch({
@@ -171,7 +162,12 @@ function CourseStaffRosterScreen({ courseId, memberKind }: { courseId: string; m
               {canAdd ? (
                 <AdminAddIconButton
                   accessibilityLabel={`Thêm ${config.title.toLowerCase()}`}
-                  onPress={() => setSheetVisible(true)}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/courses/[courseId]/members/[memberKind]/assign",
+                      params: { courseId, memberKind },
+                    })
+                  }
                 />
               ) : null}
             </View>
@@ -216,13 +212,6 @@ function CourseStaffRosterScreen({ courseId, memberKind }: { courseId: string; m
             onRetry={() => void roster.retryNextPage()}
           />
         }
-      />
-      <StaffAssignmentSheet
-        visible={sheetVisible}
-        courseId={courseId}
-        memberKind={memberKind}
-        schedules={schedules}
-        onClose={() => setSheetVisible(false)}
       />
     </StackScreenLayout>
   );

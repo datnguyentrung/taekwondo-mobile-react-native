@@ -101,34 +101,34 @@ export function SessionDetailSheet({
           },
         ]
       : []),
-    ...(canRequestLeave
-      ? [
-          {
-            key: "request-leave",
-            label: "Xin nghỉ phép",
-            requiresNetwork: true,
-            disabled: isReadOnly,
-            variant: isLeaveExpired ? ("ghost" as const) : ("primary" as const),
-            flex: 1,
-            style: isLeaveExpired
-              ? {
-                  minWidth: 100,
-                  backgroundColor: Colors.light.backgroundSelected,
-                  borderWidth: 0,
-                }
-              : { minWidth: 100 },
-            textStyle: isLeaveExpired ? { color: Colors.light.textSecondary } : undefined,
-            onPress: () => {
-              if (isLeaveExpired) {
-                onExpiredLeavePress?.(session);
-                return;
-              }
-              onRequestLeave?.(session);
-              closeAfterNavigation();
-            },
-          },
-        ]
-      : []),
+    // ...(canRequestLeave
+    //   ? [
+    //       {
+    //         key: "request-leave",
+    //         label: "Xin nghỉ phép",
+    //         requiresNetwork: true,
+    //         disabled: isReadOnly,
+    //         variant: isLeaveExpired ? ("ghost" as const) : ("primary" as const),
+    //         flex: 1,
+    //         style: isLeaveExpired
+    //           ? {
+    //               minWidth: 100,
+    //               backgroundColor: Colors.light.backgroundSelected,
+    //               borderWidth: 0,
+    //             }
+    //           : { minWidth: 100 },
+    //         textStyle: isLeaveExpired ? { color: Colors.light.textSecondary } : undefined,
+    //         onPress: () => {
+    //           if (isLeaveExpired) {
+    //             onExpiredLeavePress?.(session);
+    //             return;
+    //           }
+    //           onRequestLeave?.(session);
+    //           closeAfterNavigation();
+    //         },
+    //       },
+    //     ]
+    //   : []),
     ...(canNotify && onNotify
       ? [
           {

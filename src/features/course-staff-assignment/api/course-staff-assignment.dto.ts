@@ -16,6 +16,16 @@ export interface CourseStaffAssignmentCreateRequest {
   note: string | null;
 }
 
+export interface CourseStaffAssignmentBatchCreateRequest {
+  staffPersonId: string;
+  courseScheduleIds: string[];
+  assignmentType: AssignmentType;
+  startDate: string;
+  endDate: string | null;
+  assignmentStatus: CourseStaffAssignmentStatus;
+  note: string | null;
+}
+
 export type CourseStaffAssignmentUpdateRequest = CourseStaffAssignmentCreateRequest;
 
 export interface CourseStaffAssignmentResponse {
