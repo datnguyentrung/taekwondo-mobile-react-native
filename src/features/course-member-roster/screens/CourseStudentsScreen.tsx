@@ -128,17 +128,21 @@ export function CourseStudentsScreen({ courseId }: { courseId: string }) {
               onPress={() => announceSelection.toggle(person)}
             >
               <AdminListRow
-                leading={<UserAvatar name={person.fullName} imageUrl={person.faceImagePath} size={48} />}
+                leading={<UserAvatar name={person.fullName} imageUrl={person.faceImagePath} gender={person.gender} size={48} />}
                 title={person.fullName}
                 subtitle={person.personCode ?? undefined}
               />
             </AnnouncementSelectableRow>
           ) : (
             <AdminListRow
-              leading={<UserAvatar name={person.fullName} imageUrl={person.faceImagePath} size={48} />}
+              leading={<UserAvatar name={person.fullName} imageUrl={person.faceImagePath} gender={person.gender} size={48} />}
               title={person.fullName}
               subtitle={person.personCode ?? undefined}
-              onPress={() => void handleStudentPress(person)}
+              onPress={() =>
+                router.push(
+                  `/students/${person.personId}?title=${encodeURIComponent(person.fullName)}` as any,
+                )
+              }
             />
           )
         }

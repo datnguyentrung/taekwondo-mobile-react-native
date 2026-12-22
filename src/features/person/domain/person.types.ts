@@ -33,6 +33,7 @@ export interface PersonSimpleResponse {
 export interface PersonBriefResponse {
   personId: string;
   fullName: string;
+  gender?: boolean | null;
   personCode: string | null;
   currentBelt: Belt | null;
   status: PersonStatus | null;

@@ -101,12 +101,10 @@ export function CourseDetailContent({
             </View>
             <View>
               <ThemedText type="bodySmall" style={styles.blackTextBold}>
-                Huấn luyện viên ({course.coachCount})
+                Huấn luyện viên
               </ThemedText>
               <ThemedText type="caption" style={styles.secondaryText}>
-                {course.coachCount > 0
-                  ? `${course.coachCount} huấn luyện viên phụ trách`
-                  : "Chưa phân công huấn luyện viên"}
+                Xem danh sách huấn luyện viên
               </ThemedText>
             </View>
           </View>
@@ -133,12 +131,10 @@ export function CourseDetailContent({
             </View>
             <View>
               <ThemedText type="bodySmall" style={styles.blackTextBold}>
-                Trợ giảng ({course.assistantCount})
+                Trợ giảng
               </ThemedText>
               <ThemedText type="caption" style={styles.secondaryText}>
-                {course.assistantCount > 0
-                  ? `${course.assistantCount} trợ giảng phụ trách`
-                  : "Chưa phân công trợ giảng"}
+                Xem danh sách trợ giảng
               </ThemedText>
             </View>
           </View>

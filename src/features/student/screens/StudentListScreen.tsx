@@ -6,6 +6,7 @@ import {
   AnnouncementSelectionBar,
   usePersonAnnouncementSelection,
 } from "@/features/announcement";
+import { PersonListItem } from "@/features/person/components/PersonListItem";
 import { PersonListView } from "@/features/person/components/PersonListView";
 import type {
   Belt,
@@ -15,12 +16,11 @@ import {
   ALL_BELTS,
   BeltLabel,
 } from "@/features/person/constants/person.constants";
-import { useInfiniteStudents } from "@/features/person/queries/personQueries";
-import { StudentListItem } from "@/features/student/components/StudentListItem";
 import {
-  STUDENT_TABS,
-  type StudentListTab,
-} from "@/features/student/utils/studentListViewModel";
+  useCoaches,
+  useInfiniteStudents,
+} from "@/features/person/queries/personQueries";
+import { StudentListItem } from "@/features/student/components/StudentListItem";
 import { useShortListPrefetch } from "@/infrastructure/query/useShortListPrefetch";
 import { useDebounce } from "@/shared/hooks/useDebounce";
 import {
@@ -34,33 +34,47 @@ export type StudentMultiFilterState = {
   belts: readonly Belt[];
 };
 
-const emptyStudentFilters: StudentMultiFilterState = {
+const PERSON_GROUP_TABS = [
+  { value: "student", label: "Học viên" },
+  { value: "coach", label: "HLV" },
+] as const;
+
+export type PersonListGroupTab = (typeof PERSON_GROUP_TABS)[number]["value"];
+
+const emptyPersonFilters: StudentMultiFilterState = {
   statuses: [],
   genders: [],
   belts: [],
 };
 
-export function StudentListScreen() {
+const defaultPersonFilters: StudentMultiFilterState = {
+  statuses: ["ACTIVE"],
+  genders: [],
+  belts: [],
+};
+
+export function StudentListScreen({
+  initialTab = "student",
+}: {
+  initialTab?: PersonListGroupTab;
+} = {}) {
   const router = useRouter();
   const announceSelection = usePersonAnnouncementSelection("student-list");
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeTab, setActiveTab] = useState<StudentListTab>("learning");
+  const [activeTab, setActiveTab] = useState<PersonListGroupTab>(initialTab);
+  const isStudentTab = activeTab === "student";
 
   const [filters, setFilters] =
-    useState<StudentMultiFilterState>(emptyStudentFilters);
+    useState<StudentMultiFilterState>(defaultPersonFilters);
   const [draftFilters, setDraftFilters] =
-    useState<StudentMultiFilterState>(emptyStudentFilters);
+    useState<StudentMultiFilterState>(defaultPersonFilters);
 
   const appliedCount =
     filters.statuses.length + filters.genders.length + filters.belts.length;
 
-  const queryStatus: PersonStatus | undefined = useMemo(() => {
-    if (filters.statuses.length === 1) return filters.statuses[0];
-    if (activeTab === "learning") return "ACTIVE";
-    if (activeTab === "paused") return "INACTIVE";
-    return undefined;
-  }, [activeTab, filters.statuses]);
+  const queryStatus: PersonStatus | undefined =
+    filters.statuses.length === 1 ? filters.statuses[0] : undefined;
 
   const queryGender =
     filters.genders.length === 1 ? filters.genders[0] === "true" : undefined;
@@ -75,10 +89,19 @@ export function StudentListScreen() {
     currentBelt: queryBelt,
   });
 
-  const rawStudents = studentsQuery.items;
+  const coachesQuery = useCoaches({
+    search: trimmedSearch || undefined,
+    status: queryStatus,
+    gender: queryGender,
+    currentBelt: queryBelt,
+  });
 
-  const visibleStudents = useMemo(() => {
-    let list = rawStudents;
+  const rawItems = isStudentTab
+    ? studentsQuery.items
+    : (coachesQuery.data?.content ?? []);
+
+  const visibleItems = useMemo(() => {
+    let list = rawItems;
 
     if (trimmedSearch) {
       const q = trimmedSearch.toLowerCase();
@@ -89,13 +112,7 @@ export function StudentListScreen() {
       );
     }
 
-    if (filters.statuses.length === 0) {
-      if (activeTab === "learning") {
-        list = list.filter((s) => s.status === "ACTIVE");
-      } else if (activeTab === "paused") {
-        list = list.filter((s) => s.status !== "ACTIVE");
-      }
-    } else if (filters.statuses.length > 1) {
+    if (filters.statuses.length > 1) {
       list = list.filter((s) => filters.statuses.includes(s.status));
     }
 
@@ -109,17 +126,23 @@ export function StudentListScreen() {
     }
 
     return list;
-  }, [rawStudents, activeTab, filters, trimmedSearch]);
+  }, [rawItems, filters, trimmedSearch]);
 
   const filterGroups: readonly MultiSelectFilterGroup[] = [
     {
       key: "statuses",
       title: "Trạng thái",
-      options: [
-        { value: "ACTIVE", label: "Đang học" },
-        { value: "INACTIVE", label: "Bảo lưu" },
-        { value: "SUSPENDED", label: "Tạm ngưng" },
-      ],
+      options: isStudentTab
+        ? [
+            { value: "ACTIVE", label: "Đang học" },
+            { value: "INACTIVE", label: "Bảo lưu" },
+            { value: "SUSPENDED", label: "Tạm ngưng" },
+          ]
+        : [
+            { value: "ACTIVE", label: "Đang hoạt động" },
+            { value: "INACTIVE", label: "Tạm dừng" },
+            { value: "SUSPENDED", label: "Đình chỉ" },
+          ],
       selectedValues: draftFilters.statuses,
       onToggle: (val) =>
         setDraftFilters((prev) => ({
@@ -183,48 +206,93 @@ export function StudentListScreen() {
 
   const shortListPrefetch = useShortListPrefetch({
     identity: JSON.stringify({
+      activeTab,
       trimmedSearch,
       queryStatus,
       queryGender,
       queryBelt,
     }),
-    hasNextPage: Boolean(studentsQuery.hasNextPage),
-    isFetchingNextPage: studentsQuery.isFetchingNextPage,
+    hasNextPage: isStudentTab ? Boolean(studentsQuery.hasNextPage) : false,
+    isFetchingNextPage: isStudentTab ? studentsQuery.isFetchingNextPage : false,
     loadNextPage: studentsQuery.loadNextPage,
   });
 
+  const handleChangeTab = (nextTab: PersonListGroupTab) => {
+    if (nextTab === activeTab) return;
+    if (announceSelection.selecting) {
+      announceSelection.cancel();
+    }
+    setActiveTab(nextTab);
+  };
+
   return (
     <PersonListView
-      kind="student"
-      title="Học viên"
-      items={visibleStudents}
+      kind={activeTab}
+      title="Học viên & HLV"
+      items={visibleItems}
       activeTab={activeTab}
-      tabs={STUDENT_TABS}
-      onChangeTab={setActiveTab}
+      tabs={PERSON_GROUP_TABS}
+      onChangeTab={handleChangeTab}
       searchQuery={searchQuery}
       onChangeSearchQuery={setSearchQuery}
-      searchPlaceholder="Tìm theo họ tên, mã, SĐT..."
-      searchAccessibilityLabel="Tìm kiếm học viên"
-      createAccessibilityLabel="Tạo học viên"
-      filterButtonTestID="student-list-filter-button"
-      filterAccessibilityLabel="Lọc danh sách học viên"
+      searchPlaceholder={
+        isStudentTab ? "Tìm theo họ tên, mã, SĐT..." : "Tìm theo họ tên, mã..."
+      }
+      searchAccessibilityLabel={
+        isStudentTab ? "Tìm kiếm học viên" : "Tìm kiếm huấn luyện viên"
+      }
+      createAccessibilityLabel={
+        isStudentTab ? "Tạo học viên" : "Tạo huấn luyện viên"
+      }
+      filterButtonTestID={
+        isStudentTab ? "student-list-filter-button" : "coach-list-filter-button"
+      }
+      filterAccessibilityLabel={
+        isStudentTab
+          ? "Lọc danh sách học viên"
+          : "Lọc danh sách huấn luyện viên"
+      }
       appliedFilterCount={appliedCount}
       filterGroups={filterGroups}
       onOpenFilter={() => setDraftFilters(filters)}
-      onResetFilters={() => setDraftFilters(emptyStudentFilters)}
+      onResetFilters={() => setDraftFilters(emptyPersonFilters)}
       onApplyFilters={() => setFilters(draftFilters)}
-      isInitialLoading={studentsQuery.isInitialLoading}
-      isRefreshing={studentsQuery.isRefreshing}
-      onRefresh={() => void studentsQuery.refreshFirstPage()}
-      isFetchingNextPage={studentsQuery.isFetchingNextPage}
-      isLoadMoreError={studentsQuery.isLoadMoreError}
-      onLoadMore={() => void studentsQuery.loadNextPage()}
-      onRetryNextPage={() => void studentsQuery.retryNextPage()}
+      isInitialLoading={
+        isStudentTab ? studentsQuery.isInitialLoading : coachesQuery.isLoading
+      }
+      isRefreshing={
+        isStudentTab ? studentsQuery.isRefreshing : coachesQuery.isRefetching
+      }
+      onRefresh={() =>
+        void (isStudentTab
+          ? studentsQuery.refreshFirstPage()
+          : coachesQuery.refetch())
+      }
+      isFetchingNextPage={isStudentTab ? studentsQuery.isFetchingNextPage : false}
+      isLoadMoreError={isStudentTab ? studentsQuery.isLoadMoreError : false}
+      onLoadMore={
+        isStudentTab ? () => void studentsQuery.loadNextPage() : undefined
+      }
+      onRetryNextPage={
+        isStudentTab ? () => void studentsQuery.retryNextPage() : undefined
+      }
       onListLayout={shortListPrefetch.onLayout}
       onListContentSizeChange={shortListPrefetch.onContentSizeChange}
-      emptyFilteredMessage="Không tìm thấy học viên phù hợp với bộ lọc."
-      emptyDefaultMessage="Chưa có học viên trong trạng thái này."
-      footerNoteText="Chọn học viên để xem hồ sơ, ví và khóa học."
+      emptyFilteredMessage={
+        isStudentTab
+          ? "Không tìm thấy học viên phù hợp với bộ lọc."
+          : "Không tìm thấy huấn luyện viên phù hợp với bộ lọc."
+      }
+      emptyDefaultMessage={
+        isStudentTab
+          ? "Chưa có học viên trong trạng thái này."
+          : "Chưa có huấn luyện viên trong trạng thái này."
+      }
+      footerNoteText={
+        isStudentTab
+          ? "Chọn học viên để xem hồ sơ, ví và khóa học."
+          : "Chọn huấn luyện viên để xem thông tin chi tiết."
+      }
       extraData={announceSelection.ids}
       floatingContent={
         announceSelection.canSelect ? (
@@ -232,8 +300,12 @@ export function StudentListScreen() {
             selecting={announceSelection.selecting}
             selectedCount={announceSelection.ids.length}
             maxTargets={announceSelection.maxTargets}
-            noun="học viên"
-            startLabel="Chọn nhiều học viên để gửi"
+            noun={isStudentTab ? "học viên" : "HLV"}
+            startLabel={
+              isStudentTab
+                ? "Chọn nhiều học viên để gửi"
+                : "Chọn nhiều HLV để gửi"
+            }
             onStart={announceSelection.start}
             onCancel={announceSelection.cancel}
             onSend={announceSelection.send}
@@ -241,25 +313,40 @@ export function StudentListScreen() {
           />
         ) : undefined
       }
-      onPressItem={(student) =>
+      onPressItem={(person) =>
         announceSelection.selecting
-          ? announceSelection.toggle(student)
-          : router.push(
-              `/students/${student.personId}?title=${encodeURIComponent(student.fullName)}` as any,
-            )
+          ? announceSelection.toggle(person)
+          : isStudentTab
+            ? router.push(
+                `/students/${person.personId}?title=${encodeURIComponent(person.fullName)}` as any,
+              )
+            : router.push(`/students/${person.personId}?personType=coach`)
       }
-      renderItem={(student, onPress) =>
-        announceSelection.selecting ? (
-          <AnnouncementSelectableRow
-            selected={announceSelection.ids.includes(student.personId)}
-            label={`Chọn học viên ${student.fullName}`}
-            onPress={onPress}
-          >
-            <StudentListItem student={student} onPress={onPress} />
-          </AnnouncementSelectableRow>
-        ) : (
-          <StudentListItem student={student} onPress={onPress} />
-        )
+      renderItem={
+        isStudentTab
+          ? (student, onPress) =>
+              announceSelection.selecting ? (
+                <AnnouncementSelectableRow
+                  selected={announceSelection.ids.includes(student.personId)}
+                  label={`Chọn học viên ${student.fullName}`}
+                  onPress={onPress}
+                >
+                  <StudentListItem student={student} onPress={onPress} />
+                </AnnouncementSelectableRow>
+              ) : (
+                <StudentListItem student={student} onPress={onPress} />
+              )
+          : announceSelection.selecting
+            ? (coach, onPress) => (
+                <AnnouncementSelectableRow
+                  selected={announceSelection.ids.includes(coach.personId)}
+                  label={`Chọn HLV ${coach.fullName}`}
+                  onPress={onPress}
+                >
+                  <PersonListItem person={coach} onPress={onPress} />
+                </AnnouncementSelectableRow>
+              )
+            : undefined
       }
     />
   );

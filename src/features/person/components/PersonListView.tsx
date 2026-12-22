@@ -12,7 +12,6 @@ import { InfoCircle, Tuning } from "reicon-react-native";
 import { PersonListSkeleton } from "./PersonSkeletons";
 
 import type { PersonResponse } from "@/features/person/api/person.dto";
-import { PersonCreateSheet } from "@/features/person/components/PersonCreateSheet";
 import { PersonListItem } from "@/features/person/components/PersonListItem";
 import { MOBILE_LIST_END_REACHED_THRESHOLD } from "@/infrastructure/query/infiniteList.config";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
@@ -24,7 +23,7 @@ import {
 } from "@/shared/ui/admin/AdministrationPrimitives";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
-import { SegmentedTabs } from "@/shared/ui/commerce/CommercePrimitives";
+import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { InfiniteListFooter } from "@/shared/ui/InfiniteListFooter";
 import {
   FilterSheetActions,
@@ -123,7 +122,6 @@ export function PersonListView<
   const router = useRouter();
   const canCreate = useCan(Permission.PERSON_CREATE);
   const [filterVisible, setFilterVisible] = useState(false);
-  const [createVisible, setCreateVisible] = useState(false);
 
   const handleOpenFilter = () => {
     onOpenFilter();
@@ -183,12 +181,15 @@ export function PersonListView<
           }
           showsVerticalScrollIndicator={false}
           style={styles.list}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            floatingContent ? styles.listContentWithFloating : null,
+          ]}
           ListHeaderComponent={
             <>
-              <SegmentedTabs
+              <SegmentedControl
+                options={tabs}
                 value={activeTab}
-                tabs={[...tabs]}
                 onChange={onChangeTab}
               />
               <View style={styles.searchRow}>
@@ -205,11 +206,7 @@ export function PersonListView<
                   <AdminAddIconButton
                     accessibilityLabel={createAccessibilityLabel}
                     onPress={() => {
-                      if (kind === "student") {
-                        router.push("/students/create?kind=student" as Href);
-                        return;
-                      }
-                      setCreateVisible(true);
+                      router.push(`/students/create?kind=${kind}` as Href);
                     }}
                   />
                 ) : null}
@@ -270,12 +267,6 @@ export function PersonListView<
       >
         <MultiSelectFilterContent groups={filterGroups} />
       </BottomSheetWindow>
-
-      <PersonCreateSheet
-        kind={kind}
-        visible={createVisible}
-        onClose={() => setCreateVisible(false)}
-      />
     </>
   );
 }
@@ -289,6 +280,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 32,
   },
+  listContentWithFloating: {
+    paddingBottom: 140,
+  },
   listGap: {
     height: 12,
   },
@@ -296,7 +290,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginTop: 20,
+    marginTop: 10,
     marginBottom: 20,
   },
   searchFieldWrap: {

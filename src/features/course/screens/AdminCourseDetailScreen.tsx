@@ -303,11 +303,6 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
                   }
                 : undefined
             }
-            onNotifyPress={
-              announcementScopes.length > 0
-                ? () => setIsScopeSheetOpen(true)
-                : undefined
-            }
             packageTitle="Gói học"
             packageAccessibilityLabel="Xem danh sách gói học"
             packageDisabled={!course}

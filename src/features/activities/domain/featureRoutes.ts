@@ -5,7 +5,7 @@ const routes: readonly [string, string][] = [
   ["/account/courses", "course-list"],
   ["/account/course-registration", "course-list"],
   ["/students", "student-list"],
-  ["/coaches", "coach-list"],
+  ["/coaches", "student-list"],
   ["/admin/roles", "role-permission-admin"],
   ["/admin/permissions", "role-permission-admin"],
   ["/admin/positions", "position-admin"],
@@ -26,9 +26,6 @@ const routes: readonly [string, string][] = [
   ["/marketing", "marketing-overview"],
 ];
 
-export function featureForPath(path: string, personType?: string): string | undefined {
-  if ((path === "/students" || path.startsWith("/students/")) && personType === "coach") {
-    return "coach-list";
-  }
+export function featureForPath(path: string, _personType?: string): string | undefined {
   return routes.find(([prefix]) => path === prefix || path.startsWith(`${prefix}/`))?.[1];
 }

@@ -1,3 +1,4 @@
+import type { BranchSimpleResponse } from '@/features/branch/api/branch.dto';
 import type { CourseResponse, CourseSimpleResponse } from '@/features/course/api/course.dto';
 import type { PersonSimpleResponse } from '@/features/person/domain/person.types';
 import type { SessionStatus } from '../constants/class-session.constants';
@@ -124,6 +125,7 @@ export interface ClassSessionCalendarResponse {
   relatedSessionId?: string | null;
   classSessionId: string;
   courseId: string;
+  branch?: BranchSimpleResponse | null;
   courseName: string;
   sessionDate: string;
   startTime: string;

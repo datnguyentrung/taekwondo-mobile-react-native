@@ -277,7 +277,7 @@ export function BottomSheetWindow({
     <Animated.View
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityViewIsModal
-      style={[styles.sheet, !scrollable && { paddingBottom: SHEET_BOTTOM_PADDING }, sheetSizingStyle, sheetStyle]}
+      style={[styles.sheet, sheetSizingStyle, sheetStyle]}
       onLayout={(event) => {
         sheetHeight.set(event.nativeEvent.layout.height);
       }}
@@ -333,7 +333,6 @@ export function BottomSheetWindow({
           style={[
             styles.body,
             contentPaddingHorizontal ? styles.contentPaddingHorizontal : null,
-            footer ? styles.scrollContentWithFooter : null,
             contentContainerStyle,
           ]}
         >

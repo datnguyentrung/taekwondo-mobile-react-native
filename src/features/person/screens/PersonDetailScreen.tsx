@@ -50,9 +50,11 @@ import { useWalletByPerson } from "@/features/wallet/queries/walletQueries";
 import { prepareAvatarImage } from "@/features/person/utils/prepareAvatarImage";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import { useIsReadOnly } from "@/infrastructure/query/connectivity";
-import { PersonCreateSheet } from "@/features/person/components/PersonCreateSheet";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { useDynamicDetailTitle } from "@/routes/navigation/utils/screenTitle";
+import {
+  PersonDetailHeroCard,
+  PersonDetailTrainingCard,
+} from "@/features/person/components/PersonDetailSections";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
@@ -74,7 +76,6 @@ import {
   typography,
 } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
-import { StudentProfileSummaryCard } from "@/features/student/components/StudentProfileSummaryCard";
 
 const cardWallet2Image = require("../../../../assets/images/card_wallet_2.png");
 
@@ -93,7 +94,6 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
   const isReadOnly = useIsReadOnly();
   const toast = useToast();
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [editVisible, setEditVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [avatarSheetVisible, setAvatarSheetVisible] = useState(false);
   const [avatarPreviewVisible, setAvatarPreviewVisible] = useState(false);
@@ -118,6 +118,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
       personCode:
         person.personCode || person.personId.substring(0, 8).toUpperCase(),
       fullName: person.fullName,
+      gender: person.gender,
       birthDate: person.birthDate,
       beltLabel:
         BeltLabel[person.currentBelt] || person.currentBelt || "Chưa có đai",
@@ -145,7 +146,13 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
     enabled: announcementTargets.length > 0,
   });
 
-  const title = useDynamicDetailTitle(student, { fallback: "Học viên" });
+  const resolvedKind = person?.position?.code
+    ? person.position.code.toUpperCase() === "STUDENT"
+      ? "student"
+      : "coach"
+    : personType;
+  const title =
+    resolvedKind === "coach" ? "Chi tiết huấn luyện viên" : "Chi tiết học viên";
   const activeStudentId = student?.personId || studentCode || "";
   const avatarUrl = optimisticAvatarUri ?? person?.faceImagePath;
 
@@ -312,7 +319,10 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
                       requiresNetwork: true,
                       disabled: isReadOnly,
                       variant: "outline" as const,
-                      onPress: () => setEditVisible(true),
+                      onPress: () =>
+                        router.push(
+                          asHref(`/students/${activeStudentId}/edit`),
+                        ),
                     },
                   ]
                 : []),
@@ -367,9 +377,10 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
       }
     >
       <View style={styles.content}>
-        {student ? (
-          <StudentProfileSummaryCard
-            student={student}
+        {person ? (
+          <PersonDetailHeroCard
+            person={person}
+            resolvedKind={resolvedKind}
             avatarUrl={avatarUrl}
             onAvatarPress={
               canUpdate && !isReadOnly
@@ -424,6 +435,10 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
           </ImageBackground>
         ) : null}
 
+        {person ? (
+          <PersonDetailTrainingCard person={person} />
+        ) : null}
+
         <NavigationMenu>
           <NavigationMenuItem
             icon={<DocText />}
@@ -455,17 +470,6 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
             />
           ) : null}
         </NavigationMenu>
-        <PersonCreateSheet
-        kind={
-          person?.position?.code?.toUpperCase() === "STUDENT"
-            ? "student"
-            : "coach"
-        }
-        mode="edit"
-        person={person}
-        visible={editVisible}
-        onClose={() => setEditVisible(false)}
-      />
       <ConfirmationDialog requiresNetwork
           visible={confirmDelete}
           title="Xóa học viên"
@@ -597,9 +601,9 @@ function AvatarSheetOption({
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 128,
-    gap: 20,
+    paddingTop: 12,
+    paddingBottom: 140,
+    gap: 16,
   },
   center: {
     justifyContent: "center",

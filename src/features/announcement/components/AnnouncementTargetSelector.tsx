@@ -1,9 +1,14 @@
+import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Lock } from "reicon-react-native";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
+import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { AdminChip, adminStyles } from "@/shared/ui/admin/AdministrationPrimitives";
+import {
+  AdminListRow,
+  AdminPickerField,
+} from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors, radii } from "@/theme";
 
 import type { AnnouncementTargetType } from "../api/announcement.dto";
@@ -20,7 +25,7 @@ type AnnouncementTargetSelectorProps = {
   onRemove: (target: AnnouncementSelectedTarget) => void;
 };
 
-/** Scope chip grid + the currently selected target rows. */
+/** Scope picker row + the currently selected target rows. */
 export function AnnouncementTargetSelector({
   types,
   activeType,
@@ -30,22 +35,17 @@ export function AnnouncementTargetSelector({
   onOpenPicker,
   onRemove,
 }: AnnouncementTargetSelectorProps) {
+  const [scopeSheetOpen, setScopeSheetOpen] = useState(false);
+
   return (
     <View style={styles.wrap}>
       {locked ? null : (
-        <View style={adminStyles.chips}>
-          {types.map((type) => (
-            <AdminChip
-              key={type}
-              label={TARGET_TYPE_LABELS[type]}
-              selected={activeType === type}
-              onPress={() => {
-                onSelectType(type);
-                if (type !== "TENANT") onOpenPicker(type);
-              }}
-            />
-          ))}
-        </View>
+        <AdminPickerField
+          label="Phạm vi gửi"
+          valueLabel={activeType ? TARGET_TYPE_LABELS[activeType] : ""}
+          placeholder="Chọn phạm vi gửi"
+          onPress={() => setScopeSheetOpen(true)}
+        />
       )}
 
       {targets.length > 0 ? (
@@ -99,6 +99,32 @@ export function AnnouncementTargetSelector({
           Chưa chọn phạm vi gửi.
         </ThemedText>
       )}
+
+      <BottomSheetWindow
+        visible={scopeSheetOpen}
+        title="Chọn phạm vi gửi"
+        onClose={() => setScopeSheetOpen(false)}
+      >
+        <View style={styles.scopeList}>
+          {types.map((type) => {
+            const selected = activeType === type;
+            return (
+              <AdminListRow
+                key={type}
+                title={TARGET_TYPE_LABELS[type]}
+                selected={selected}
+                onPress={() => {
+                  onSelectType(type);
+                  if (type !== "TENANT") {
+                    onOpenPicker(type);
+                  }
+                  setScopeSheetOpen(false);
+                }}
+              />
+            );
+          })}
+        </View>
+      </BottomSheetWindow>
     </View>
   );
 }
@@ -106,6 +132,7 @@ export function AnnouncementTargetSelector({
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
   list: { gap: 8 },
+  scopeList: { gap: 8, paddingTop: 8, paddingBottom: 16 },
   row: {
     minHeight: 56,
     flexDirection: "row",

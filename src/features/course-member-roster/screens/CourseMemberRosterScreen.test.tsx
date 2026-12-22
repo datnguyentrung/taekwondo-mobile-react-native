@@ -149,7 +149,7 @@ describe("CourseMemberRosterScreen", () => {
   it("renders the shared list hierarchy while retaining schedule assignments", async () => {
     const view = await render(<CourseMemberRosterScreen courseId="course-1" memberKind="coaches" />);
 
-    expect(view.getByText("Danh sách huấn luyện viên")).toBeTruthy();
+    expect(view.queryByText("Danh sách huấn luyện viên")).toBeNull();
     expect(view.getByText("Nguyễn Văn An")).toBeTruthy();
     expect(view.getByText("HLV chính")).toBeTruthy();
     expect(view.getByTestId("roster-avatar").props.accessibilityLabel).toBe("https://example.com/coach.png");

@@ -74,11 +74,10 @@ export default function StackScreenLayout({
   const refreshing = controlledRefreshing ?? false;
   const onRefresh = useCallback(async () => {
     if (needsRecovery()) {
-      await Promise.all([
-        connectionRecovery.trigger("pull-to-refresh"),
-        Promise.resolve(customOnRefresh?.()),
-      ]);
-      return;
+      const recovered = await connectionRecovery.trigger("pull-to-refresh");
+      if (recovered) {
+        return;
+      }
     }
     await customOnRefresh?.();
   }, [customOnRefresh]);

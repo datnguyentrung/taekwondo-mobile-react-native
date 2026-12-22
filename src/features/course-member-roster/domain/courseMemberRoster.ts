@@ -1,3 +1,4 @@
+import type { BranchSimpleResponse } from "@/features/branch/api/branch.dto";
 import type { CourseScheduleSimpleResponse } from "@/features/course/api/course.dto";
 import type { CourseStaffAssignmentSimpleResponse } from "@/features/course-staff-assignment/api/course-staff-assignment.dto";
 import type { AssignmentType } from "@/features/course-staff-assignment/constants/course-staff-assignment.constants";
@@ -47,6 +48,7 @@ export type RosterAssignment = {
   roleLabel?: string;
   startDate: string;
   endDate: string | null;
+  branch?: BranchSimpleResponse | null;
 };
 
 export type RosterMember = {
@@ -81,6 +83,7 @@ export function groupStaffAssignments(
       roleLabel: AssignmentTypeLabel[assignment.assignmentType],
       startDate: assignment.startDate,
       endDate: assignment.endDate,
+      branch: assignment.courseSchedule.branch,
     });
     grouped.set(person.personId, current);
   });

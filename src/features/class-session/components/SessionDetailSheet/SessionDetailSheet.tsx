@@ -23,6 +23,10 @@ export interface SessionDetailSheetProps {
   onNotify?: (session: ClassSessionCalendarResponse) => void;
   /** Show the "Gửi thông báo" action. Host decides from announcement access. */
   canNotify?: boolean;
+  /** Optional custom footer to replace the default session actions. */
+  customFooter?: React.ReactNode;
+  /** Optional end date for multi-day/recurring schedules (`null` = open-ended). */
+  endDate?: string | null;
 }
 
 function formatDateDisplay(dateStr?: string): string {
@@ -56,15 +60,22 @@ export function SessionDetailSheet({
   onViewDetail,
   onNotify,
   canNotify = false,
+  customFooter,
+  endDate,
   isReadOnly = false,
 }: SessionDetailSheetProps & { isReadOnly?: boolean }) {
   if (!session) return null;
 
   const dateFormatted = formatDateDisplay(session.sessionDate);
   const startFull = `${formatTimeDisplay(session.startTime)} ${dateFormatted}`;
-  const endFull = `${formatTimeDisplay(session.endTime)} ${dateFormatted}`;
+  const endFull =
+    endDate === null
+      ? "Chưa có"
+      : endDate
+        ? `${formatTimeDisplay(session.endTime)} ${formatDateDisplay(endDate)}`.trim()
+        : `${formatTimeDisplay(session.endTime)} ${dateFormatted}`;
   const coachName = session.primaryCoach?.fullName
-    ? `HLV ${session.primaryCoach.fullName}`
+    ? `${session.primaryCoach.fullName}`
     : "Chưa phân công";
 
   const isLeaveExpired = isLeaveRequestExpired(session.sessionDate);
@@ -163,11 +174,13 @@ export function SessionDetailSheet({
       contentPaddingHorizontal={false}
       onClose={onClose}
       footer={
-        <FloatingActionBar
-          placement="sheet"
-          actions={actions}
-          contentStyle={{ flexWrap: "wrap" }}
-        />
+        customFooter ?? (
+          <FloatingActionBar
+            placement="sheet"
+            actions={actions}
+            contentStyle={{ flexWrap: "wrap" }}
+          />
+        )
       }
     >
       <View style={styles.content}>
@@ -206,15 +219,29 @@ export function SessionDetailSheet({
           </View>
         </View>
 
-        {/* Row: Phòng học / Địa điểm */}
-        <View style={styles.row}>
-          <ThemedText style={styles.label}>Phòng học</ThemedText>
-          <View style={styles.valueWrapper}>
-            <ThemedText style={styles.value}>
-              Sân tập Taekwondo Văn Quán
-            </ThemedText>
+        {/* Row: Cơ sở */}
+        {session.branch?.name ? (
+          <View style={styles.row}>
+            <ThemedText style={styles.label}>Cơ sở</ThemedText>
+            <View style={styles.valueWrapper}>
+              <ThemedText style={styles.value}>
+                {session.branch.name}
+              </ThemedText>
+            </View>
           </View>
-        </View>
+        ) : null}
+
+        {/* Row: Địa chỉ */}
+        {session.branch?.address ? (
+          <View style={styles.row}>
+            <ThemedText style={styles.label}>Địa chỉ</ThemedText>
+            <View style={styles.valueWrapper}>
+              <ThemedText style={styles.value}>
+                {session.branch.address}
+              </ThemedText>
+            </View>
+          </View>
+        ) : null}
 
         {/* Row: Giảng viên / HLV */}
         <View style={[styles.row, styles.lastRow]}>

@@ -31,7 +31,6 @@ import {
 } from "@/features/position/queries/positionQueries";
 import {
   AdminButton,
-  AdminChip,
   AdminEmptyState,
   AdminField,
   AdminListRow,
@@ -39,8 +38,10 @@ import {
   AdminAddIconButton,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import { FloatingActionBar } from "@/shared/ui/FloatingActionBar";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import { Colors, radii } from "@/theme";
@@ -79,6 +80,8 @@ export function PersonCreateSheet({
   const [form, setForm] = useState(() => initialForm(person));
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [positionSheetOpen, setPositionSheetOpen] = useState(false);
+  const [genderSheetOpen, setGenderSheetOpen] = useState(false);
+  const [beltSheetOpen, setBeltSheetOpen] = useState(false);
   const [positionSearch, setPositionSearch] = useState("");
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [quickPositionName, setQuickPositionName] = useState("");
@@ -238,6 +241,7 @@ export function PersonCreateSheet({
         birthDate: form.birthDate,
         email: form.email.trim() || null,
         nationalCode: form.nationalCode.trim() || null,
+        personCode: person.personCode,
         positionId: effectivePositionId,
         currentBelt: form.currentBelt,
         status: person.status,
@@ -290,29 +294,99 @@ export function PersonCreateSheet({
     }
   };
 
+  if (!visible) return null;
+
   return (
-    <BottomSheetWindow
-      visible={visible}
-      title={title}
-      // heightRatio={0.8}
-      onClose={onClose}
-      footer={
-        <AdminButton requiresNetwork
-          label={mode === "edit" ? "Lưu thay đổi" : "Tạo mới"}
-          loading={isSubmitting}
-          onPress={submit}
-        />
-      }
-      overlay={
-        <>
-          <BottomSheetWindow
-            presentation="inline"
-            visible={datePickerOpen}
-            title="Chọn ngày sinh"
-            scrollable={false}
-            onClose={() => setDatePickerOpen(false)}
-            footer={<AdminButton label="Xác nhận" onPress={confirmDate} />}
-          >
+    <>
+      <StackScreenLayout
+        title={title}
+        onBackPress={onClose}
+        keyboardAware
+        refreshEnabled={false}
+        contentContainerStyle={styles.screenContent}
+        floatingContent={
+          <FloatingActionBar
+            actions={[
+              {
+                label: mode === "edit" ? "Lưu thay đổi" : "Tạo mới",
+                variant: "primary",
+                requiresNetwork: true,
+                disabled: isSubmitting,
+                loading: isSubmitting,
+                onPress: submit,
+              },
+            ]}
+          />
+        }
+      >
+        <View style={styles.content}>
+          <AdminField
+            label="Họ và tên *"
+            value={form.fullName}
+            onChangeText={(fullName) =>
+              setForm((value) => ({ ...value, fullName }))
+            }
+            placeholder="Nhập họ và tên"
+          />
+          <AdminPickerField
+            label="Ngày sinh *"
+            valueLabel={formattedBirthDate}
+            placeholder="Chọn ngày sinh"
+            onPress={openDatePicker}
+          />
+          <AdminPickerField
+            label="Chức vụ *"
+            valueLabel={selectedPosition?.name ?? ""}
+            placeholder="Chọn chức vụ"
+            onPress={() => {
+              Keyboard.dismiss();
+              setPositionSheetOpen(true);
+            }}
+          />
+          <AdminField
+            label="Email"
+            value={form.email}
+            onChangeText={(email) => setForm((value) => ({ ...value, email }))}
+            placeholder="example@email.com"
+            keyboardType="email-address"
+          />
+          <AdminField
+            label="CCCD / CMND"
+            value={form.nationalCode}
+            onChangeText={(nationalCode) =>
+              setForm((value) => ({ ...value, nationalCode }))
+            }
+            placeholder="Nhập số giấy tờ"
+            keyboardType="numeric"
+          />
+          <AdminPickerField
+            label="Giới tính"
+            valueLabel={form.gender ? "Nam" : "Nữ"}
+            placeholder="Chọn giới tính"
+            onPress={() => {
+              Keyboard.dismiss();
+              setGenderSheetOpen(true);
+            }}
+          />
+          <AdminPickerField
+            label="Cấp đai"
+            valueLabel={BeltLabel[form.currentBelt]}
+            placeholder="Chọn cấp đai"
+            onPress={() => {
+              Keyboard.dismiss();
+              setBeltSheetOpen(true);
+            }}
+          />
+        </View>
+      </StackScreenLayout>
+
+      <BottomSheetWindow
+        visible={datePickerOpen}
+        title="Chọn ngày sinh"
+        scrollable={false}
+        onClose={() => setDatePickerOpen(false)}
+        footer={<AdminButton label="Xác nhận" onPress={confirmDate} />}
+      >
             <View style={styles.pickerRow}>
               <WheelColumn
                 label="Ngày"
@@ -344,7 +418,6 @@ export function PersonCreateSheet({
             </View>
           </BottomSheetWindow>
           <BottomSheetWindow
-            presentation="inline"
             visible={positionSheetOpen}
             title="Chọn chức vụ"
             onClose={() => setPositionSheetOpen(false)}
@@ -389,15 +462,6 @@ export function PersonCreateSheet({
                       title={pos.name}
                       subtitle={pos.code}
                       selected={selected}
-                      meta={
-                        selected ? (
-                          <AppIcon
-                            icon={<Check />}
-                            size={18}
-                            color={Colors.light.primary}
-                          />
-                        ) : undefined
-                      }
                       onPress={() => {
                         setForm((value) => ({
                           ...value,
@@ -411,90 +475,55 @@ export function PersonCreateSheet({
               )}
             </View>
           </BottomSheetWindow>
-        </>
-      }
-    >
-      <View style={styles.content}>
-        <AdminField
-          label="Họ và tên *"
-          value={form.fullName}
-          onChangeText={(fullName) =>
-            setForm((value) => ({ ...value, fullName }))
-          }
-          placeholder="Nhập họ và tên"
-        />
-        <AdminPickerField
-          label="Ngày sinh *"
-          valueLabel={formattedBirthDate}
-          placeholder="Chọn ngày sinh"
-          onPress={openDatePicker}
-        />
-        <AdminPickerField
-          label="Chức vụ *"
-          valueLabel={selectedPosition?.name ?? ""}
-          placeholder="Chọn chức vụ"
-          onPress={() => {
-            Keyboard.dismiss();
-            setPositionSheetOpen(true);
-          }}
-        />
-        <AdminField
-          label="Email"
-          value={form.email}
-          onChangeText={(email) => setForm((value) => ({ ...value, email }))}
-          placeholder="example@email.com"
-          keyboardType="email-address"
-        />
-        <AdminField
-          label="CCCD / CMND"
-          value={form.nationalCode}
-          onChangeText={(nationalCode) =>
-            setForm((value) => ({ ...value, nationalCode }))
-          }
-          placeholder="Nhập số giấy tờ"
-          keyboardType="numeric"
-        />
-        <View style={styles.group}>
-          <View style={styles.labelRow}>
-            <AdminChip label="Giới tính" />
-          </View>
-          <View style={styles.chips}>
-            <AdminChip
-              label="Nam"
-              selected={form.gender}
-              onPress={() => setForm((value) => ({ ...value, gender: true }))}
-            />
-            <AdminChip
-              label="Nữ"
-              selected={!form.gender}
-              onPress={() => setForm((value) => ({ ...value, gender: false }))}
-            />
-          </View>
-        </View>
-        <View style={styles.group}>
-          <View style={styles.labelRow}>
-            <AdminChip label="Cấp đai" />
-          </View>
-          <View style={styles.chips}>
-            {ALL_BELTS.map((belt) => (
-              <AdminChip
-                key={belt}
-                label={BeltLabel[belt]}
-                selected={form.currentBelt === belt}
-                onPress={() =>
-                  setForm((value) => ({ ...value, currentBelt: belt }))
-                }
+      <BottomSheetWindow
+        visible={genderSheetOpen}
+        title="Chọn giới tính"
+        onClose={() => setGenderSheetOpen(false)}
+      >
+        <View style={styles.pickerSheetList}>
+          {[
+            { value: true, label: "Nam" },
+            { value: false, label: "Nữ" },
+          ].map((option) => {
+            const selected = form.gender === option.value;
+            return (
+              <AdminListRow
+                key={String(option.value)}
+                title={option.label}
+                selected={selected}
+                onPress={() => {
+                  setForm((value) => ({ ...value, gender: option.value }));
+                  setGenderSheetOpen(false);
+                }}
               />
-            ))}
-          </View>
+            );
+          })}
         </View>
-        {kind === "student" ? (
-          <View style={styles.note}>
-            <AdminChip label="Vị trí: Học viên" tone="info" />
-          </View>
-        ) : null}
-      </View>
-    </BottomSheetWindow>
+      </BottomSheetWindow>
+      <BottomSheetWindow
+        visible={beltSheetOpen}
+        title="Chọn cấp đai"
+        onClose={() => setBeltSheetOpen(false)}
+      >
+        <View style={styles.pickerSheetList}>
+          {ALL_BELTS.map((belt) => {
+            const selected = form.currentBelt === belt;
+            return (
+              <AdminListRow
+                key={belt}
+                title={BeltLabel[belt]}
+                subtitle={belt}
+                selected={selected}
+                onPress={() => {
+                  setForm((value) => ({ ...value, currentBelt: belt }));
+                  setBeltSheetOpen(false);
+                }}
+              />
+            );
+          })}
+        </View>
+      </BottomSheetWindow>
+    </>
   );
 }
 
@@ -618,6 +647,12 @@ const styles = StyleSheet.create({
   wheelText: { color: Colors.light.textSecondary },
   wheelTextSelected: { color: Colors.light.primary, fontWeight: "700" },
   positionSheetBody: { gap: 10 },
+  pickerSheetList: { gap: 10, paddingBottom: 16 },
+  screenContent: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 140,
+  },
   positionSearchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   positionSearchFlex: { flex: 1 },
   positionAddBtn: {

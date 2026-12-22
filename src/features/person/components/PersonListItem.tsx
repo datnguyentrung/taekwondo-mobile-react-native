@@ -1,13 +1,14 @@
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { AwardCertificate } from "reicon-react-native";
 
-import { SurfaceCard } from "@/shared/ui/commerce/CommercePrimitives";
 import type { PersonSimpleResponse } from "@/features/person";
 import { BeltLabel } from "@/features/person/constants/person.constants";
 import { AppIcon } from "@/shared/ui/AppIcon";
+import { SurfaceCard } from "@/shared/ui/commerce/CommercePrimitives";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, hexToRgba, radii } from "@/theme";
+import { UserAvatar } from "@/shared/ui/UserAvatar";
+import { Colors } from "@/theme";
 
 export function getPersonInitials(fullName: string) {
   return fullName
@@ -40,7 +41,7 @@ export function PersonListItem({
 
   const statusLabel = statusLabelMap?.[person.status] ?? defaultStatusLabel;
   const isNeutralStatus = person.status !== "ACTIVE";
-  const subtitle = person.position?.name || "CLB Taekwondo Văn Quán";
+  const subtitle = person.position?.name || "Chưa có chức vụ";
   const faceImagePath = person.faceImagePath;
 
   return (
@@ -52,15 +53,12 @@ export function PersonListItem({
     >
       <SurfaceCard>
         <View style={styles.row}>
-          {faceImagePath ? (
-            <Image source={{ uri: faceImagePath }} style={styles.avatarImage} />
-          ) : (
-            <View style={styles.avatar}>
-              <ThemedText type="title" style={styles.avatarText}>
-                {getPersonInitials(fullName)}
-              </ThemedText>
-            </View>
-          )}
+          <UserAvatar
+            name={fullName}
+            imageUrl={faceImagePath}
+            gender={person.gender}
+            size={48}
+          />
           <View style={styles.flex}>
             <ThemedText
               type="bodySmall"
@@ -106,23 +104,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: radii.pill,
-    backgroundColor: hexToRgba(Colors.light.primary, 0.08),
-  },
-  avatarImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: hexToRgba(Colors.light.primary, 0.08),
-  },
-  avatarText: {
-    color: Colors.light.text,
   },
   flex: {
     flex: 1,
