@@ -34,6 +34,7 @@ export type UseAttendanceHistoryQueryParams = {
   mode: AttendanceHistoryMode;
   filters: HistoryFilterState;
   courseId?: string;
+  studentPersonId?: string;
   leadId?: string;
   trialRegistrationId?: string;
   dateRangeOverride?: HistoryDateRange;
@@ -52,6 +53,7 @@ export function useAttendanceHistoryQuery({
   mode,
   filters,
   courseId,
+  studentPersonId,
   leadId,
   trialRegistrationId,
   dateRangeOverride,
@@ -68,7 +70,7 @@ export function useAttendanceHistoryQuery({
     [mode, permissions],
   );
   const strategy =
-    mode === 'trial' || courseId ? 'server-filter' : permissionStrategy;
+    mode === 'trial' || courseId || studentPersonId ? 'server-filter' : permissionStrategy;
 
   const dateRange = useMemo(
     () => dateRangeOverride ?? getHistoryFilterDateRange(filters),
@@ -95,8 +97,8 @@ export function useAttendanceHistoryQuery({
         trialRegistrationId,
       ];
     }
-    if (courseId) {
-      return ['session-attendances', 'course', courseId, dateRange, filters];
+    if (courseId || studentPersonId) {
+      return ['session-attendances', 'course', courseId ?? '', 'student', studentPersonId ?? '', dateRange, filters];
     }
     if (strategy === 'client-filter') {
       return [
@@ -112,6 +114,7 @@ export function useAttendanceHistoryQuery({
     ];
   }, [
     courseId,
+    studentPersonId,
     dateRange,
     mode,
     strategy,
@@ -145,11 +148,12 @@ export function useAttendanceHistoryQuery({
       return filtered.map(mapTrialRegistrationToHistoryRecord);
     }
     if (mode === 'student') {
-      if (courseId) {
+      if (courseId || studentPersonId) {
         const res = await sessionAttendanceApi.list({
           from: dateRange?.from,
           to: dateRange?.to,
           courseId,
+          studentPersonId,
           page: 0,
           size: 50,
         });

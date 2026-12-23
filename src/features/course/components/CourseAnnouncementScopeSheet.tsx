@@ -3,10 +3,10 @@ import { Bullhorn } from "reicon-react-native";
 
 import {
   COURSE_SCOPE_LABELS,
-  courseTarget,
-  openAnnouncementComposer,
   type CourseAnnouncementScope,
-} from "@/features/announcement";
+} from "@/features/announcement/domain/announcementScopes";
+import { courseTarget } from "@/features/announcement/domain/announcementContextTargets";
+import { openAnnouncementComposer } from "@/features/announcement/navigation/openAnnouncementComposer";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 

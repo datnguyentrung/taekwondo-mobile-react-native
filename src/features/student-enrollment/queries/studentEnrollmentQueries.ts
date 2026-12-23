@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Permission, useCan } from "@/features/authorization";
 import { invalidateEntity } from '@/infrastructure/query/invalidateEntity';
 import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
@@ -9,6 +9,27 @@ import { courseStaffAssignmentApi } from "@/features/course-staff-assignment/api
 
 const FROM = "2000-01-01";
 const TO = "2100-12-31";
+
+export function useStudentCourseOverview(
+  courseId?: string,
+  personId?: string,
+  month?: string,
+) {
+  const canRead = useCan(Permission.STUDENT_ENROLLMENT_READ);
+  return useQuery({
+    queryKey: ["student-enrollments", "course-overview", courseId ?? "", personId ?? "", month ?? "current"],
+    enabled: Boolean(courseId) && Boolean(personId) && canRead,
+    staleTime: 0,
+    gcTime: 0,
+    queryFn: ({ signal }) =>
+      studentEnrollmentApi.getCourseOverview(
+        courseId!,
+        personId!,
+        month ? { month } : undefined,
+        { signal },
+      ),
+  });
+}
 
 export function useStudentEnrollments(personId?: string) {
   const canRead = useCan(Permission.STUDENT_ENROLLMENT_READ);
@@ -39,9 +60,11 @@ export function useCancelStudentEnrollmentMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (enrollmentId: string) => studentEnrollmentApi.remove(enrollmentId),
-    onSuccess: () => {
-      void invalidateEntity(queryClient, ["student-enrollments"]);
-      void invalidateEntity(queryClient, ["courses"]);
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateEntity(queryClient, ["student-enrollments"]),
+        invalidateEntity(queryClient, ["courses"]),
+      ]);
     },
   });
 }

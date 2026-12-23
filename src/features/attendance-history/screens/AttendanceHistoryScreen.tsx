@@ -46,6 +46,8 @@ type AttendanceHistoryScreenProps = {
   mode: AttendanceHistoryMode;
   initialCourseId?: string;
   initialCourseName?: string;
+  initialStudentPersonId?: string;
+  initialStudentName?: string;
   initialLeadId?: string;
   initialLeadName?: string;
   initialTrialRegistrationId?: string;
@@ -72,23 +74,33 @@ function getInitialQuarter(value?: string): CalendarQuarter | undefined {
 
 function ActiveCourseScopeBanner({
   courseName,
+  studentName,
   onClear,
 }: {
   courseName?: string;
+  studentName?: string;
   onClear: () => void;
 }) {
+  const label =
+    courseName && studentName
+      ? "Đang lọc theo khóa học & học viên"
+      : studentName
+        ? "Đang lọc theo học viên"
+        : "Đang lọc theo khóa học";
+  const value = [courseName, studentName].filter(Boolean).join(" · ") || "Khóa học đã chọn";
+
   return (
     <View style={styles.courseScopeBanner}>
       <View style={styles.courseScopeContent}>
         <ThemedText type="caption" style={styles.courseScopeLabel}>
-          Đang lọc theo khóa học
+          {label}
         </ThemedText>
         <ThemedText
           type="subtitle"
           numberOfLines={1}
           style={styles.courseScopeName}
         >
-          {courseName || "Khóa học đã chọn"}
+          {value}
         </ThemedText>
       </View>
       <Pressable
@@ -113,6 +125,8 @@ export default function AttendanceHistoryScreen({
   mode,
   initialCourseId,
   initialCourseName,
+  initialStudentPersonId,
+  initialStudentName,
   initialLeadId,
   initialLeadName,
   initialTrialRegistrationId,
@@ -125,6 +139,12 @@ export default function AttendanceHistoryScreen({
   );
   const [activeCourseName, setActiveCourseName] = useState<string | undefined>(
     initialCourseName,
+  );
+  const [activeStudentPersonId, setActiveStudentPersonId] = useState<string | undefined>(
+    initialStudentPersonId,
+  );
+  const [activeStudentName, setActiveStudentName] = useState<string | undefined>(
+    initialStudentName,
   );
   const [activeLeadId, setActiveLeadId] = useState<string | undefined>(
     initialLeadId,
@@ -155,7 +175,7 @@ export default function AttendanceHistoryScreen({
     initialFrom && initialTo ? { from: initialFrom, to: initialTo } : undefined;
   const [routeDateRange, setRouteDateRange] = useState(initialDateRange);
   const hasInitialServerFilter = Boolean(
-    (activeCourseId && initialDateRange) ||
+    ((activeCourseId || activeStudentPersonId) && initialDateRange) ||
       activeLeadId ||
       activeTrialRegistrationId,
   );
@@ -191,6 +211,7 @@ export default function AttendanceHistoryScreen({
     mode,
     filters,
     courseId: activeCourseId,
+    studentPersonId: activeStudentPersonId,
     leadId: activeLeadId,
     trialRegistrationId: activeTrialRegistrationId,
     dateRangeOverride: routeDateRange,
@@ -200,6 +221,8 @@ export default function AttendanceHistoryScreen({
   const handleClearCourseScope = () => {
     setActiveCourseId(undefined);
     setActiveCourseName(undefined);
+    setActiveStudentPersonId(undefined);
+    setActiveStudentName(undefined);
   };
 
   const handleClearTrialScope = () => {
@@ -358,9 +381,10 @@ export default function AttendanceHistoryScreen({
             contentContainerStyle={styles.sectionListContent}
             ListHeaderComponent={
               <View style={styles.formContainer}>
-                {activeCourseId ? (
+                {activeCourseId || activeStudentPersonId ? (
                   <ActiveCourseScopeBanner
                     courseName={activeCourseName}
+                    studentName={activeStudentName}
                     onClear={handleClearCourseScope}
                   />
                 ) : null}
@@ -467,9 +491,10 @@ export default function AttendanceHistoryScreen({
           />
         ) : (
           <View style={styles.content}>
-            {activeCourseId ? (
+            {activeCourseId || activeStudentPersonId ? (
               <ActiveCourseScopeBanner
                 courseName={activeCourseName}
+                studentName={activeStudentName}
                 onClear={handleClearCourseScope}
               />
             ) : null}

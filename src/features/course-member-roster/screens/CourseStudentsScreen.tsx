@@ -140,7 +140,7 @@ export function CourseStudentsScreen({ courseId }: { courseId: string }) {
               subtitle={person.personCode ?? undefined}
               onPress={() =>
                 router.push(
-                  `/students/${person.personId}?title=${encodeURIComponent(person.fullName)}` as any,
+                  `/courses/${courseId}/students/${person.personId}` as never,
                 )
               }
             />

@@ -3,6 +3,7 @@ import type { PersonBriefResponse } from '@/features/person/api/person.dto';
 import type { PageResponse } from '@/infrastructure/http/pagination.types';
 
 import type {
+  StudentCourseOverviewResponse,
   StudentEnrollmentCreateRequest,
   StudentEnrollmentListParams,
   StudentEnrollmentResponse,
@@ -14,6 +15,18 @@ export const studentEnrollmentApi = {
   async getStudentsByCourse(courseId: string, options?: { signal?: AbortSignal }): Promise<PersonBriefResponse[]> {
     const response = await javaApi.get<PersonBriefResponse[]>(
       `/student-enrollments/course/${courseId}/students`, { signal: options?.signal },
+    );
+    return response.data;
+  },
+  async getCourseOverview(
+    courseId: string,
+    personId: string,
+    params?: { month?: string },
+    options?: { signal?: AbortSignal },
+  ): Promise<StudentCourseOverviewResponse> {
+    const response = await javaApi.get<StudentCourseOverviewResponse>(
+      `/student-enrollments/course/${courseId}/students/${personId}/overview`,
+      { params: params?.month ? { month: params.month } : undefined, signal: options?.signal },
     );
     return response.data;
   },

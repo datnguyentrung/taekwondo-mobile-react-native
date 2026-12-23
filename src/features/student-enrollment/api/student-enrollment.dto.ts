@@ -59,3 +59,68 @@ export interface EnrollmentHistoryItem {
   joinDate: string;
   leaveDate: string | null;
 }
+
+export interface StudentCourseOverviewStudent {
+  personId: string;
+  fullName: string;
+  gender: boolean | null;
+  personCode: string | null;
+  currentBelt: string | null;
+  status: string | null;
+  avatarUrl: string | null;
+}
+
+export interface StudentCourseOverviewCourse {
+  courseId: string;
+  name: string;
+  level: string | null;
+  status: string | null;
+}
+
+export interface StudentCourseOverviewSchedule {
+  courseScheduleId: string;
+  branchId: number | null;
+  branchName: string | null;
+  branchAddress: string | null;
+  weekday: string;
+  startTime: string;
+  endTime: string;
+  sessionType: string | null;
+  scheduleStatus: string | null;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+}
+
+export interface StudentCourseOverviewPackage {
+  studentEnrollmentId: string;
+  coursePurchaseId: string | null;
+  trainingPlanId: string | null;
+  packageLabel: string;
+  durationMonths: number | null;
+  includedSessionCount: number | null;
+  requiredSessionsPerWeek: number | null;
+  standardSessionsPerWeek: number | null;
+  status: StudentEnrollmentStatus;
+  startDate: string;
+  endDate: string;
+  schedules: StudentCourseOverviewSchedule[];
+}
+
+export interface StudentCourseOverviewAttendanceStats {
+  month: string;
+  totalRecords: number;
+  presentCount: number;
+  absentCount: number;
+  excusedCount: number;
+  makeupCount: number;
+  lateCount: number;
+  attendanceRate: number;
+}
+
+export interface StudentCourseOverviewResponse {
+  student: StudentCourseOverviewStudent;
+  course: StudentCourseOverviewCourse;
+  asOfDate: string;
+  activePackages: StudentCourseOverviewPackage[];
+  attendanceStats: StudentCourseOverviewAttendanceStats;
+}

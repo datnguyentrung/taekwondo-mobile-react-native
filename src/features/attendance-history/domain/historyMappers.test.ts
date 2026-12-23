@@ -40,6 +40,68 @@ describe("historyMappers", () => {
     });
   });
 
+  it("handles classSession.course without courseSchedules and reads branch from studentEnrollment.courseSchedules", () => {
+    const attendance = {
+      sessionAttendanceId: "ed531890-6707-466f-862f-350c49e2445b",
+      classSession: {
+        classSessionId: "4cb0c1f5-8603-4a85-b0ba-5226b238a998",
+        course: {
+          courseId: "ffd90d41-554f-43c8-8c98-a3ee897998db",
+          name: "Cơ bản - Ngoài sân",
+          level: "BASIC",
+          capacity: 50,
+          currentStudentCount: 0,
+          status: "ACTIVE",
+        },
+        scheduleLevel: "BASIC",
+        sessionDate: "2026-12-22",
+        status: "COMPLETED",
+        attendanceClosed: true,
+        startTime: "17:30:00",
+        endTime: "19:00:00",
+        primaryCoach: null,
+      },
+      studentEnrollment: {
+        studentEnrollmentId: "41d8fc4a-3168-46ae-8297-de20af9306e4",
+        studentPerson: {
+          personId: "b8a6b4a5-8883-431b-b904-a72934602758",
+          fullName: "Trần Phúc Anh",
+        },
+        courseSchedules: [
+          {
+            courseScheduleId: "77449a90-9b9b-44f8-9e2c-9365ca5e13c0",
+            branch: {
+              branchId: 1,
+              name: "Cơ sở 1",
+            },
+            weekday: "WEDNESDAY",
+          },
+        ],
+      },
+      checkInTime: null,
+      attendanceStatus: "ABSENT",
+      evaluationStatus: null,
+      note: null,
+      createdAt: "2026-12-22T23:09:41.040263",
+    } as unknown as StudentAttendanceResponse;
+
+    expect(
+      mapStudentAttendanceToHistoryRecord(attendance, {
+        branchLabel: "Cơ sở 2",
+        shiftLabel: "Ca 1",
+      }),
+    ).toMatchObject({
+      id: "ed531890-6707-466f-862f-350c49e2445b",
+      mode: "student",
+      name: "Trần Phúc Anh",
+      branchLabel: "Cơ sở 1",
+      branchId: 1,
+      weekday: "WEDNESDAY",
+      scheduleLevel: "BASIC",
+      statusLabel: "Vắng mặt",
+    });
+  });
+
   it("maps coach timesheet API shape to a coach history card model", () => {
     const timesheet: CoachTimesheetResponse = {
       coachTimesheetId: "timesheet-1",

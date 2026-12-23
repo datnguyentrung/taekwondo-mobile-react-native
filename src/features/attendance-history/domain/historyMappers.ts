@@ -86,7 +86,9 @@ export function mapStudentAttendanceToHistoryRecord(
   const evaluationStatus = attendance.evaluationStatus ?? "PENDING";
   const studentEnrollment = attendance.studentEnrollment;
   const name = studentEnrollment?.studentPerson?.fullName;
-  const courseSchedule = attendance.classSession?.course?.courseSchedules[0];
+  const courseSchedule =
+    attendance.classSession?.course?.courseSchedules?.[0] ??
+    studentEnrollment?.courseSchedules?.[0];
 
   return {
     id:

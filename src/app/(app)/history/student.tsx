@@ -5,9 +5,11 @@ import { Permission } from '@/features/authorization';
 import { RequirePermission } from '@/routes/navigation/RequirePermission';
 
 export default function StudentHistoryRoute() {
-  const { courseId, courseName, from, to } = useLocalSearchParams<{
+  const { courseId, courseName, studentPersonId, studentName, from, to } = useLocalSearchParams<{
     courseId?: string;
     courseName?: string;
+    studentPersonId?: string;
+    studentName?: string;
     from?: string;
     to?: string;
   }>();
@@ -18,6 +20,8 @@ export default function StudentHistoryRoute() {
         mode="student"
         initialCourseId={courseId}
         initialCourseName={courseName}
+        initialStudentPersonId={studentPersonId}
+        initialStudentName={studentName}
         initialFrom={from}
         initialTo={to}
       />
