@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Check, Star } from "reicon-react-native";
 
@@ -15,8 +15,7 @@ import {
   removeQuickActionId,
 } from "@/features/activities/domain/quickActions";
 import {
-  getAttendanceHistoryNavigationDecision,
-  HistoryModePickerSheet,
+  getAvailableAttendanceHistoryModes,
   type AttendanceHistoryMode,
 } from "@/features/attendance-history";
 import { useAnnouncementAccess } from "@/features/announcement";
@@ -30,7 +29,6 @@ import { Colors, Spacing } from "@/theme";
 import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 
-const HISTORY_PICKER_CLOSE_DELAY_MS = 180;
 const ALL_ACTIVITIES = ACTIVITIES_GROUPS.flatMap((group) => group.actions);
 const DEFAULT_QUICK_IDS = getDefaultQuickActionIds(ALL_ACTIVITIES);
 
@@ -44,11 +42,6 @@ export default function ActivitiesScreen() {
   const [isQuickHydrated, setIsQuickHydrated] = useState(false);
   const [quickActionIds, setQuickActionIds] =
     useState<string[]>(DEFAULT_QUICK_IDS);
-  const [historyModePickerVisible, setHistoryModePickerVisible] =
-    useState(false);
-  const historyPickerCloseTimerRef = useRef<ReturnType<
-    typeof setTimeout
-  > | null>(null);
 
   const allowedGroups = useMemo(
     () =>
@@ -107,15 +100,6 @@ export default function ActivitiesScreen() {
     void activitiesQuickStorageService.write(quickActionIds);
   }, [isQuickHydrated, quickActionIds]);
 
-  useEffect(
-    () => () => {
-      if (historyPickerCloseTimerRef.current) {
-        clearTimeout(historyPickerCloseTimerRef.current);
-      }
-    },
-    [],
-  );
-
   const addQuickAction = useCallback((action: ActivitiesAction) => {
     setQuickActionIds((currentIds) => addQuickActionId(currentIds, action.id));
   }, []);
@@ -128,14 +112,7 @@ export default function ActivitiesScreen() {
 
   const navigateToHistoryMode = useCallback(
     (mode: AttendanceHistoryMode) => {
-      if (historyPickerCloseTimerRef.current) {
-        clearTimeout(historyPickerCloseTimerRef.current);
-      }
-
       router.navigate(`/history/${mode}`);
-      historyPickerCloseTimerRef.current = setTimeout(() => {
-        setHistoryModePickerVisible(false);
-      }, HISTORY_PICKER_CLOSE_DELAY_MS);
     },
     [router],
   );
@@ -234,13 +211,10 @@ export default function ActivitiesScreen() {
 
       if (action.id !== "attendance-history") return;
 
-      const decision = getAttendanceHistoryNavigationDecision(permissions);
-      if (decision.type === "picker") {
-        setHistoryModePickerVisible(true);
-        return;
-      }
-      if (decision.type === "route") {
-        navigateToHistoryMode(decision.mode);
+      const availableModes = getAvailableAttendanceHistoryModes(permissions);
+      const defaultMode = availableModes[0];
+      if (defaultMode) {
+        navigateToHistoryMode(defaultMode);
       }
     },
     [announcementAccess.canSend, navigateToHistoryMode, permissions, router, toast],
@@ -284,12 +258,6 @@ export default function ActivitiesScreen() {
           </View>
         ))}
       </BottomTabScreenLayout>
-
-      <HistoryModePickerSheet
-        visible={historyModePickerVisible}
-        onClose={() => setHistoryModePickerVisible(false)}
-        onSelectMode={navigateToHistoryMode}
-      />
     </>
   );
 }

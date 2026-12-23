@@ -1,10 +1,10 @@
 import { StyleSheet, View } from "react-native";
-import { Clock, Location, User } from "reicon-react-native";
+import { CheckCircle, Clock } from "reicon-react-native";
 
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, effects, hexToRgba, radii } from "@/theme";
-import type { AppIconElement } from "@/theme/icons";
+import { UserAvatar } from "@/shared/ui/UserAvatar";
+import { Colors, Spacing, colorPrimitives, hexToRgba, radii } from "@/theme";
 
 import type {
   HistoryRecordTone,
@@ -13,165 +13,148 @@ import type {
 
 type HistoryRecordCardProps = {
   record: HistoryRecordViewModel;
+  showDivider?: boolean;
 };
 
-const toneColors: Record<
-  HistoryRecordTone,
-  { text: string; background: string }
-> = {
-  success: { text: "#16A34A", background: "#EAFCF1" },
-  warning: { text: "#D97706", background: "#FEEFDD" },
-  error: { text: "#DC2626", background: "#FCDEDE" },
-  neutral: { text: Colors.light.textSecondary, background: "#F3F4F6" },
+const AVATAR_SIZE = 42;
+const AVATAR_GAP = Spacing.three;
+
+const evaluationToneColors: Record<HistoryRecordTone, string> = {
+  success: colorPrimitives.green[700],
+  warning: colorPrimitives.amber[700],
+  error: Colors.light.error,
+  neutral: Colors.light.textSecondary,
 };
 
-export function HistoryRecordCard({ record }: HistoryRecordCardProps) {
-  const tone = toneColors[record.tone];
+const attendanceDotColors: Record<HistoryRecordTone, string> = {
+  success: colorPrimitives.green[500],
+  warning: colorPrimitives.amber[500],
+  error: Colors.light.error,
+  neutral: colorPrimitives.neutral[200],
+};
+
+export function HistoryRecordCard({
+  record,
+  showDivider = false,
+}: HistoryRecordCardProps) {
+  const evalColor = evaluationToneColors[record.tone];
+  const dotColor = attendanceDotColors[record.attendanceTone ?? record.tone];
+  const badgeIcon = record.tone === "success" ? <CheckCircle /> : <Clock />;
 
   return (
-    <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <ThemedText type="body" numberOfLines={1} style={styles.nameText}>
-          {record.name}
-        </ThemedText>
-        <View
-          style={[
-            styles.badge,
-            { borderColor: tone.text, backgroundColor: tone.background },
-          ]}
-        >
+    <View style={styles.rowContainer}>
+      <View style={styles.row}>
+        <UserAvatar
+          name={record.name}
+          imageUrl={record.avatarUrl}
+          gender={record.gender}
+          size={AVATAR_SIZE}
+          style={styles.avatar}
+        />
+
+        <View style={styles.mainContent}>
+          <ThemedText type="action" numberOfLines={1} style={styles.nameText}>
+            {record.name || "Chưa có tên"}
+          </ThemedText>
+
+          <View style={styles.statusRow}>
+            <View style={[styles.statusDot, { backgroundColor: dotColor }]} />
+            <ThemedText
+              type="bodySmall"
+              numberOfLines={1}
+              style={styles.statusText}
+            >
+              {record.statusLabel}
+            </ThemedText>
+          </View>
+        </View>
+
+        <View style={styles.rightMeta}>
+          <AppIcon icon={badgeIcon} size={16} color={evalColor} />
           <ThemedText
-            type="body"
-            style={[styles.badgeText, { color: tone.text }]}
+            type="bodySmall"
+            numberOfLines={1}
+            style={[styles.badgeText, { color: evalColor }]}
           >
             {record.badgeLabel}
           </ThemedText>
         </View>
       </View>
 
-      <View style={styles.divider} />
-
-      <View style={styles.metaRow}>
-        <MetaItem icon={<Location />} label={record.branchLabel} />
-        <View style={styles.verticalDivider} />
-        <MetaItem icon={<Clock />} label={record.shiftLabel} />
-        <View style={styles.verticalDivider} />
-        <MetaItem icon={<User />} label={record.statusLabel} />
-      </View>
-
-      {record.note && (
-        <View
-          style={[
-            styles.noteBox,
-            { borderColor: tone.text, backgroundColor: tone.background },
-          ]}
-        >
-          <ThemedText
-            type="body"
-            style={[styles.noteTitle, { color: tone.text }]}
-          >
-            {record.noteTitle}
-          </ThemedText>
-          <ThemedText type="bodySmall" style={styles.note}>
-            {record.note}
+      {record.note && record.note !== "Không có ghi chú" ? (
+        <View style={styles.noteRow}>
+          <ThemedText type="caption" style={styles.noteText} numberOfLines={2}>
+            {`${record.noteTitle}: ${record.note}`}
           </ThemedText>
         </View>
-      )}
-    </View>
-  );
-}
+      ) : null}
 
-function MetaItem({ icon, label }: { icon: AppIconElement; label: string }) {
-  return (
-    <View style={styles.metaItem}>
-      <AppIcon icon={icon} size={22} color={Colors.light.primary} />
-      <ThemedText type="body" numberOfLines={1} style={styles.metaText}>
-        {label}
-      </ThemedText>
+      {showDivider ? <View style={styles.divider} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    borderRadius: radii.md,
+  rowContainer: {
     backgroundColor: Colors.light.surface,
-    paddingHorizontal: 17,
-    paddingBottom: 16,
-    ...effects.soft,
   },
-  cardHeader: {
-    minHeight: 41,
+  row: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-    gap: 8,
+    gap: AVATAR_GAP,
+    paddingVertical: 12,
   },
-  headerTitleContainer: {
+  avatar: {
+    backgroundColor: Colors.light.backgroundElement,
+  },
+  mainContent: {
     flex: 1,
     minWidth: 0,
-    justifyContent: "center",
+    gap: 4,
   },
   nameText: {
     color: Colors.light.text,
+    fontWeight: "600",
+    fontSize: 15,
+    lineHeight: 20,
   },
-  dateSubText: {
-    color: Colors.light.textSecondary,
-  },
-  dateText: {
-    color: Colors.light.text,
-  },
-  badge: {
-    minWidth: 84,
-    height: 34,
+  statusRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
+    gap: 6,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
     borderRadius: radii.pill,
-    paddingHorizontal: 14,
+  },
+  statusText: {
+    color: Colors.light.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  rightMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    flexShrink: 0,
   },
   badgeText: {
-    textAlign: "center",
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: "500",
+  },
+  noteRow: {
+    paddingLeft: AVATAR_SIZE + AVATAR_GAP,
+    paddingBottom: 10,
+  },
+  noteText: {
+    color: Colors.light.textSecondary,
+    fontWeight: "400",
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-    backgroundColor: Colors.light.divider,
-  },
-  metaRow: {
-    height: 46,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  metaItem: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  metaText: {
-    flex: 1,
-    minWidth: 0,
-    color: Colors.light.text,
-  },
-  verticalDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 29,
-    marginHorizontal: 9,
+    marginLeft: AVATAR_SIZE + AVATAR_GAP,
     backgroundColor: hexToRgba(Colors.light.divider, 0.8),
-  },
-  noteBox: {
-    marginTop: 8,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  noteTitle: {
-    marginBottom: 1,
-  },
-  note: {
-    color: Colors.light.text,
   },
 });

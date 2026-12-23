@@ -128,3 +128,29 @@ export interface CourseListParams {
   size?: number;
   sort?: string | string[];
 }
+
+export interface CourseScheduleLinkResponse {
+  courseScheduleLinkId: string;
+  courseId: string;
+  courseSchedule: CourseScheduleSimpleResponse;
+  sessionType: SessionType;
+  status: ScheduleStatus;
+  startDate: string | null;
+  endDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CourseScheduleLinkCreateRequest {
+  courseScheduleId: string;
+  sessionType: SessionType;
+  startDate?: string | null;
+  endDate?: string | null;
+}
+
+export interface CourseScheduleLinkUpdateRequest {
+  sessionType: SessionType;
+  status: ScheduleStatus;
+  startDate?: string | null;
+  endDate?: string | null;
+}

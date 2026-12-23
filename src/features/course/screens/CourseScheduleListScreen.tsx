@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CourseScheduleListSkeleton } from "../components/CourseSkeletons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Plus } from "reicon-react-native";
+import { Link } from "reicon-react-native";
 
 import {
   AnnouncementSelectionBar,
@@ -19,13 +19,28 @@ import {
 } from "@/features/announcement";
 import { Permission } from "@/features/authorization/domain/permissions";
 import { useCan } from "@/features/authorization/hooks/useAccess";
-import type { CourseScheduleUpsertRequest } from "@/features/course/api/course.dto";
+import type {
+  CourseScheduleLinkCreateRequest,
+  CourseScheduleLinkResponse,
+  CourseScheduleLinkUpdateRequest,
+  CourseScheduleUpsertRequest,
+} from "@/features/course/api/course.dto";
 import { CourseScheduleDetailWindow } from "@/features/course/components/CourseScheduleDetailWindow";
 import { CourseScheduleFormSheet } from "@/features/course/components/CourseScheduleFormSheet";
+import {
+  CourseScheduleLinkSheet,
+  LinkedScheduleRow,
+} from "@/features/course/components/CourseScheduleLinkSheet";
 import { ScheduleRow, scheduleWeekdayLabel, sortCourseSchedules } from "@/features/course/components/CourseScheduleSection";
 import { mapCourseApiToView } from "@/features/course/domain/course.mappers";
 import type { CourseScheduleView } from "@/features/course/domain/course.types";
 import { useAddCourseSchedule, useCourseDetail, useDeleteCourseSchedule, useUpdateCourseSchedule } from "@/features/course/queries/courseCatalogQueries";
+import {
+  useCourseLinkedSchedules,
+  useCreateCourseScheduleLink,
+  useDeleteCourseScheduleLink,
+  useUpdateCourseScheduleLink,
+} from "@/features/course/queries/courseScheduleLinkQueries";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -62,15 +77,21 @@ export function CourseScheduleListScreen({
   const canEndAssignments = useCan(Permission.COURSE_STAFF_ASSIGNMENT_DELETE);
   const canOpenEditor = canUpdate || canReadAssignments || canCreateAssignments || canUpdateAssignments || canEndAssignments;
   const query = useCourseDetail(courseId);
+  const linkedQuery = useCourseLinkedSchedules(courseId);
+  const createLink = useCreateCourseScheduleLink();
+  const updateLink = useUpdateCourseScheduleLink();
+  const deleteLink = useDeleteCourseScheduleLink();
   const update = useUpdateCourseSchedule();
   const addSchedule = useAddCourseSchedule();
   const remove = useDeleteCourseSchedule();
-  const { refreshing, onRefresh } = useScreenRefresh([query]);
+  const { refreshing, onRefresh } = useScreenRefresh([query, linkedQuery]);
   const deleteAbortRef = useRef<AbortController | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<CourseScheduleView>();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isLinkCreateOpen, setIsLinkCreateOpen] = useState(false);
+  const [editingLink, setEditingLink] = useState<CourseScheduleLinkResponse>();
   const course = useMemo(() => query.data ? mapCourseApiToView(query.data) : undefined, [query.data]);
   const { suggestion, suggest, dismiss } = usePostUpdateSuggestion();
   const selection = useAnnouncementSelection();
@@ -91,6 +112,20 @@ export function CourseScheduleListScreen({
     [course?.schedules, search, sessionType],
   );
   const scheduleGroups = useMemo(() => groupCourseSchedulesByBranch(schedules), [schedules]);
+  const allLinkedSchedules = useMemo(() => linkedQuery.data ?? [], [linkedQuery.data]);
+  const existingLinkedScheduleIds = useMemo(
+    () => new Set(allLinkedSchedules.map((item) => item.courseSchedule.courseScheduleId)),
+    [allLinkedSchedules],
+  );
+  const visibleLinkedSchedules = useMemo(
+    () =>
+      allLinkedSchedules.filter(
+        (item) =>
+          (!sessionType || item.sessionType === sessionType) &&
+          matchesLinkedSearch(item, search),
+      ),
+    [allLinkedSchedules, search, sessionType],
+  );
 
   // ONE batched validate for the schedules of this course (bounded by the
   // server's maxTargets); rows past the bound simply get no announce action.
@@ -224,6 +259,36 @@ export function CourseScheduleListScreen({
     } finally { deleteAbortRef.current = null; }
   };
 
+  const handleCreateLink = async (request: CourseScheduleLinkCreateRequest) => {
+    try {
+      await createLink.mutateAsync({ courseId, request });
+      setIsLinkCreateOpen(false);
+      toast.show({ message: "Đã gắn lịch dùng chung từ khóa khác", variant: "success" });
+    } catch (error) {
+      toast.show({ message: getApiErrorMessage(error, "Không thể gắn lịch học. Vui lòng thử lại."), variant: "error" });
+    }
+  };
+
+  const handleUpdateLink = async (linkId: string, request: CourseScheduleLinkUpdateRequest) => {
+    try {
+      await updateLink.mutateAsync({ courseId, linkId, request });
+      setEditingLink(undefined);
+      toast.show({ message: "Đã cập nhật lịch dùng chung", variant: "success" });
+    } catch (error) {
+      toast.show({ message: getApiErrorMessage(error, "Không thể cập nhật lịch dùng chung."), variant: "error" });
+    }
+  };
+
+  const handleDeleteLink = async (linkId: string) => {
+    try {
+      await deleteLink.mutateAsync({ courseId, linkId });
+      setEditingLink(undefined);
+      toast.show({ message: "Đã gỡ liên kết lịch học", variant: "success" });
+    } catch (error) {
+      toast.show({ message: getApiErrorMessage(error, "Không thể gỡ liên kết lịch học."), variant: "error" });
+    }
+  };
+
   return <>
     <StackScreenLayout
       title="Danh sách lịch học"
@@ -262,6 +327,22 @@ export function CourseScheduleListScreen({
               />
             ) : null}
           </View>
+          {canUpdate ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Gắn lịch từ khóa khác"
+              onPress={() => setIsLinkCreateOpen(true)}
+              style={({ pressed }) => [
+                styles.linkTriggerButton,
+                pressed ? styles.pressed : null,
+              ]}
+            >
+              <AppIcon icon={<Link />} size={16} color={Colors.light.primary} />
+              <ThemedText type="bodySmall" style={styles.linkTriggerText}>
+                Gắn lịch từ khóa khác (bắt buộc / tiêu chuẩn)
+              </ThemedText>
+            </Pressable>
+          ) : null}
         </View>
 
         {schedules.length > 0 ? (
@@ -326,6 +407,36 @@ export function CourseScheduleListScreen({
             )}
           </View>
         )}
+
+        {visibleLinkedSchedules.length > 0 ? (
+          <View style={styles.group}>
+            <View style={styles.groupHeader}>
+              <ThemedText type="subtitle" style={styles.groupTitle}>
+                Lịch dùng chung từ khóa khác
+              </ThemedText>
+              <View style={styles.countBadge}>
+                <ThemedText type="bodySmall" style={styles.countBadgeText}>
+                  {visibleLinkedSchedules.length} lịch
+                </ThemedText>
+              </View>
+            </View>
+            <View style={styles.list}>
+              {visibleLinkedSchedules.map((link, index) => (
+                <View key={link.courseScheduleLinkId}>
+                  <LinkedScheduleRow
+                    link={link}
+                    onPress={() => {
+                      if (canUpdate) setEditingLink(link);
+                    }}
+                  />
+                  {index < visibleLinkedSchedules.length - 1 ? (
+                    <View style={styles.separator} />
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
       </View>
     </StackScreenLayout>
     <CourseScheduleDetailWindow
@@ -348,7 +459,38 @@ export function CourseScheduleListScreen({
       actionPending={update.isPending}
     />
     <CourseScheduleFormSheet mode="create" visible={isCreateOpen} submitting={addSchedule.isPending} onClose={() => { if (!addSchedule.isPending) setIsCreateOpen(false); }} onSubmit={(request) => void createSchedule(request)} />
+    <CourseScheduleLinkSheet
+      visible={isLinkCreateOpen || Boolean(editingLink)}
+      mode={editingLink ? "edit" : "create"}
+      courseId={courseId}
+      existingLinkedScheduleIds={existingLinkedScheduleIds}
+      editingLink={editingLink}
+      submitting={createLink.isPending || updateLink.isPending}
+      deleting={deleteLink.isPending}
+      onClose={() => {
+        if (createLink.isPending || updateLink.isPending || deleteLink.isPending) return;
+        setIsLinkCreateOpen(false);
+        setEditingLink(undefined);
+      }}
+      onCreate={(request) => void handleCreateLink(request)}
+      onUpdate={(linkId, request) => void handleUpdateLink(linkId, request)}
+      onDelete={(linkId) => void handleDeleteLink(linkId)}
+    />
   </>;
+}
+
+function matchesLinkedSearch(link: CourseScheduleLinkResponse, search: string) {
+  if (!search) return true;
+  const s = link.courseSchedule;
+  const terms = [
+    s.course?.name,
+    s.weekday ? String(s.weekday) : "",
+    s.startTime,
+    s.endTime,
+    s.branch?.name,
+    link.sessionType === "REQUIRED" ? "bắt buộc required" : "tiêu chuẩn standard",
+  ];
+  return terms.filter(Boolean).join(" ").toLocaleLowerCase("vi-VN").includes(search);
 }
 
 function matchesSearch(schedule: CourseScheduleView, search: string) {
@@ -360,7 +502,21 @@ function matchesSearch(schedule: CourseScheduleView, search: string) {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: Spacing.three, paddingTop: Spacing.two, paddingBottom: Spacing.four, gap: 16 },
   contentWithBar: { paddingBottom: 140 },
-  header: { paddingBottom: Spacing.two },
+  header: { paddingBottom: Spacing.two, gap: Spacing.two },
+  linkTriggerButton: {
+    minHeight: 44,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: Colors.light.primary,
+    backgroundColor: Colors.light.primarySoft,
+    borderCurve: "continuous",
+  },
+  linkTriggerText: { color: Colors.light.primary, fontWeight: "600" },
   searchRow: { flexDirection: "row", alignItems: "center", gap: Spacing.three },
   searchField: { flex: 1, minWidth: 0 },
   addButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: radii.md, backgroundColor: Colors.light.primary, borderCurve: "continuous" },

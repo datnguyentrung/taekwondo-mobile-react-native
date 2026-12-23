@@ -102,11 +102,21 @@ export const LOCATION_FILTER_OPTIONS: readonly HistoryFilterOption<ScheduleLocat
     { value: "ONLINE", label: ScheduleLocationLabel.ONLINE },
   ];
 
+export type HistoryBranchShiftGroup = {
+  key: string;
+  branchLabel: string;
+  shiftLabel: string;
+  title: string;
+  countLabel: string;
+  records: HistoryRecordViewModel[];
+};
+
 export type HistoryDateGroup = {
   dateLabel: string;
   formattedDateHeader: string;
   countLabel: string;
   records: HistoryRecordViewModel[];
+  branchShiftGroups: HistoryBranchShiftGroup[];
 };
 
 export function getWeekdayFromDateLabel(dateLabel: string): Weekday | null {
@@ -151,6 +161,7 @@ export function groupHistoryRecordsByDate(
         formattedDateHeader: formatGroupDateHeader(dateKey),
         countLabel: "",
         records: [],
+        branchShiftGroups: [],
       };
       map.set(dateKey, group);
       groups.push(group);
@@ -158,13 +169,66 @@ export function groupHistoryRecordsByDate(
     group.records.push(record);
   }
 
-  const unit =
-    mode === "student" ? "buổi" : mode === "trial" ? "lượt" : "ca";
   for (const group of groups) {
-    group.countLabel = `${group.records.length} ${unit}`;
+    group.records.sort(compareByBranchThenShift);
+    group.countLabel = `${group.records.length}`;
+    group.branchShiftGroups = groupHistoryRecordsByBranchAndShift(
+      group.dateLabel,
+      group.records,
+    );
   }
 
   return groups;
+}
+
+function compareByBranchThenShift(
+  a: Pick<HistoryRecordViewModel, "branchLabel" | "shiftLabel">,
+  b: Pick<HistoryRecordViewModel, "branchLabel" | "shiftLabel">,
+): number {
+  const branchA = a.branchLabel || "Chưa rõ cơ sở";
+  const branchB = b.branchLabel || "Chưa rõ cơ sở";
+  const branchDiff = branchA.localeCompare(branchB, "vi", { numeric: true });
+  if (branchDiff !== 0) return branchDiff;
+
+  const shiftA = a.shiftLabel || "Chưa rõ ca";
+  const shiftB = b.shiftLabel || "Chưa rõ ca";
+  return shiftA.localeCompare(shiftB, "vi", { numeric: true });
+}
+
+function groupHistoryRecordsByBranchAndShift(
+  dateLabel: string,
+  records: HistoryRecordViewModel[],
+): HistoryBranchShiftGroup[] {
+  const subGroups: HistoryBranchShiftGroup[] = [];
+  const map = new Map<string, HistoryBranchShiftGroup>();
+
+  for (const record of records) {
+    const branchLabel = record.branchLabel || "Chưa rõ cơ sở";
+    const shiftLabel = record.shiftLabel || "Chưa rõ ca";
+    const key = `${dateLabel}__${branchLabel}__${shiftLabel}`;
+    let subGroup = map.get(key);
+    if (!subGroup) {
+      subGroup = {
+        key,
+        branchLabel,
+        shiftLabel,
+        title: `${branchLabel} · ${shiftLabel}`,
+        countLabel: "",
+        records: [],
+      };
+      map.set(key, subGroup);
+      subGroups.push(subGroup);
+    }
+    subGroup.records.push(record);
+  }
+
+  subGroups.sort(compareByBranchThenShift);
+
+  for (const subGroup of subGroups) {
+    subGroup.countLabel = `${subGroup.records.length}`;
+  }
+
+  return subGroups;
 }
 
 export function countSelectedHistoryFilters(filters: HistoryFilterState) {

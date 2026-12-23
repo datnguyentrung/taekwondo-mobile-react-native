@@ -8,9 +8,9 @@ export type AttendanceHistoryNavigationDecision =
   | { type: 'picker' }
   | { type: 'forbidden' };
 
-export function getAttendanceHistoryNavigationDecision(
+export function getAvailableAttendanceHistoryModes(
   permissions: readonly PermissionValue[] | undefined,
-): AttendanceHistoryNavigationDecision {
+): AttendanceHistoryMode[] {
   const availableModes: AttendanceHistoryMode[] = [];
   if (hasPermission(permissions, Permission.SESSION_ATTENDANCE_READ)) {
     availableModes.push('student');
@@ -21,6 +21,13 @@ export function getAttendanceHistoryNavigationDecision(
   if (hasPermission(permissions, Permission.TRIAL_REGISTRATION_READ)) {
     availableModes.push('trial');
   }
+  return availableModes;
+}
+
+export function getAttendanceHistoryNavigationDecision(
+  permissions: readonly PermissionValue[] | undefined,
+): AttendanceHistoryNavigationDecision {
+  const availableModes = getAvailableAttendanceHistoryModes(permissions);
 
   if (availableModes.length > 1) {
     return { type: 'picker' };

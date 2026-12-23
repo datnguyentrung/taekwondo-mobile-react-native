@@ -42,6 +42,8 @@ export type HistoryRecordViewModel = {
   id: string;
   mode: AttendanceHistoryMode;
   name?: string;
+  avatarUrl?: string | null;
+  gender?: boolean | null;
   info?:
     | StudentEnrollmentResponse
     | StudentEnrollmentSimpleResponse
@@ -60,6 +62,7 @@ export type HistoryRecordViewModel = {
   noteTitle: string;
   note?: string;
   tone: HistoryRecordTone;
+  attendanceTone?: HistoryRecordTone;
 };
 
 export type StudentAttendanceDisplayMeta = {
@@ -85,7 +88,8 @@ export function mapStudentAttendanceToHistoryRecord(
 ): HistoryRecordViewModel {
   const evaluationStatus = attendance.evaluationStatus ?? "PENDING";
   const studentEnrollment = attendance.studentEnrollment;
-  const name = studentEnrollment?.studentPerson?.fullName;
+  const studentPerson = studentEnrollment?.studentPerson;
+  const name = studentPerson?.fullName;
   const courseSchedule =
     attendance.classSession?.course?.courseSchedules?.[0] ??
     studentEnrollment?.courseSchedules?.[0];
@@ -97,6 +101,8 @@ export function mapStudentAttendanceToHistoryRecord(
       "",
     mode: "student",
     name: name || undefined,
+    avatarUrl: studentPerson?.faceImagePath ?? null,
+    gender: studentPerson?.gender ?? null,
     info: studentEnrollment,
     dateLabel: formatDateDMY(attendance.createdAt),
     branchLabel: courseSchedule?.branch?.name ?? meta.branchLabel,
@@ -110,6 +116,7 @@ export function mapStudentAttendanceToHistoryRecord(
     noteTitle: "Ghi chú",
     note: attendance.note?.trim() || undefined,
     tone: toneForEvaluation(evaluationStatus),
+    attendanceTone: toneForAttendanceStatus(attendance.attendanceStatus),
   };
 }
 
@@ -118,12 +125,15 @@ export function mapCoachTimesheetToHistoryRecord(
   meta: CoachTimesheetDisplayMeta,
 ): HistoryRecordViewModel {
   const staffAssignment = timesheet.courseStaffAssignment;
-  const name = staffAssignment?.staffPerson?.fullName;
+  const staffPerson = staffAssignment?.staffPerson;
+  const name = staffPerson?.fullName;
 
   return {
     id: timesheet.coachTimesheetId,
     mode: "coach",
     name: name || undefined,
+    avatarUrl: staffPerson?.faceImagePath ?? null,
+    gender: staffPerson?.gender ?? null,
     info: staffAssignment,
     dateLabel: formatDisplayDate(
       timesheet.checkInTime ??
@@ -154,6 +164,15 @@ function toneForEvaluation(status: EvaluationStatus): HistoryRecordTone {
   if (status === "GOOD") return "success";
   if (status === "WEAK") return "error";
   if (status === "AVERAGE") return "warning";
+  return "neutral";
+}
+
+function toneForAttendanceStatus(status?: string | null): HistoryRecordTone {
+  if (status === "PRESENT") return "success";
+  if (status === "ABSENT") return "error";
+  if (status === "LATE" || status === "EXCUSED" || status === "MAKEUP") {
+    return "warning";
+  }
   return "neutral";
 }
 

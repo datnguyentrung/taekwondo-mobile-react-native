@@ -113,15 +113,70 @@ describe('historyFilter.logic', () => {
     expect(grouped[0]).toEqual({
       dateLabel: '09-08-2026',
       formattedDateHeader: 'Chủ Nhật, 09/08/2026',
-      countLabel: '2 buổi',
+      countLabel: '2',
       records: [records[0], records[1]],
+      branchShiftGroups: [
+        {
+          key: '09-08-2026__Cơ sở 2__Ca 1',
+          branchLabel: 'Cơ sở 2',
+          shiftLabel: 'Ca 1',
+          title: 'Cơ sở 2 · Ca 1',
+          countLabel: '1',
+          records: [records[0]],
+        },
+        {
+          key: '09-08-2026__Cơ sở 3__Ca 2',
+          branchLabel: 'Cơ sở 3',
+          shiftLabel: 'Ca 2',
+          title: 'Cơ sở 3 · Ca 2',
+          countLabel: '1',
+          records: [records[1]],
+        },
+      ],
     });
     expect(grouped[1]).toEqual({
       dateLabel: '15-04-2026',
       formattedDateHeader: 'Thứ Tư, 15/04/2026',
-      countLabel: '1 buổi',
+      countLabel: '1',
       records: [records[2]],
+      branchShiftGroups: [
+        {
+          key: '15-04-2026__Cơ sở 2__Ca 1',
+          branchLabel: 'Cơ sở 2',
+          shiftLabel: 'Ca 1',
+          title: 'Cơ sở 2 · Ca 1',
+          countLabel: '1',
+          records: [records[2]],
+        },
+      ],
     });
+  });
+
+  it('sorts records and branchShiftGroups by branch first, then shift (numeric)', () => {
+    const unsorted: HistoryRecordViewModel[] = [
+      { ...records[0], id: 'r-6-2', dateLabel: '22-12-2026', branchLabel: 'Cơ sở 6', shiftLabel: 'Ca 2' },
+      { ...records[0], id: 'r-1-2', dateLabel: '22-12-2026', branchLabel: 'Cơ sở 1', shiftLabel: 'Ca 2' },
+      { ...records[0], id: 'r-10-1', dateLabel: '22-12-2026', branchLabel: 'Cơ sở 10', shiftLabel: 'Ca 1' },
+      { ...records[0], id: 'r-6-1', dateLabel: '22-12-2026', branchLabel: 'Cơ sở 6', shiftLabel: 'Ca 1' },
+      { ...records[0], id: 'r-1-1', dateLabel: '22-12-2026', branchLabel: 'Cơ sở 1', shiftLabel: 'Ca 1' },
+    ];
+
+    const grouped = groupHistoryRecordsByDate(unsorted, 'student');
+
+    expect(grouped[0].records.map((r) => r.id)).toEqual([
+      'r-1-1',
+      'r-1-2',
+      'r-6-1',
+      'r-6-2',
+      'r-10-1',
+    ]);
+    expect(grouped[0].branchShiftGroups.map((g) => g.title)).toEqual([
+      'Cơ sở 1 · Ca 1',
+      'Cơ sở 1 · Ca 2',
+      'Cơ sở 6 · Ca 1',
+      'Cơ sở 6 · Ca 2',
+      'Cơ sở 10 · Ca 1',
+    ]);
   });
 });
 

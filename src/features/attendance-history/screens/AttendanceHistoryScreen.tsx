@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
+  RefreshControl,
+  ScrollView,
   SectionList,
   StyleSheet,
   View,
@@ -9,12 +11,18 @@ import { AttendanceListSkeleton } from "@/features/session-attendance/components
 import { Calendar, Tuning, X } from "reicon-react-native";
 
 import { useFeatureFlag } from "@/features/activities";
+import { usePermissions } from "@/features/authorization";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
+import { Accordion } from "@/shared/ui/Accordion";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
 import { ThemedText } from "@/shared/ui/ThemedText";
+import {
+  UnderlineTabs,
+  type UnderlineTabItem,
+} from "@/shared/ui/UnderlineTabs";
 import { Colors, radii } from "@/theme";
 
 import { HistoryRecordCard } from "../components/HistoryRecordCard";
@@ -22,7 +30,10 @@ import { HistorySelectSheet } from "../components/HistorySelectSheet";
 import { TrainingScoreFloatingButton } from "../components/TrainingScoreFloatingButton";
 import { TrainingScoreSheet } from "../components/TrainingScoreSheet";
 import { getMockHistoryRecords } from "../data/history.mock";
-import type { AttendanceHistoryMode } from "../domain/historyAccess";
+import {
+  getAvailableAttendanceHistoryModes,
+  type AttendanceHistoryMode,
+} from "../domain/historyAccess";
 import {
   getCurrentCalendarQuarter,
   getCurrentCalendarYear,
@@ -58,6 +69,12 @@ type AttendanceHistoryScreenProps = {
 type PickerType = "year" | "quarter" | null;
 
 const SHEET_HANDOFF_DELAY_MS = 140;
+
+const HISTORY_MODE_TABS: readonly UnderlineTabItem<AttendanceHistoryMode>[] = [
+  { value: "student", label: "Học viên" },
+  { value: "coach", label: "Huấn luyện viên" },
+  { value: "trial", label: "Tập thử" },
+];
 
 function getInitialYear(value?: string) {
   if (!value) return undefined;
@@ -133,7 +150,21 @@ export default function AttendanceHistoryScreen({
   initialFrom,
   initialTo,
 }: AttendanceHistoryScreenProps) {
+  const permissions = usePermissions();
   const trainingScoreEnabled = useFeatureFlag("training-score") !== false;
+  const [activeMode, setActiveMode] = useState<AttendanceHistoryMode>(mode);
+  const availableModes = useMemo(
+    () => getAvailableAttendanceHistoryModes(permissions),
+    [permissions],
+  );
+  const modeTabs = useMemo(
+    () =>
+      HISTORY_MODE_TABS.filter((tab) => availableModes.includes(tab.value)),
+    [availableModes],
+  );
+  useEffect(() => {
+    setActiveMode(mode);
+  }, [mode]);
   const [activeCourseId, setActiveCourseId] = useState<string | undefined>(
     initialCourseId,
   );
@@ -182,11 +213,13 @@ export default function AttendanceHistoryScreen({
   const [hasSearched, setHasSearched] = useState(hasInitialServerFilter);
   const historyActive = hasSearched || hasInitialServerFilter;
   const [scoreVisible, setScoreVisible] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const handoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const records = useMemo(
-    () => getMockHistoryRecords(mode === 'coach' ? 'coach' : 'student'),
-    [mode],
+    () => getMockHistoryRecords(activeMode === 'coach' ? 'coach' : 'student'),
+    [activeMode],
   );
   const filterGroups = useMemo(
     () => getHistoryFilterGroups(records),
@@ -208,12 +241,14 @@ export default function AttendanceHistoryScreen({
     strategy,
     refetch,
   } = useAttendanceHistoryQuery({
-    mode,
+    mode: activeMode,
     filters,
-    courseId: activeCourseId,
-    studentPersonId: activeStudentPersonId,
-    leadId: activeLeadId,
-    trialRegistrationId: activeTrialRegistrationId,
+    courseId: activeMode === "student" ? activeCourseId : undefined,
+    studentPersonId:
+      activeMode === "student" ? activeStudentPersonId : undefined,
+    leadId: activeMode === "trial" ? activeLeadId : undefined,
+    trialRegistrationId:
+      activeMode === "trial" ? activeTrialRegistrationId : undefined,
     dateRangeOverride: routeDateRange,
     enabled: historyActive,
   });
@@ -231,9 +266,56 @@ export default function AttendanceHistoryScreen({
     setActiveTrialRegistrationId(undefined);
   };
 
+  const handleModeChange = (nextMode: AttendanceHistoryMode) => {
+    if (nextMode === activeMode) return;
+    setActiveMode(nextMode);
+    setRouteDateRange(undefined);
+    setFilters({
+      ...emptyHistoryFilters,
+      year: selectedYear,
+      quarter: selectedQuarter,
+    });
+    setDraftFilters({
+      ...emptyHistoryFilters,
+      year: selectedYear,
+      quarter: selectedQuarter,
+    });
+    setFilterError(null);
+    setQuarterError(null);
+    setPicker(null);
+    setScoreVisible(false);
+    setExpandedGroups({});
+  };
+
+  const toggleGroup = useCallback((groupKey: string) => {
+    setExpandedGroups((current) => ({
+      ...current,
+      [groupKey]: !current[groupKey],
+    }));
+  }, []);
+
+  const handleRefresh = useCallback(async () => {
+    if (!historyActive) return;
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [historyActive, refetch]);
+
+  const refreshControl = historyActive ? (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={handleRefresh}
+      tintColor={Colors.light.primary}
+      colors={[Colors.light.primary]}
+    />
+  ) : undefined;
+
   const groupedRecords = useMemo(
-    () => groupHistoryRecordsByDate(visibleRecords, mode),
-    [visibleRecords, mode],
+    () => groupHistoryRecordsByDate(visibleRecords, activeMode),
+    [visibleRecords, activeMode],
   );
 
   const sections = useMemo(
@@ -242,7 +324,7 @@ export default function AttendanceHistoryScreen({
         dateLabel: group.dateLabel,
         formattedDateHeader: group.formattedDateHeader,
         countLabel: group.countLabel,
-        data: group.records,
+        data: group.branchShiftGroups,
       })),
     [groupedRecords],
   );
@@ -252,16 +334,11 @@ export default function AttendanceHistoryScreen({
   const selectedRange = historyActive
     ? routeDateRange ?? getHistoryFilterDateRange(filters)
     : null;
-  const title =
-    mode === "student"
-      ? "Điểm danh"
-      : mode === "trial"
-        ? "Tập thử"
-        : "Chấm công";
+  const title = "Lịch sử";
   const filterLabel =
-    mode === "student"
+    activeMode === "student"
       ? "Lọc lịch sử điểm danh"
-      : mode === "trial"
+      : activeMode === "trial"
         ? "Lọc lịch sử tập thử"
         : "Lọc lịch sử chấm công";
 
@@ -349,7 +426,8 @@ export default function AttendanceHistoryScreen({
     <>
       <StackScreenLayout
         title={title}
-        scrollEnabled={!isStickyHeaderEnabled}
+        scrollEnabled={false}
+        contentContainerStyle={styles.layoutContent}
         rightActions={
           <>
             {historyActive ? (
@@ -365,30 +443,43 @@ export default function AttendanceHistoryScreen({
           </>
         }
         floatingContent={
-          historyActive && mode === "student" && trainingScoreEnabled ? (
+          historyActive && activeMode === "student" && trainingScoreEnabled ? (
             <TrainingScoreFloatingButton
               onPress={() => setScoreVisible(true)}
             />
           ) : undefined
         }
       >
+        {modeTabs.length > 1 ? (
+          <View style={styles.stickyTabs}>
+            <UnderlineTabs
+              items={modeTabs}
+              value={activeMode}
+              onChange={handleModeChange}
+              testID="attendance-history-mode-tabs"
+            />
+          </View>
+        ) : null}
         {isStickyHeaderEnabled ? (
           <SectionList
             sections={historyActive && visibleRecords.length ? sections : []}
-            keyExtractor={(item) => item.id}
+            keyExtractor={(item) => item.key}
             stickySectionHeadersEnabled
             showsVerticalScrollIndicator={false}
+            refreshControl={refreshControl}
             contentContainerStyle={styles.sectionListContent}
             ListHeaderComponent={
               <View style={styles.formContainer}>
-                {activeCourseId || activeStudentPersonId ? (
+                {activeMode === "student" &&
+                (activeCourseId || activeStudentPersonId) ? (
                   <ActiveCourseScopeBanner
                     courseName={activeCourseName}
                     studentName={activeStudentName}
                     onClear={handleClearCourseScope}
                   />
                 ) : null}
-                {mode === "trial" && (activeLeadId || activeTrialRegistrationId) ? (
+                {activeMode === "trial" &&
+                (activeLeadId || activeTrialRegistrationId) ? (
                   <View style={styles.courseScopeBanner}>
                     <View style={styles.courseScopeContent}>
                       <ThemedText type="caption" style={styles.courseScopeLabel}>
@@ -473,7 +564,28 @@ export default function AttendanceHistoryScreen({
             )}
             renderItem={({ item }) => (
               <View style={styles.cardItemWrapper}>
-                <HistoryRecordCard record={item} />
+                <Accordion
+                  title={item.title}
+                  expanded={Boolean(expandedGroups[item.key])}
+                  onToggle={() => toggleGroup(item.key)}
+                  rightAccessory={
+                    <View style={styles.countBadge}>
+                      <ThemedText type="bodySmall" style={styles.countBadgeText}>
+                        {item.countLabel}
+                      </ThemedText>
+                    </View>
+                  }
+                >
+                  <View style={styles.accordionCards}>
+                    {item.records.map((record, index) => (
+                      <HistoryRecordCard
+                        key={record.id}
+                        record={record}
+                        showDivider={index < item.records.length - 1}
+                      />
+                    ))}
+                  </View>
+                </Accordion>
               </View>
             )}
             ListEmptyComponent={
@@ -490,8 +602,14 @@ export default function AttendanceHistoryScreen({
             }
           />
         ) : (
-          <View style={styles.content}>
-            {activeCourseId || activeStudentPersonId ? (
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={refreshControl}
+            contentContainerStyle={styles.content}
+          >
+            {activeMode === "student" &&
+            (activeCourseId || activeStudentPersonId) ? (
               <ActiveCourseScopeBanner
                 courseName={activeCourseName}
                 studentName={activeStudentName}
@@ -559,8 +677,33 @@ export default function AttendanceHistoryScreen({
                         </View>
                       </View>
                       <View style={styles.dateGroupCards}>
-                        {group.records.map((record) => (
-                          <HistoryRecordCard key={record.id} record={record} />
+                        {group.branchShiftGroups.map((subGroup) => (
+                          <Accordion
+                            key={subGroup.key}
+                            title={subGroup.title}
+                            expanded={Boolean(expandedGroups[subGroup.key])}
+                            onToggle={() => toggleGroup(subGroup.key)}
+                            rightAccessory={
+                              <View style={styles.countBadge}>
+                                <ThemedText
+                                  type="bodySmall"
+                                  style={styles.countBadgeText}
+                                >
+                                  {subGroup.countLabel}
+                                </ThemedText>
+                              </View>
+                            }
+                          >
+                            <View style={styles.accordionCards}>
+                              {subGroup.records.map((record, index) => (
+                                <HistoryRecordCard
+                                  key={record.id}
+                                  record={record}
+                                  showDivider={index < subGroup.records.length - 1}
+                                />
+                              ))}
+                            </View>
+                          </Accordion>
                         ))}
                       </View>
                     </View>
@@ -577,7 +720,7 @@ export default function AttendanceHistoryScreen({
                 </View>
               )
             ) : null}
-          </View>
+          </ScrollView>
         )}
       </StackScreenLayout>
 
@@ -652,6 +795,12 @@ export default function AttendanceHistoryScreen({
 }
 
 const styles = StyleSheet.create({
+  layoutContent: {
+    gap: 0,
+  },
+  stickyTabs: {
+    backgroundColor: Colors.light.surface,
+  },
   content: {
     paddingHorizontal: 16,
     paddingTop: 24,
@@ -720,7 +869,11 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   dateGroupCards: {
-    gap: 16,
+    gap: 12,
+  },
+  accordionCards: {
+    gap: 0,
+    paddingVertical: 0,
   },
   emptyState: {
     alignItems: "center",

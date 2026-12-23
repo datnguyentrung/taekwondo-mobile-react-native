@@ -10,6 +10,10 @@ import type {
   CourseScheduleUpsertRequest,
   CourseScheduleUpdateRequest,
   CourseScheduleTypeChangePolicy,
+  CourseScheduleLinkResponse,
+  CourseScheduleLinkCreateRequest,
+  CourseScheduleLinkUpdateRequest,
+  CourseScheduleSimpleResponse,
   CourseUpdateRequest,
 } from "./course.dto";
 
@@ -84,5 +88,59 @@ export const courseApi = {
     options?: { signal?: AbortSignal },
   ): Promise<void> {
     await javaApi.delete(`/courses/${courseId}`, { signal: options?.signal });
+  },
+  async listAllSchedules(
+    params?: { page?: number; size?: number; sort?: string | string[] },
+    options?: { signal?: AbortSignal },
+  ): Promise<PageResponse<CourseScheduleSimpleResponse>> {
+    const response = await javaApi.get<PageResponse<CourseScheduleSimpleResponse>>(
+      "/course-schedules",
+      { params, signal: options?.signal },
+    );
+    return response.data;
+  },
+  async listLinkedSchedules(
+    courseId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<CourseScheduleLinkResponse[]> {
+    const response = await javaApi.get<CourseScheduleLinkResponse[]>(
+      `/courses/${courseId}/linked-schedules`,
+      { signal: options?.signal },
+    );
+    return response.data;
+  },
+  async linkSchedule(
+    courseId: string,
+    request: CourseScheduleLinkCreateRequest,
+    options?: { signal?: AbortSignal },
+  ): Promise<CourseScheduleLinkResponse> {
+    const response = await javaApi.post<CourseScheduleLinkResponse>(
+      `/courses/${courseId}/linked-schedules`,
+      request,
+      { signal: options?.signal },
+    );
+    return response.data;
+  },
+  async updateLinkedSchedule(
+    courseId: string,
+    linkId: string,
+    request: CourseScheduleLinkUpdateRequest,
+    options?: { signal?: AbortSignal },
+  ): Promise<CourseScheduleLinkResponse> {
+    const response = await javaApi.put<CourseScheduleLinkResponse>(
+      `/courses/${courseId}/linked-schedules/${linkId}`,
+      request,
+      { signal: options?.signal },
+    );
+    return response.data;
+  },
+  async removeLinkedSchedule(
+    courseId: string,
+    linkId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<void> {
+    await javaApi.delete(`/courses/${courseId}/linked-schedules/${linkId}`, {
+      signal: options?.signal,
+    });
   },
 };
