@@ -1,5 +1,15 @@
 {
   "skills": {
+    "app-store-audit": {
+      "computedHash": "fb43a3294aae46b21db2a3b4f5a6ccce02c92ba12079a777c92ba70a795487ef",
+      "source": "../Project/app-store-compliance",
+      "sourceType": "local"
+    },
+    "app-store-compliance": {
+      "computedHash": "d274b4ae7086536b09d2267d4f32c833cea6532ae618e8d49025053c955a30ea",
+      "source": "../Project/app-store-compliance",
+      "sourceType": "local"
+    },
     "codebase-design": {
       "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
       "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
@@ -47,6 +57,13 @@
       "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
       "skillPath": "skills/frontend-design/SKILL.md",
       "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "security-audit": {
+      "commit": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f",
+      "computedHash": "df23e2827245d1e3128c698319ab88fbda0837053ba5d91ef08df8e4bb3211f7",
+      "skillPath": "skills/security-audit/SKILL.md",
+      "source": "cloudflare/security-audit-skill",
       "sourceType": "github"
     },
     "senior-frontend": {
