@@ -43,6 +43,13 @@ import {
 type StaffAssignmentScreenProps = {
   courseId: string;
   memberKind: Exclude<CourseMemberKind, "students">;
+  initialStep?: 1 | 2;
+  initialStaffPerson?: {
+    personId: string;
+    fullName: string;
+    personCode?: string | null;
+    gender?: boolean | null;
+  };
 };
 
 type TabKey = "staff" | "assignment";
@@ -62,14 +69,27 @@ function formatDateDisplay(ymd: string): string {
 export function StaffAssignmentScreen({
   courseId,
   memberKind,
+  initialStep = 1,
+  initialStaffPerson,
 }: StaffAssignmentScreenProps) {
   const router = useRouter();
   const toast = useToast();
 
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2>(
+    initialStaffPerson ? initialStep : 1,
+  );
   const [search, setSearch] = useState("");
   const [selectedPerson, setSelectedPerson] =
-    useState<PersonSimpleResponse | null>(null);
+    useState<PersonSimpleResponse | null>(
+      initialStaffPerson
+        ? ({
+            personId: initialStaffPerson.personId,
+            fullName: initialStaffPerson.fullName,
+            personCode: initialStaffPerson.personCode ?? undefined,
+            gender: initialStaffPerson.gender ?? undefined,
+          } as PersonSimpleResponse)
+        : null,
+    );
   const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
   const [assignmentType, setAssignmentType] = useState<AssignmentType>(
     memberKind === "coaches" ? "PRIMARY_COACH" : "TEACHING_ASSISTANT",

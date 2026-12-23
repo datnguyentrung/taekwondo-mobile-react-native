@@ -16,6 +16,7 @@ import {
   useCourseDetail,
   useUpdateCourseSchedule,
 } from "@/features/course/queries/courseCatalogQueries";
+import { useCourseScheduleStaffAssignments } from "@/features/course-staff-assignment";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -28,9 +29,9 @@ import {
   type FloatingActionItem,
 } from "@/shared/ui/FloatingActionBar";
 import {
-  SegmentedControl,
-  type SegmentedControlOption,
-} from "@/shared/ui/SegmentedControl";
+  UnderlineTabs,
+  type UnderlineTabItem,
+} from "@/shared/ui/UnderlineTabs";
 import { useToast } from "@/shared/ui/Toast";
 
 export function CourseScheduleEditScreen({
@@ -44,7 +45,6 @@ export function CourseScheduleEditScreen({
   const toast = useToast();
   const query = useCourseDetail(courseId);
   const update = useUpdateCourseSchedule();
-  const { refreshing, onRefresh } = useScreenRefresh([query]);
 
   const canUpdateSchedule = useCan(Permission.COURSE_UPDATE);
   const canReadAssignments = useCan(Permission.COURSE_STAFF_ASSIGNMENT_READ);
@@ -63,6 +63,12 @@ export function CourseScheduleEditScreen({
       ),
     [course?.schedules, courseScheduleId],
   );
+
+  const assignmentsQuery = useCourseScheduleStaffAssignments(
+    schedule?.courseScheduleId,
+    Boolean(schedule) && canReadAssignments,
+  );
+  const { refreshing, onRefresh } = useScreenRefresh([query, assignmentsQuery]);
 
   const canManageAssignments =
     canReadAssignments ||
@@ -139,7 +145,7 @@ export function CourseScheduleEditScreen({
     [],
   );
 
-  const tabOptions: SegmentedControlOption<"schedule" | "staff">[] = [];
+  const tabOptions: UnderlineTabItem<"schedule" | "staff">[] = [];
   if (canUpdateSchedule) {
     tabOptions.push({ value: "schedule", label: "Thông tin lịch" });
   }
@@ -180,8 +186,8 @@ export function CourseScheduleEditScreen({
         ) : (
           <>
             {tabOptions.length > 0 ? (
-              <SegmentedControl
-                options={tabOptions}
+              <UnderlineTabs
+                items={tabOptions}
                 value={section}
                 onChange={setSection}
               />

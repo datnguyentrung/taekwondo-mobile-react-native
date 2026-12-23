@@ -29,7 +29,6 @@ import { asHref } from "@/features/student-commerce/utils/studentCommerceUtils";
 import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { resolveDetailTitle } from "@/routes/navigation/utils/screenTitle";
 import { CancellableLoadingOverlay } from "@/shared/ui/CancellableLoadingOverlay";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
@@ -270,7 +269,7 @@ export function AdminCourseDetailScreen({ courseId }: CourseRouteProps) {
   return (
     <>
       <StackScreenLayout
-        title={resolveDetailTitle(course, { fallback: "Khóa học" })}
+        title="Chi tiết khóa học"
         refreshing={refreshing}
         onRefresh={onRefresh}
         floatingContent={

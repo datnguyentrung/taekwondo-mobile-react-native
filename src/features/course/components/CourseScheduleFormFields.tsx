@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Pressable, View } from "react-native";
 
 import type {
   CourseScheduleUpdateRequest,
@@ -22,6 +22,7 @@ import {
   AdminLoadingState,
   AdminPickerField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { DatePickerSheet } from "@/shared/ui/DatePickerSheet";
 import type { FloatingActionItem } from "@/shared/ui/FloatingActionBar";
 import { PickerPopover } from "@/shared/ui/PickerPopover";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -58,6 +59,7 @@ export function useCourseScheduleFormState({
   active,
   mode,
   schedule,
+  initialSessionType = "STANDARD",
   submitting,
   canSubmitSchedule,
   onCancel,
@@ -66,6 +68,7 @@ export function useCourseScheduleFormState({
   active: boolean;
   mode: "create" | "edit";
   schedule?: CourseScheduleView;
+  initialSessionType?: "REQUIRED" | "STANDARD";
   submitting: boolean;
   canSubmitSchedule: boolean;
   onCancel: () => void;
@@ -80,10 +83,13 @@ export function useCourseScheduleFormState({
   const [status, setStatus] =
     useState<CourseScheduleUpsertRequest["status"]>("ACTIVE");
   const [sessionType, setSessionType] = useState<"REQUIRED" | "STANDARD">(
-    "STANDARD",
+    initialSessionType,
   );
   const [effectiveFrom, setEffectiveFrom] = useState("");
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [datePickerTarget, setDatePickerTarget] = useState<
+    "startDate" | "endDate" | null
+  >(null);
   const [attempted, setAttempted] = useState(false);
   const [today] = useState(() => formatDateYMD(Date.now()));
 
@@ -122,12 +128,13 @@ export function useCourseScheduleFormState({
       setStartDate(formatDateYMD(Date.now()));
       setEndDate("");
       setStatus("ACTIVE");
-      setSessionType("STANDARD");
+      setSessionType(initialSessionType);
     }
     setAttempted(false);
     setEffectiveFrom("");
     setPickerVisible(false);
-  }, [active, mode, schedule]);
+    setDatePickerTarget(null);
+  }, [active, initialSessionType, mode, schedule]);
 
   const branches = optionsQuery.data?.content ?? [];
   const selectedBranch = branches.find((item) => item.branchId === branchId);
@@ -265,6 +272,8 @@ export function useCourseScheduleFormState({
     typePolicy,
     pickerVisible,
     setPickerVisible,
+    datePickerTarget,
+    setDatePickerTarget,
     attempted,
     optionsQuery,
     branches,
@@ -421,13 +430,15 @@ export function CourseScheduleFormFields({
       </View>
 
       <View style={styles.fieldGroup}>
-        <AdminField
+        <AdminPickerField
           label="Ngày bắt đầu *"
-          value={form.startDate}
-          placeholder="YYYY-MM-DD"
-          editable={canSubmitSchedule && !submitting}
-          keyboardType="numbers-and-punctuation"
-          onChangeText={form.setStartDate}
+          valueLabel={form.startDate || undefined}
+          placeholder="Chọn ngày bắt đầu"
+          onPress={() => {
+            if (canSubmitSchedule && !submitting) {
+              form.setDatePickerTarget("startDate");
+            }
+          }}
         />
         {form.attempted && form.errors.startDate ? (
           <FieldError message={form.errors.startDate} />
@@ -435,14 +446,28 @@ export function CourseScheduleFormFields({
       </View>
 
       <View style={styles.fieldGroup}>
-        <AdminField
+        <AdminPickerField
           label="Ngày kết thúc"
-          value={form.endDate}
-          placeholder="YYYY-MM-DD (không bắt buộc)"
-          editable={canSubmitSchedule && !submitting}
-          keyboardType="numbers-and-punctuation"
-          onChangeText={form.setEndDate}
+          valueLabel={form.endDate || undefined}
+          placeholder="Chọn ngày kết thúc (không bắt buộc)"
+          onPress={() => {
+            if (canSubmitSchedule && !submitting) {
+              form.setDatePickerTarget("endDate");
+            }
+          }}
         />
+        {form.endDate && canSubmitSchedule && !submitting ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Xóa ngày kết thúc"
+            onPress={() => form.setEndDate("")}
+            style={styles.clearDateButton}
+          >
+            <ThemedText type="caption" style={styles.clearDateText}>
+              Xóa ngày kết thúc
+            </ThemedText>
+          </Pressable>
+        ) : null}
         {form.attempted && form.errors.endDate ? (
           <FieldError message={form.errors.endDate} />
         ) : null}
@@ -491,23 +516,51 @@ export function CourseScheduleClassPicker({
   form: ReturnType<typeof useCourseScheduleFormState>;
   useModal?: boolean;
 }) {
+  const maxYear = new Date().getFullYear() + 5;
+  const activeDateTarget = form.datePickerTarget;
+
   return (
-    <PickerPopover
-      visible={form.pickerVisible}
-      useModal={useModal}
-      title="Chọn cơ sở"
-      subtitle="Cơ sở hoạt động"
-      selectedValue={form.branchId ? String(form.branchId) : ""}
-      onSelect={(value) => form.setBranchId(Number(value))}
-      onClose={() => form.setPickerVisible(false)}
-      options={form.branches
-        .filter((item) => item.status === "OPERATING")
-        .map((item) => ({
-          value: String(item.branchId),
-          label: item.name,
-          subtitle: item.address ?? undefined,
-        }))}
-    />
+    <>
+      <PickerPopover
+        visible={form.pickerVisible}
+        useModal={useModal}
+        title="Chọn cơ sở"
+        subtitle="Cơ sở hoạt động"
+        selectedValue={form.branchId ? String(form.branchId) : ""}
+        onSelect={(value) => form.setBranchId(Number(value))}
+        onClose={() => form.setPickerVisible(false)}
+        options={form.branches
+          .filter((item) => item.status === "OPERATING")
+          .map((item) => ({
+            value: String(item.branchId),
+            label: item.name,
+            subtitle: item.address ?? undefined,
+          }))}
+      />
+      <DatePickerSheet
+        visible={activeDateTarget !== null}
+        presentation={useModal ? "modal" : "inline"}
+        title={
+          activeDateTarget === "startDate"
+            ? "Chọn ngày bắt đầu"
+            : "Chọn ngày kết thúc"
+        }
+        value={
+          activeDateTarget === "startDate" ? form.startDate : form.endDate
+        }
+        minYear={2020}
+        maxYear={maxYear}
+        onClose={() => form.setDatePickerTarget(null)}
+        onConfirm={(dateYmd) => {
+          if (activeDateTarget === "startDate") {
+            form.setStartDate(dateYmd);
+          } else if (activeDateTarget === "endDate") {
+            form.setEndDate(dateYmd);
+          }
+          form.setDatePickerTarget(null);
+        }}
+      />
+    </>
   );
 }
 
@@ -524,5 +577,7 @@ const styles = StyleSheet.create({
   timeRow: { flexDirection: "row", gap: 12 },
   timeField: { flex: 1 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  clearDateButton: { alignSelf: "flex-start", paddingVertical: 4 },
+  clearDateText: { color: Colors.light.primary, fontWeight: "600" },
   error: { color: Colors.light.error },
 });

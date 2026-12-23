@@ -12,6 +12,7 @@ import type {
   CourseScheduleTypeChangePolicy,
   CourseScheduleLinkResponse,
   CourseScheduleLinkCreateRequest,
+  CourseScheduleLinkDeleteRequest,
   CourseScheduleLinkUpdateRequest,
   CourseScheduleSimpleResponse,
   CourseUpdateRequest,
@@ -113,8 +114,8 @@ export const courseApi = {
     courseId: string,
     request: CourseScheduleLinkCreateRequest,
     options?: { signal?: AbortSignal },
-  ): Promise<CourseScheduleLinkResponse> {
-    const response = await javaApi.post<CourseScheduleLinkResponse>(
+  ): Promise<CourseScheduleLinkResponse[]> {
+    const response = await javaApi.post<CourseScheduleLinkResponse[]>(
       `/courses/${courseId}/linked-schedules`,
       request,
       { signal: options?.signal },
@@ -140,6 +141,16 @@ export const courseApi = {
     options?: { signal?: AbortSignal },
   ): Promise<void> {
     await javaApi.delete(`/courses/${courseId}/linked-schedules/${linkId}`, {
+      signal: options?.signal,
+    });
+  },
+  async removeLinkedSchedules(
+    courseId: string,
+    request: CourseScheduleLinkDeleteRequest,
+    options?: { signal?: AbortSignal },
+  ): Promise<void> {
+    await javaApi.delete(`/courses/${courseId}/linked-schedules`, {
+      data: request,
       signal: options?.signal,
     });
   },

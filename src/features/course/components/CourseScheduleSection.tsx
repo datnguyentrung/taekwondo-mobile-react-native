@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from "react-native";
-import { Bullhorn, Calendar, CalendarMinus, ChevronRight } from "reicon-react-native";
+import { Bullhorn, ChevronRight } from "reicon-react-native";
 
 import {
   WeekdayCode,
@@ -78,11 +78,19 @@ export function CourseScheduleSection({
   );
 }
 
+function formatDateDisplay(ymd?: string | null): string {
+  if (!ymd) return "";
+  const [y, m, d] = ymd.split("-");
+  return y && m && d ? `${d}/${m}/${y}` : ymd;
+}
+
 export function ScheduleRow({
   schedule,
   onPress,
   onAnnouncePress,
   selection,
+  showBranch = true,
+  showChevron = true,
 }: {
   schedule: CourseScheduleView;
   onPress: () => void;
@@ -90,14 +98,27 @@ export function ScheduleRow({
   onAnnouncePress?: () => void;
   /** Multi-select mode: the whole row toggles instead of opening the detail. */
   selection?: { selected: boolean; disabled?: boolean };
+  showBranch?: boolean;
+  showChevron?: boolean;
 }) {
   const weekday = scheduleWeekdayLabel(schedule);
   const time =
     schedule.startTime && schedule.endTime
-      ? `${schedule.startTime.slice(0, 5)} - ${schedule.endTime.slice(0, 5)}`
+      ? `${schedule.startTime.slice(0, 5)} – ${schedule.endTime.slice(0, 5)}`
       : "Chưa cập nhật";
   const inactive =
     schedule.status === "INACTIVE" || Boolean(schedule.successorScheduleId);
+
+  const staffGroups: Array<{ roleLabel: string; names: string[] }> = [];
+  for (const staff of schedule.staffAssignments) {
+    const existing = staffGroups.find((g) => g.roleLabel === staff.roleLabel);
+    if (existing) {
+      existing.names.push(staff.fullName);
+    } else {
+      staffGroups.push({ roleLabel: staff.roleLabel, names: [staff.fullName] });
+    }
+  }
+
   return (
     <Pressable
       accessibilityRole={selection ? "checkbox" : "button"}
@@ -117,135 +138,152 @@ export function ScheduleRow({
         activeEffect(pressed, "pressed"),
       ]}
     >
-      {selection ? <CheckboxMark checked={selection.selected} /> : null}
-      <View style={[styles.icon, inactive && styles.iconInactive]}>
-        <AppIcon
-          icon={inactive ? <CalendarMinus /> : <Calendar />}
-          size={18}
-          color={inactive ? Colors.light.textSecondary : Colors.light.primary}
-        />
-      </View>
-      <View style={styles.main}>
+      <View style={styles.topRow}>
+        {selection ? <CheckboxMark checked={selection.selected} /> : null}
         <View style={styles.metaColumn}>
-          <ThemedText type="bodySmall" style={styles.title}>
+          <ThemedText type="bodySmall" style={styles.weekday}>
             {weekday}
           </ThemedText>
-          <ThemedText type="caption" style={styles.muted}>
-            {schedule.branchName || "Chưa cập nhật cơ sở"}
+          <ThemedText
+            type="title"
+            style={[styles.timeHeading, inactive && styles.textInactive]}
+          >
+            {time}
           </ThemedText>
+          {showBranch ? (
+            <ThemedText type="caption" style={styles.muted}>
+              {schedule.branchName || "Chưa cập nhật cơ sở"}
+            </ThemedText>
+          ) : null}
           <ThemedText type="caption" style={styles.muted}>
-            {schedule.startDate}
-            {schedule.endDate ? ` → ${schedule.endDate}` : ""}
+            Từ {formatDateDisplay(schedule.startDate)}
+            {schedule.endDate ? ` → ${formatDateDisplay(schedule.endDate)}` : ""}
             {schedule.successorScheduleId ? " · Phiên bản cũ" : ""}
           </ThemedText>
         </View>
-        <View style={styles.timingColumn}>
-          <View
-            style={[styles.timeBadge, inactive && styles.timeBadgeInactive]}
+        {selection ? null : onAnnouncePress ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Gửi thông báo cho lịch ${weekday}`}
+            hitSlop={4}
+            onPress={onAnnouncePress}
+            style={({ pressed }) => [
+              styles.announceButton,
+              activeEffect(pressed, "pressed"),
+            ]}
           >
-            <ThemedText
-              type="caption"
-              style={[styles.timeText, inactive && styles.timeTextInactive]}
-            >
-              {time}
-            </ThemedText>
-          </View>
-          {schedule.staffAssignments.length ? (
-            schedule.staffAssignments.map((staff) => (
-              <View key={staff.assignmentId} style={styles.staffRow}>
-                <ThemedText
-                  type="caption"
-                  style={styles.staffName}
-                  numberOfLines={1}
-                >
-                  {staff.fullName}
-                </ThemedText>
-                <ThemedText type="caption" style={styles.staffRole}>
-                  {staff.roleLabel}
-                </ThemedText>
-              </View>
-            ))
-          ) : (
-            <ThemedText type="caption" style={styles.staffName}>
-              Chưa phân công
-            </ThemedText>
-          )}
-        </View>
+            <AppIcon icon={<Bullhorn />} size={20} color={Colors.light.primary} />
+          </Pressable>
+        ) : null}
+        {selection || !showChevron ? null : (
+          <AppIcon
+            icon={<ChevronRight />}
+            size={18}
+            color={inactive ? Colors.light.textSecondary : Colors.light.primary}
+          />
+        )}
       </View>
-      {selection ? null : onAnnouncePress ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Gửi thông báo cho lịch ${weekday}`}
-          hitSlop={4}
-          onPress={onAnnouncePress}
-          style={({ pressed }) => [styles.announce, activeEffect(pressed, "pressed")]}
-        >
-          <AppIcon icon={<Bullhorn />} size={22} color={Colors.light.primary} />
-        </Pressable>
-      ) : null}
-      {selection ? null : (
-        <AppIcon
-          icon={<ChevronRight />}
-          size={18}
-          color={inactive ? Colors.light.textSecondary : Colors.light.primary}
-        />
-      )}
+
+      <View style={styles.divider} />
+
+      <View style={styles.staffSection}>
+        {staffGroups.length ? (
+          staffGroups.map((group) => {
+            const isPrimary = group.roleLabel === "HLV chính";
+            return (
+              <View key={group.roleLabel} style={styles.staffGroupRow}>
+                <ThemedText type="caption" style={styles.staffRoleLabel}>
+                  {group.roleLabel}
+                </ThemedText>
+                <View style={styles.staffNamesColumn}>
+                  {group.names.map((name, idx) => (
+                    <ThemedText
+                      key={`${group.roleLabel}-${idx}-${name}`}
+                      type="bodySmall"
+                      style={[
+                        styles.staffNameValue,
+                        isPrimary && styles.staffNamePrimary,
+                        inactive && styles.textInactive,
+                      ]}
+                    >
+                      {name}
+                    </ThemedText>
+                  ))}
+                </View>
+              </View>
+            );
+          })
+        ) : (
+          <ThemedText type="caption" style={styles.muted}>
+            Chưa phân công
+          </ThemedText>
+        )}
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 72,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.two,
-    paddingVertical: 12,
+    paddingVertical: 14,
+    gap: 12,
   },
   rowDisabled: { opacity: 0.5 },
-  announce: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  icon: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: hexToRgba(Colors.light.primary, 0.1),
-  },
-  iconInactive: { backgroundColor: Colors.light.backgroundElement },
-  main: {
-    flex: 1,
-    minWidth: 0,
+  topRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     gap: Spacing.two,
   },
   metaColumn: { flex: 1, minWidth: 0, gap: 2 },
-  timingColumn: { alignItems: "flex-end", gap: 4, minWidth: 0 },
-  title: { color: Colors.light.text, fontWeight: "700" },
-  muted: { color: Colors.light.textSecondary },
-  timeBadge: {
-    borderRadius: radii.pill,
-    backgroundColor: hexToRgba(Colors.light.primary, 0.1),
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+  weekday: { color: Colors.light.textSecondary, fontSize: 13 },
+  timeHeading: {
+    fontSize: 22,
+    lineHeight: 28,
+    color: Colors.light.text,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
   },
-  timeBadgeInactive: { backgroundColor: Colors.light.backgroundElement },
-  timeText: { color: Colors.light.primary, fontWeight: "700" },
-  timeTextInactive: { color: Colors.light.textSecondary },
-  staffRow: {
-    flexDirection: "row",
+  textInactive: { color: Colors.light.textSecondary },
+  muted: { color: Colors.light.textSecondary, fontVariant: ["tabular-nums"] },
+  announceButton: {
+    width: 42,
+    height: 42,
+    borderRadius: radii.md,
+    backgroundColor: Colors.light.primarySoft,
     alignItems: "center",
-    justifyContent: "flex-end",
-    gap: 5,
-    maxWidth: 148,
+    justifyContent: "center",
+    borderCurve: "continuous",
   },
-  staffName: {
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.light.divider,
+  },
+  staffSection: {
+    gap: 8,
+  },
+  staffGroupRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+  },
+  staffRoleLabel: {
+    width: 80,
     color: Colors.light.textSecondary,
-    textAlign: "right",
-    flexShrink: 1,
+    lineHeight: 20,
   },
-  staffRole: { color: Colors.light.primary, fontWeight: "700", flexShrink: 0 },
+  staffNamesColumn: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+    alignItems: "flex-end",
+  },
+  staffNameValue: {
+    color: Colors.light.text,
+    lineHeight: 20,
+    textAlign: "right",
+  },
+  staffNamePrimary: {
+    fontWeight: "700",
+  },
   empty: { color: Colors.light.textSecondary },
 });

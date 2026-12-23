@@ -12,8 +12,11 @@ import { courseStaffAssignmentApi } from "@/features/course-staff-assignment/api
 import type {
   CourseStaffAssignmentBatchCreateRequest,
   CourseStaffAssignmentCreateRequest,
+  CourseStaffAssignmentListResponse,
+  CourseStaffAssignmentResponse,
   CourseStaffAssignmentSimpleResponse,
 } from "@/features/course-staff-assignment/api/course-staff-assignment.dto";
+import { courseStaffAssignmentKeys } from "@/features/course-staff-assignment/queries/courseStaffAssignmentQueries";
 import { courseCatalogKeys } from "@/features/course/queries/courseCatalogQueries";
 import { personApi } from "@/features/person/api/personApi";
 import { studentEnrollmentApi } from "@/features/student-enrollment/api/studentEnrollmentApi";
@@ -103,13 +106,51 @@ export function useCreateCourseStaffAssignment(courseId: string) {
       request: CourseStaffAssignmentCreateRequest;
       signal?: AbortSignal;
     }) => courseStaffAssignmentApi.create(request, { signal }),
-    onSuccess: async () => {
+    onSuccess: async (created) => {
+      appendAssignmentsToScheduleCaches(queryClient, [created]);
       await Promise.all([
         invalidateEntity(queryClient, courseMemberRosterKeys.all),
+        invalidateEntity(queryClient, courseStaffAssignmentKeys.all),
         invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
       ]);
     },
   });
+}
+
+function appendAssignmentsToScheduleCaches(
+  queryClient: ReturnType<typeof useQueryClient>,
+  created: CourseStaffAssignmentResponse[],
+) {
+  const bySchedule = new Map<string, CourseStaffAssignmentResponse[]>();
+  for (const item of created) {
+    const scheduleId = item.courseSchedule?.courseScheduleId;
+    if (!scheduleId) continue;
+    const list = bySchedule.get(scheduleId) ?? [];
+    list.push(item);
+    bySchedule.set(scheduleId, list);
+  }
+  for (const [scheduleId, items] of bySchedule) {
+    queryClient.setQueryData<CourseStaffAssignmentListResponse>(
+      courseStaffAssignmentKeys.schedule(scheduleId),
+      (page) => {
+        if (!page) return page;
+        const existingIds = new Set(
+          page.content.map((entry) => entry.courseStaffAssignmentId),
+        );
+        const added = items.filter(
+          (entry) => !existingIds.has(entry.courseStaffAssignmentId),
+        );
+        if (added.length === 0) return page;
+        const content = [...added, ...page.content];
+        return {
+          ...page,
+          content,
+          totalElements: page.totalElements + added.length,
+          empty: false,
+        };
+      },
+    );
+  }
 }
 
 export function useCreateCourseStaffAssignmentsBatch(courseId: string) {
@@ -122,9 +163,11 @@ export function useCreateCourseStaffAssignmentsBatch(courseId: string) {
       request: CourseStaffAssignmentBatchCreateRequest;
       signal?: AbortSignal;
     }) => courseStaffAssignmentApi.createBatch(request, { signal }),
-    onSuccess: async () => {
+    onSuccess: async (created) => {
+      appendAssignmentsToScheduleCaches(queryClient, created);
       await Promise.all([
         invalidateEntity(queryClient, courseMemberRosterKeys.all),
+        invalidateEntity(queryClient, courseStaffAssignmentKeys.all),
         invalidateEntity(queryClient, courseCatalogKeys.detail(courseId)),
       ]);
     },

@@ -21,6 +21,7 @@ export type AccordionProps = {
   children: ReactNode;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  bodyStyle?: StyleProp<ViewStyle>;
 };
 
 export function Accordion({
@@ -32,6 +33,7 @@ export function Accordion({
   children,
   testID,
   style,
+  bodyStyle,
 }: AccordionProps) {
   return (
     <View style={[styles.container, style]}>
@@ -66,7 +68,7 @@ export function Accordion({
           color={Colors.light.textSecondary}
         />
       </Pressable>
-      {expanded ? <View style={styles.body}>{children}</View> : null}
+      {expanded ? <View style={[styles.body, bodyStyle]}>{children}</View> : null}
     </View>
   );
 }

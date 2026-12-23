@@ -1,47 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
-import { Trash6 } from "reicon-react-native";
+import { useRouter } from "expo-router";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Calendar } from "reicon-react-native";
 
-import type {
-  CourseStaffAssignmentCreateRequest,
-  CourseStaffAssignmentSimpleResponse,
-} from "@/features/course-staff-assignment/api/course-staff-assignment.dto";
-import {
-  useCourseScheduleStaffAssignments,
-  useCourseStaffAssignmentDetail,
-  useCreateCourseScheduleStaffAssignment,
-  useDeleteCourseScheduleStaffAssignment,
-  useStaffAssignmentCandidates,
-  useUpdateCourseScheduleStaffAssignment,
-} from "@/features/course-staff-assignment";
+import type { CourseStaffAssignmentSimpleResponse } from "@/features/course-staff-assignment/api/course-staff-assignment.dto";
 import {
   AssignmentTypeLabel,
   CourseStaffAssignmentStatusLabel,
-  type AssignmentType,
   type CourseStaffAssignmentStatus,
 } from "@/features/course-staff-assignment/constants/course-staff-assignment.constants";
-import { getApiErrorMessage } from "@/infrastructure/http/httpError";
-import { AppIcon } from "@/shared/ui/AppIcon";
-import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
-import type { FloatingActionItem } from "@/shared/ui/FloatingActionBar";
+import { useCourseScheduleStaffAssignments } from "@/features/course-staff-assignment/queries/courseStaffAssignmentQueries";
+import {
+  BeltLabel,
+  type Belt,
+  PersonStatusLabel,
+  type PersonStatus,
+} from "@/features/person/constants/person.constants";
 import {
   AdminAddIconButton,
-  AdminButton,
-  AdminChip,
-  AdminField,
   AdminLoadingState,
   AdminSearchField,
 } from "@/shared/ui/admin/AdministrationPrimitives";
+import { AppIcon } from "@/shared/ui/AppIcon";
+import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import {
+  FloatingActionBar,
+  type FloatingActionItem,
+} from "@/shared/ui/FloatingActionBar";
+import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Permission, useCan } from "@/features/authorization";
-import { useToast } from "@/shared/ui/Toast";
-import { Colors, effects, radii, Spacing } from "@/theme";
-
-type PersonChoice = {
-  personId: string;
-  fullName: string;
-  personCode?: string | null;
-};
+import { UserAvatar } from "@/shared/ui/UserAvatar";
+import {
+  activeEffect,
+  colorPrimitives,
+  Colors,
+  hexToRgba,
+  radii,
+  Spacing,
+} from "@/theme";
 
 type Props = {
   visible: boolean;
@@ -55,123 +51,113 @@ type Props = {
   onFooterActionsChange?: (actions: FloatingActionItem[]) => void;
 };
 
-const assignmentTypes: AssignmentType[] = [
+const assignmentOrder = [
   "PRIMARY_COACH",
   "ASSISTANT_COACH",
   "TEACHING_ASSISTANT",
   "MANAGER",
-];
+] as const;
 
-const assignmentStatuses: CourseStaffAssignmentStatus[] = [
-  "ACTIVE",
-  "PENDING",
-  "SUSPENDED",
-  "ENDED",
-  "CANCELLED",
-];
+const ASSIGNMENT_STATUS_META: Record<
+  CourseStaffAssignmentStatus,
+  { label: string; color: string; backgroundColor: string }
+> = {
+  PENDING: {
+    label: "Chờ phân công",
+    color: colorPrimitives.amber[700],
+    backgroundColor: hexToRgba(colorPrimitives.amber[500], 0.16),
+  },
+  ACTIVE: {
+    label: "Đang phân công",
+    color: Colors.light.success,
+    backgroundColor: hexToRgba(Colors.light.success, 0.12),
+  },
+  SUSPENDED: {
+    label: "Tạm đình chỉ",
+    color: "#C2410C",
+    backgroundColor: hexToRgba("#F97316", 0.14),
+  },
+  ENDED: {
+    label: "Đã kết thúc",
+    color: Colors.light.textSecondary,
+    backgroundColor: Colors.light.backgroundElement,
+  },
+  CANCELLED: {
+    label: "Đã hủy",
+    color: Colors.light.error,
+    backgroundColor: hexToRgba(Colors.light.error, 0.1),
+  },
+};
 
-function isValidDate(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
-function assignmentError(error: unknown) {
-  const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code;
-  if (code === "PRIMARY_COACH_ASSIGNMENT_CONFLICT") {
-    return "Đã có HLV chính trong khoảng thời gian này. Hãy kết thúc hoặc chỉnh sửa phân công cũ trước.";
-  }
-  return getApiErrorMessage(error, "Không thể lưu phân công. Vui lòng thử lại.");
+function formatDateDisplay(ymd?: string | null): string {
+  if (!ymd) return "";
+  const [y, m, d] = ymd.split("-");
+  return y && m && d ? `${d}/${m}/${y}` : ymd;
 }
 
 export function CourseScheduleStaffAssignmentsSection({
   visible,
   courseId,
   courseScheduleId,
-  scheduleStartDate,
   canRead,
   canCreate,
-  canUpdate,
-  canEnd,
   onFooterActionsChange,
 }: Props) {
-  const toast = useToast();
-  const assignmentsQuery = useCourseScheduleStaffAssignments(courseScheduleId, visible && canRead);
-  const createAssignment = useCreateCourseScheduleStaffAssignment(courseId);
-  const updateAssignment = useUpdateCourseScheduleStaffAssignment(courseId);
-  const deleteAssignmentMutation = useDeleteCourseScheduleStaffAssignment(courseId, courseScheduleId);
-  const [editingId, setEditingId] = useState<string>();
-  const [isCreating, setIsCreating] = useState(false);
+  const router = useRouter();
+  const assignmentsQuery = useCourseScheduleStaffAssignments(
+    courseScheduleId,
+    visible && canRead,
+  );
   const [listSearch, setListSearch] = useState("");
-  const [search, setSearch] = useState("");
-  const [selectedPerson, setSelectedPerson] = useState<PersonChoice>();
-  const [isPersonPickerVisible, setIsPersonPickerVisible] = useState(true);
-  const [assignmentType, setAssignmentType] = useState<AssignmentType>("ASSISTANT_COACH");
-  const [startDate, setStartDate] = useState(scheduleStartDate);
-  const [endDate, setEndDate] = useState("");
-  const [assignmentStatus, setAssignmentStatus] = useState<CourseStaffAssignmentStatus>("ACTIVE");
-  const [note, setNote] = useState("");
-  const [attempted, setAttempted] = useState(false);
-  const [deleteConfirmationVisible, setDeleteConfirmationVisible] = useState(false);
-  const saveAssignmentRef = useRef<() => void>(() => {});
-  const canReadPeople = useCan(Permission.PERSON_READ);
-  const detailQuery = useCourseStaffAssignmentDetail(editingId, Boolean(editingId) && canRead);
-  const candidatesQuery = useStaffAssignmentCandidates(search, (isCreating || Boolean(editingId)) && (canRead || canCreate) && canReadPeople);
-  const isEditing = Boolean(editingId);
-  const busy = createAssignment.isPending || updateAssignment.isPending || deleteAssignmentMutation.isPending;
-
-  const closeEditor = useCallback(() => {
-    setEditingId(undefined);
-    setIsCreating(false);
-    setSearch("");
-    setSelectedPerson(undefined);
-    setIsPersonPickerVisible(true);
-    setAssignmentType("ASSISTANT_COACH");
-    setStartDate(scheduleStartDate);
-    setEndDate("");
-    setAssignmentStatus("ACTIVE");
-    setNote("");
-    setAttempted(false);
-    setDeleteConfirmationVisible(false);
-  }, [scheduleStartDate]);
+  const [selectedAssignment, setSelectedAssignment] =
+    useState<CourseStaffAssignmentSimpleResponse | null>(null);
+  const closeSheetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const detail = detailQuery.data;
-    if (!editingId || !detail) return;
-    // The selected assignment is fetched before editing so its note and full request are preserved.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedPerson({
-      personId: detail.staffPerson.personId,
-      fullName: detail.staffPerson.fullName,
-      personCode: detail.staffPerson.personCode,
-    });
-    setIsPersonPickerVisible(false);
-    setAssignmentType(detail.assignmentType);
-    setStartDate(detail.startDate);
-    setEndDate(detail.endDate ?? "");
-    setAssignmentStatus(detail.assignmentStatus);
-    setNote(detail.note ?? "");
-    setAttempted(false);
-  }, [detailQuery.data, editingId]);
+    onFooterActionsChange?.([]);
+    return () => {
+      onFooterActionsChange?.([]);
+    };
+  }, [onFooterActionsChange]);
 
-  const validation = useMemo(() => ({
-    person: selectedPerson ? undefined : "Vui lòng chọn nhân sự.",
-    startDate: isValidDate(startDate) ? undefined : "Ngày bắt đầu phải đúng định dạng YYYY-MM-DD.",
-    endDate: endDate && !isValidDate(endDate)
-      ? "Ngày kết thúc phải đúng định dạng YYYY-MM-DD."
-      : endDate && isValidDate(startDate) && endDate < startDate
-        ? "Ngày kết thúc không được trước ngày bắt đầu."
-        : undefined,
-  }), [endDate, selectedPerson, startDate]);
-  const isValid = !validation.person && !validation.startDate && !validation.endDate;
+  useEffect(() => {
+    return () => {
+      if (closeSheetTimerRef.current) {
+        clearTimeout(closeSheetTimerRef.current);
+        closeSheetTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const closeSheetSilently = useCallback(() => {
+    if (closeSheetTimerRef.current) {
+      clearTimeout(closeSheetTimerRef.current);
+    }
+    closeSheetTimerRef.current = setTimeout(() => {
+      closeSheetTimerRef.current = null;
+      setSelectedAssignment(null);
+    }, 350);
+  }, []);
+
+  const closeSheetNow = useCallback(() => {
+    if (closeSheetTimerRef.current) {
+      clearTimeout(closeSheetTimerRef.current);
+      closeSheetTimerRef.current = null;
+    }
+    setSelectedAssignment(null);
+  }, []);
+
   const assignments = useMemo(
-    () => [...(assignmentsQuery.data?.content ?? [])].sort(
-      (left, right) => assignmentTypes.indexOf(left.assignmentType) - assignmentTypes.indexOf(right.assignmentType)
-        || right.startDate.localeCompare(left.startDate),
-    ),
+    () =>
+      [...(assignmentsQuery.data?.content ?? [])].sort(
+        (left, right) =>
+          assignmentOrder.indexOf(left.assignmentType) -
+            assignmentOrder.indexOf(right.assignmentType) ||
+          right.startDate.localeCompare(left.startDate),
+      ),
     [assignmentsQuery.data?.content],
   );
+
   const filteredAssignments = useMemo(() => {
     const keyword = listSearch.trim().toLocaleLowerCase("vi-VN");
     if (!keyword) return assignments;
@@ -188,237 +174,385 @@ export function CourseScheduleStaffAssignmentsSection({
         .includes(keyword),
     );
   }, [assignments, listSearch]);
-  const candidates = candidatesQuery.data?.content ?? [];
 
   const openCreate = useCallback(() => {
-    closeEditor();
-    setIsCreating(true);
-  }, [closeEditor]);
+    router.push(`/courses/${courseId}/members/coaches/assign` as never);
+  }, [courseId, router]);
 
-  const openEdit = useCallback((assignment: CourseStaffAssignmentSimpleResponse) => {
-    closeEditor();
-    setEditingId(assignment.courseStaffAssignmentId);
-  }, [closeEditor]);
+  const handleOpenPersonDetail = useCallback(() => {
+    if (!selectedAssignment) return;
+    const person = selectedAssignment.staffPerson;
+    const code = encodeURIComponent(person.personCode ?? person.personId);
+    router.push(`/students/${code}?personType=coach` as never);
+    closeSheetSilently();
+  }, [closeSheetSilently, router, selectedAssignment]);
 
-  const buildRequest = useCallback((): CourseStaffAssignmentCreateRequest | undefined => {
-    if (!selectedPerson || !isValid) return undefined;
-    return {
-      staffPersonId: selectedPerson.personId,
-      courseScheduleId,
-      assignmentType,
-      startDate,
-      endDate: endDate || null,
-      assignmentStatus,
-      note: note.trim() || null,
-    };
-  }, [assignmentStatus, assignmentType, courseScheduleId, endDate, isValid, note, selectedPerson, startDate]);
+  const handleEditAssignment = useCallback(() => {
+    if (!selectedAssignment) return;
+    const person = selectedAssignment.staffPerson;
+    const memberKind =
+      selectedAssignment.assignmentType === "TEACHING_ASSISTANT"
+        ? "teaching-assistants"
+        : "coaches";
+    const query = new URLSearchParams({
+      step: "2",
+      staffPersonId: person.personId,
+      staffFullName: person.fullName,
+      ...(person.personCode ? { staffPersonCode: person.personCode } : {}),
+      ...(typeof person.gender === "boolean"
+        ? { staffGender: String(person.gender) }
+        : {}),
+    });
+    router.push(
+      `/courses/${courseId}/members/${memberKind}/assign?${query.toString()}` as never,
+    );
+    closeSheetSilently();
+  }, [closeSheetSilently, courseId, router, selectedAssignment]);
 
-  const save = useCallback(async () => {
-    setAttempted(true);
-    const request = buildRequest();
-    if (!request) return;
-    try {
-      if (editingId) {
-        await updateAssignment.mutateAsync({ assignmentId: editingId, request });
-        toast.show({ message: "Đã cập nhật phân công.", variant: "success" });
-      } else {
-        await createAssignment.mutateAsync(request);
-        toast.show({ message: "Đã thêm phân công.", variant: "success" });
-      }
-      closeEditor();
-    } catch (error) {
-      toast.show({ message: assignmentError(error), variant: "error" });
-    }
-  }, [buildRequest, closeEditor, createAssignment, editingId, toast, updateAssignment]);
-
-  useEffect(() => {
-    saveAssignmentRef.current = () => void save();
-  }, [save]);
-
-  const deleteAssignment = useCallback(async () => {
-    if (!editingId) return;
-    try {
-      await deleteAssignmentMutation.mutateAsync(editingId);
-      toast.show({ message: "Đã xóa phân công.", variant: "success" });
-      closeEditor();
-    } catch (error) {
-      toast.show({ message: assignmentError(error), variant: "error" });
-    }
-  }, [closeEditor, deleteAssignmentMutation, editingId, toast]);
-
-  const footerActions = useMemo<FloatingActionItem[]>(() => {
-    if (!isCreating && !isEditing) return [];
-
-    const canSave = isCreating ? canCreate : canUpdate;
-    return [
+  const selectedPerson = selectedAssignment?.staffPerson;
+  const sheetActions = useMemo<FloatingActionItem[]>(
+    () => [
       {
-        key: "save-assignment",
-        label: isEditing ? "Lưu phân công" : "Thêm phân công",
-        requiresNetwork: true,
-        accessibilityLabel: isEditing ? "Lưu phân công" : "Thêm phân công",
-        variant: "primary",
-        disabled: !canSave,
-        loading: busy,
-        onPress: () => saveAssignmentRef.current(),
+        key: "person-detail",
+        label: "Chi tiết",
+        variant: "outline",
+        onPress: handleOpenPersonDetail,
       },
-      ...(isEditing && canEnd
+      ...(canCreate
         ? [
             {
-              key: "delete-assignment",
-              label: "",
-              accessibilityLabel: "Xóa phân công",
-              requiresNetwork: true,
-              variant: "ghost" as const,
-              disabled: busy || detailQuery.isLoading,
-              flex: 0,
-              style: styles.deleteButton,
-              icon: <AppIcon icon={<Trash6 />} size={24} color={Colors.light.error} />,
-              onPress: () => setDeleteConfirmationVisible(true),
+              key: "edit-assignment",
+              label: "Sửa phân công",
+              variant: "primary" as const,
+              onPress: handleEditAssignment,
             },
           ]
         : []),
-    ];
-  }, [busy, canCreate, canEnd, canUpdate, detailQuery.isLoading, isCreating, isEditing]);
-
-  useEffect(() => {
-    onFooterActionsChange?.(footerActions);
-  }, [footerActions, onFooterActionsChange]);
-
-  useEffect(
-    () => () => onFooterActionsChange?.([]),
-    [onFooterActionsChange],
+    ],
+    [canCreate, handleEditAssignment, handleOpenPersonDetail],
   );
 
-  if (!canRead && !canCreate && !canUpdate && !canEnd) {
-    return <ThemedText type="bodySmall" style={styles.message}>Bạn không có quyền xem phân công nhân sự.</ThemedText>;
-  }
-
-  if (!isCreating && !isEditing) {
-    return (
-      <View style={styles.container}>
-        <View style={styles.searchRow}>
-          <View style={styles.searchFieldWrap}>
-            <AdminSearchField
-              value={listSearch}
-              onChangeText={setListSearch}
-              placeholder="Tìm nhân sự phụ trách"
-              accessibilityLabel="Tìm nhân sự phụ trách"
-            />
-          </View>
-          {canCreate ? (
-            <AdminAddIconButton
-              accessibilityLabel="Thêm phân công"
-              onPress={openCreate}
-            />
-          ) : null}
-        </View>
-        {canRead && assignmentsQuery.isLoading ? <AdminLoadingState /> : null}
-        {canRead && assignmentsQuery.isError ? <ThemedText type="bodySmall" style={styles.message}>Không thể tải phân công nhân sự.</ThemedText> : null}
-        {canRead && !assignmentsQuery.isLoading && !assignmentsQuery.isError && filteredAssignments.length === 0 ? (
-          <ThemedText type="bodySmall" style={styles.message}>
-            {assignments.length > 0 ? "Không tìm thấy nhân sự phù hợp." : "Chưa có nhân sự được phân công."}
-          </ThemedText>
-        ) : null}
-        {filteredAssignments.map((assignment) => (
-          <Pressable key={assignment.courseStaffAssignmentId} accessibilityRole="button" accessibilityLabel={`Phân công ${assignment.staffPerson.fullName}`} disabled={!canUpdate && !canEnd} onPress={() => openEdit(assignment)} style={({ pressed }) => [styles.assignmentRow, !canUpdate && !canEnd && styles.assignmentReadOnly, pressed && (canUpdate || canEnd) && styles.pressed]}>
-            <View style={styles.avatar}><ThemedText type="bodySmall" style={styles.avatarText}>{assignment.staffPerson.fullName.trim().charAt(0).toUpperCase()}</ThemedText></View>
-            <View style={styles.assignmentMain}>
-              <ThemedText type="bodySmall" style={styles.assignmentName}>{assignment.staffPerson.fullName}</ThemedText>
-              <ThemedText type="caption" style={styles.secondary}>{AssignmentTypeLabel[assignment.assignmentType]} · {CourseStaffAssignmentStatusLabel[assignment.assignmentStatus]}</ThemedText>
-              <ThemedText type="caption" style={styles.secondary}>{assignment.startDate} – {assignment.endDate ?? "Không giới hạn"}</ThemedText>
-            </View>
-          </Pressable>
-        ))}
-      </View>
-    );
-  }
+  const beltLabel = selectedPerson?.currentBelt
+    ? (BeltLabel[selectedPerson.currentBelt as Belt] ??
+      selectedPerson.currentBelt)
+    : null;
+  const statusLabel = selectedPerson?.status
+    ? (PersonStatusLabel[selectedPerson.status as PersonStatus] ??
+      selectedPerson.status)
+    : null;
+  const genderLabel =
+    selectedPerson?.gender === true
+      ? "Nam"
+      : selectedPerson?.gender === false
+        ? "Nữ"
+        : "Chưa cập nhật";
 
   return (
     <View style={styles.container}>
-      <View style={styles.headerRow}>
-        <ThemedText type="bodySmall" style={styles.heading}>{isEditing ? "Chỉnh sửa phân công" : "Thêm phân công"}</ThemedText>
-        <AdminButton label="Quay lại" variant="secondary" disabled={busy} onPress={closeEditor} />
+      <View style={styles.searchRow}>
+        <View style={styles.searchFieldWrap}>
+          <AdminSearchField
+            value={listSearch}
+            onChangeText={setListSearch}
+            placeholder="Tìm nhân sự phụ trách"
+            accessibilityLabel="Tìm nhân sự phụ trách"
+          />
+        </View>
+        {canCreate ? (
+          <AdminAddIconButton
+            accessibilityLabel="Thêm phân công"
+            onPress={openCreate}
+          />
+        ) : null}
       </View>
-      {isEditing && detailQuery.isLoading ? <ActivityIndicator color={Colors.light.primary} /> : null}
-      <View style={styles.fieldGroup}>
-        {selectedPerson && !isPersonPickerVisible ? (
-          <View style={styles.selectedPersonRow}>
-            <View style={styles.selectedPersonInfo}>
-              <ThemedText type="featureLabel">Nhân sự được chọn</ThemedText>
-              <ThemedText type="bodySmall" style={styles.assignmentName}>{selectedPerson.fullName}</ThemedText>
-              <ThemedText type="caption" style={styles.secondary}>{selectedPerson.personCode ?? "Chưa có mã"}</ThemedText>
+      {canRead && assignmentsQuery.isLoading ? <AdminLoadingState /> : null}
+      {canRead && assignmentsQuery.isError ? (
+        <ThemedText type="bodySmall" style={styles.message}>
+          Không thể tải phân công nhân sự.
+        </ThemedText>
+      ) : null}
+      {canRead &&
+      !assignmentsQuery.isLoading &&
+      !assignmentsQuery.isError &&
+      filteredAssignments.length === 0 ? (
+        <ThemedText type="bodySmall" style={styles.message}>
+          {assignments.length > 0
+            ? "Không tìm thấy nhân sự phù hợp."
+            : "Chưa có nhân sự được phân công."}
+        </ThemedText>
+      ) : null}
+      {filteredAssignments.map((assignment) => {
+        const statusMeta =
+          ASSIGNMENT_STATUS_META[assignment.assignmentStatus] ?? {
+            label: CourseStaffAssignmentStatusLabel[assignment.assignmentStatus],
+            color: Colors.light.textSecondary,
+            backgroundColor: Colors.light.backgroundElement,
+          };
+        const isPrimaryCoach = assignment.assignmentType === "PRIMARY_COACH";
+
+        return (
+          <Pressable
+            key={assignment.courseStaffAssignmentId}
+            accessibilityRole="button"
+            accessibilityLabel={`Phân công ${assignment.staffPerson.fullName}`}
+            onPress={() => setSelectedAssignment(assignment)}
+            style={({ pressed }) => [
+              styles.assignmentRow,
+              activeEffect(pressed, "pressed"),
+            ]}
+          >
+            <View style={styles.assignmentTop}>
+              <UserAvatar
+                name={assignment.staffPerson.fullName}
+                gender={assignment.staffPerson.gender}
+                mode="gender"
+                size={42}
+              />
+              <View style={styles.assignmentMain}>
+                <ThemedText
+                  type="body"
+                  style={styles.assignmentName}
+                  numberOfLines={1}
+                >
+                  {assignment.staffPerson.fullName}
+                </ThemedText>
+                <ThemedText
+                  type="caption"
+                  style={[
+                    styles.roleText,
+                    isPrimaryCoach ? styles.primaryRoleText : null,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {AssignmentTypeLabel[assignment.assignmentType]}
+                </ThemedText>
+              </View>
+              <View
+                style={[
+                  styles.statusPill,
+                  { backgroundColor: statusMeta.backgroundColor },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: statusMeta.color },
+                  ]}
+                />
+                <ThemedText
+                  type="caption"
+                  style={[styles.statusText, { color: statusMeta.color }]}
+                  numberOfLines={1}
+                >
+                  {statusMeta.label}
+                </ThemedText>
+              </View>
             </View>
-            <AdminButton label="Đổi" variant="secondary" disabled={busy} onPress={() => setIsPersonPickerVisible(true)} />
+
+            <View style={styles.cardDivider} />
+
+            <View style={styles.assignmentBottom}>
+              <View style={styles.dateStartRow}>
+                <AppIcon
+                  icon={<Calendar />}
+                  size={15}
+                  color={Colors.light.textSecondary}
+                />
+                <ThemedText type="caption" style={styles.dateText}>
+                  Từ {formatDateDisplay(assignment.startDate)}
+                </ThemedText>
+              </View>
+              <ThemedText type="caption" style={styles.dateText}>
+                {assignment.endDate
+                  ? formatDateDisplay(assignment.endDate)
+                  : "Không giới hạn"}
+              </ThemedText>
+            </View>
+          </Pressable>
+        );
+      })}
+
+      <BottomSheetWindow
+        visible={Boolean(selectedAssignment)}
+        title="Thông tin nhân sự"
+        onClose={closeSheetNow}
+        footer={<FloatingActionBar placement="sheet" actions={sheetActions} />}
+      >
+        {selectedAssignment && selectedPerson ? (
+          <View style={styles.sheetBody}>
+            <View style={styles.sheetHero}>
+              <UserAvatar
+                name={selectedPerson.fullName}
+                gender={selectedPerson.gender}
+                imageUrl={selectedPerson.faceImagePath}
+                mode="gender"
+                size={52}
+              />
+              <View style={styles.sheetHeroCopy}>
+                <ThemedText type="subtitle" style={styles.sheetName}>
+                  {selectedPerson.fullName}
+                </ThemedText>
+                <ThemedText type="bodySmall" style={styles.secondary}>
+                  {selectedPerson.personCode ?? "Chưa có mã"}
+                </ThemedText>
+              </View>
+              {statusLabel ? (
+                <StatusBadge
+                  label={statusLabel}
+                  tone={
+                    selectedPerson.status === "ACTIVE" ? "success" : "neutral"
+                  }
+                />
+              ) : null}
+            </View>
+
+            <View style={styles.sheetDivider} />
+
+            <View style={styles.infoList}>
+              <InfoRow
+                label="Vai trò phân công"
+                value={AssignmentTypeLabel[selectedAssignment.assignmentType]}
+              />
+              <InfoRow label="Giới tính" value={genderLabel} />
+              {beltLabel ? <InfoRow label="Đai hiện tại" value={beltLabel} /> : null}
+              <InfoRow
+                label="Thời gian"
+                value={`${selectedAssignment.startDate} – ${selectedAssignment.endDate ?? "Không giới hạn"}`}
+              />
+            </View>
           </View>
-        ) : (
-          <>
-            <AdminField label="Tìm nhân sự" value={search} placeholder="Tên hoặc mã nhân sự" editable={!busy} onChangeText={setSearch} />
-            {candidatesQuery.isLoading ? <AdminLoadingState /> : null}
-            <View style={styles.candidateList}>
-              {candidates.map((person) => (
-                <Pressable key={person.personId} accessibilityRole="button" accessibilityState={{ selected: selectedPerson?.personId === person.personId }} onPress={() => {
-                  setSelectedPerson({ personId: person.personId, fullName: person.fullName, personCode: person.personCode });
-                  setIsPersonPickerVisible(false);
-                }} style={({ pressed }) => [styles.candidateRow, selectedPerson?.personId === person.personId && styles.candidateSelected, pressed && styles.pressed]}>
-                  <ThemedText type="bodySmall" style={styles.assignmentName}>{person.fullName}</ThemedText>
-                  <ThemedText type="caption" style={styles.secondary}>{person.personCode ?? "Chưa có mã"}</ThemedText>
-                </Pressable>
-              ))}
-            </View>
-          </>
-        )}
-        {attempted && validation.person ? <FieldError message={validation.person} /> : null}
-      </View>
-      <View style={styles.fieldGroup}>
-        <ThemedText type="featureLabel">Vai trò *</ThemedText>
-        <View style={styles.chips}>{assignmentTypes.map((type) => <AdminChip key={type} label={AssignmentTypeLabel[type]} selected={assignmentType === type} onPress={busy ? undefined : () => setAssignmentType(type)} />)}</View>
-      </View>
-      <View style={styles.fieldGroup}>
-        <AdminField label="Ngày bắt đầu *" value={startDate} placeholder="YYYY-MM-DD" editable={!busy} keyboardType="numbers-and-punctuation" onChangeText={setStartDate} />
-        {attempted && validation.startDate ? <FieldError message={validation.startDate} /> : null}
-      </View>
-      <View style={styles.fieldGroup}>
-        <AdminField label="Ngày kết thúc" value={endDate} placeholder="YYYY-MM-DD (không bắt buộc)" editable={!busy} keyboardType="numbers-and-punctuation" onChangeText={setEndDate} />
-        {attempted && validation.endDate ? <FieldError message={validation.endDate} /> : null}
-      </View>
-      <View style={styles.fieldGroup}>
-        <ThemedText type="featureLabel">Trạng thái *</ThemedText>
-        <View style={styles.chips}>{assignmentStatuses.map((status) => <AdminChip key={status} label={CourseStaffAssignmentStatusLabel[status]} selected={assignmentStatus === status} onPress={busy ? undefined : () => setAssignmentStatus(status)} />)}</View>
-      </View>
-      <AdminField label="Ghi chú" value={note} placeholder="Không bắt buộc" editable={!busy} multiline onChangeText={setNote} />
-      <ConfirmationDialog requiresNetwork visible={deleteConfirmationVisible} title="Xóa phân công" description="Bạn có chắc chắn muốn xóa vĩnh viễn phân công này không? Thao tác không thể hoàn tác." confirmLabel="Xóa" cancelLabel="Hủy" confirmVariant="danger" pending={deleteAssignmentMutation.isPending} onCancel={() => setDeleteConfirmationVisible(false)} onConfirm={() => void deleteAssignment()} />
+        ) : null}
+      </BottomSheetWindow>
     </View>
   );
 }
 
-function FieldError({ message }: { message: string }) {
-  return <ThemedText accessibilityRole="alert" type="bodySmall" style={styles.error}>{message}</ThemedText>;
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <ThemedText type="bodySmall" style={styles.secondary}>
+        {label}
+      </ThemedText>
+      <ThemedText type="bodySmall" style={styles.infoValue}>
+        {value}
+      </ThemedText>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { gap: Spacing.three },
+  container: { gap: 12 },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  searchFieldWrap: { flex: 1 },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: Spacing.two },
-  heading: { color: Colors.light.text, fontWeight: "700" },
-  addButton: { width: 44, height: 44, borderRadius: radii.md, alignItems: "center", justifyContent: "center", backgroundColor: Colors.light.primary, borderCurve: "continuous" },
-  assignmentRow: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: Spacing.two, padding: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.light.divider, borderRadius: radii.md, backgroundColor: Colors.light.surface, borderCurve: "continuous" },
-  assignmentReadOnly: { opacity: 0.72 },
-  avatar: { width: 40, height: 40, borderRadius: radii.pill, alignItems: "center", justifyContent: "center", backgroundColor: Colors.light.primarySoft },
-  avatarText: { color: Colors.light.primary, fontWeight: "700" },
+  searchFieldWrap: { flex: 1, minWidth: 0 },
+  message: {
+    color: Colors.light.textSecondary,
+    textAlign: "center",
+    paddingVertical: 16,
+  },
+  assignmentRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+    borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.light.divider,
+    backgroundColor: Colors.light.surface,
+    borderCurve: "continuous",
+  },
+  assignmentTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   assignmentMain: { flex: 1, minWidth: 0, gap: 2 },
-  assignmentName: { color: Colors.light.text, fontWeight: "600" },
+  assignmentName: {
+    fontSize: 15,
+    lineHeight: 20,
+    color: Colors.light.text,
+    fontWeight: "700",
+  },
+  roleText: {
+    color: Colors.light.textSecondary,
+    fontWeight: "500",
+  },
+  primaryRoleText: {
+    color: Colors.light.primary,
+    fontWeight: "600",
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: radii.pill,
+  },
+  statusText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  cardDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.light.divider,
+  },
+  assignmentBottom: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  dateStartRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  dateText: {
+    color: Colors.light.textSecondary,
+    fontVariant: ["tabular-nums"],
+  },
   secondary: { color: Colors.light.textSecondary },
-  message: { color: Colors.light.textSecondary, textAlign: "center", paddingVertical: Spacing.three },
-  fieldGroup: { gap: Spacing.one },
-  candidateList: { gap: 6, maxHeight: 180, overflow: "hidden" },
-  candidateRow: { padding: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.light.divider, borderRadius: radii.md, backgroundColor: Colors.light.surface, borderCurve: "continuous" },
-  candidateSelected: { borderColor: Colors.light.primary, backgroundColor: Colors.light.primarySoft },
-  selectedPersonRow: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: Spacing.two, padding: 12, borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.light.primary, borderRadius: radii.md, backgroundColor: Colors.light.primarySoft, borderCurve: "continuous" },
-  selectedPersonInfo: { flex: 1, minWidth: 0, gap: 2 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  deleteButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.light.divider, backgroundColor: Colors.light.surface, borderCurve: "continuous" },
-  deleteButtonDisabled: { opacity: 0.5 },
-  error: { color: Colors.light.error },
-  pressed: effects.pressed,
+  sheetBody: {
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.three,
+    gap: Spacing.three,
+  },
+  sheetHero: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.three,
+  },
+  sheetHeroCopy: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  sheetName: {
+    color: Colors.light.text,
+    fontWeight: "700",
+  },
+  sheetDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.light.divider,
+  },
+  infoList: {
+    gap: Spacing.two,
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.three,
+    paddingVertical: 4,
+  },
+  infoValue: {
+    color: Colors.light.text,
+    fontWeight: "600",
+    textAlign: "right",
+    flexShrink: 1,
+  },
 });

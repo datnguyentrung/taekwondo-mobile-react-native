@@ -7,6 +7,7 @@ import { useCachedQuery } from "@/infrastructure/query/persistedQuery";
 
 import type {
   CourseScheduleLinkCreateRequest,
+  CourseScheduleLinkDeleteRequest,
   CourseScheduleLinkResponse,
   CourseScheduleLinkUpdateRequest,
 } from "../api/course.dto";
@@ -58,10 +59,10 @@ export function useCreateCourseScheduleLink() {
       request: CourseScheduleLinkCreateRequest;
       signal?: AbortSignal;
     }) => courseApi.linkSchedule(courseId, request, { signal }),
-    onSuccess: async (created: CourseScheduleLinkResponse, variables) => {
+    onSuccess: async (created: CourseScheduleLinkResponse[], variables) => {
       queryClient.setQueryData<CourseScheduleLinkResponse[]>(
         courseScheduleLinkKeys.byCourse(variables.courseId),
-        (prev) => (prev ? [...prev, created] : [created]),
+        (prev) => (prev ? [...prev, ...created] : created),
       );
       await Promise.all([
         invalidateEntity(queryClient, courseScheduleLinkKeys.byCourse(variables.courseId)),
@@ -125,6 +126,36 @@ export function useDeleteCourseScheduleLink() {
         (prev) =>
           prev
             ? prev.filter((item) => item.courseScheduleLinkId !== variables.linkId)
+            : [],
+      );
+      await Promise.all([
+        invalidateEntity(queryClient, courseScheduleLinkKeys.byCourse(variables.courseId)),
+        invalidateEntity(queryClient, courseCatalogKeys.detail(variables.courseId)),
+        invalidateEntity(queryClient, ["training-plans"]),
+      ]);
+    },
+  });
+}
+
+export function useDeleteCourseScheduleLinks() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      courseId,
+      request,
+      signal,
+    }: {
+      courseId: string;
+      request: CourseScheduleLinkDeleteRequest;
+      signal?: AbortSignal;
+    }) => courseApi.removeLinkedSchedules(courseId, request, { signal }),
+    onSuccess: async (_, variables) => {
+      const removedIds = new Set(variables.request.linkIds);
+      queryClient.setQueryData<CourseScheduleLinkResponse[]>(
+        courseScheduleLinkKeys.byCourse(variables.courseId),
+        (prev) =>
+          prev
+            ? prev.filter((item) => !removedIds.has(item.courseScheduleLinkId))
             : [],
       );
       await Promise.all([

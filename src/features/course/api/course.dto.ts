@@ -142,7 +142,7 @@ export interface CourseScheduleLinkResponse {
 }
 
 export interface CourseScheduleLinkCreateRequest {
-  courseScheduleId: string;
+  courseScheduleIds: string[];
   sessionType: SessionType;
   startDate?: string | null;
   endDate?: string | null;
@@ -153,4 +153,8 @@ export interface CourseScheduleLinkUpdateRequest {
   status: ScheduleStatus;
   startDate?: string | null;
   endDate?: string | null;
+}
+
+export interface CourseScheduleLinkDeleteRequest {
+  linkIds: string[];
 }
