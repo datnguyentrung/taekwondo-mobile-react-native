@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document describes the visual system actually used by the Taekwondo Văn Quán mobile app after reconciling the current React Native codebase with the Figma file `App-phu-huynh`. It is not a generic design-system proposal.
+This document describes the visual system actually used by the TaekLink mobile app after reconciling the current React Native codebase with the Figma file `App-phu-huynh`. It is not a generic design-system proposal.
 
 The implementation source lives primarily in:
 
@@ -37,16 +37,16 @@ The design should feel branded and sporty, but still calm and usable. Do not tur
 
 ### Final Figma paint styles
 
-| Role | Value | Project mapping |
-|---|---|---|
-| Primary red | `#D71113` | `figmaColors.color1`, `Colors.light.primary` |
-| Primary text | `#000000` | `figmaColors.color2`, `Colors.light.text` |
-| Secondary text | `#6F6F6F` | `figmaColors.color3`, `Colors.light.textSecondary` |
-| Divider/border | `#CACCCD` | `figmaColors.color4`, `Colors.light.divider` |
+| Role             | Value     | Project mapping                                        |
+| ---------------- | --------- | ------------------------------------------------------ |
+| Primary red      | `#D71113` | `figmaColors.color1`, `Colors.light.primary`           |
+| Primary text     | `#000000` | `figmaColors.color2`, `Colors.light.text`              |
+| Secondary text   | `#6F6F6F` | `figmaColors.color3`, `Colors.light.textSecondary`     |
+| Divider/border   | `#CACCCD` | `figmaColors.color4`, `Colors.light.divider`           |
 | Light element bg | `#FAFAFC` | `figmaColors.color5`, `Colors.light.backgroundElement` |
-| App canvas | `#FAFAFC` | `figmaColors.bg1`, `Colors.light.background` |
-| Surface | `#FFFFFF` | `figmaColors.bg2`, `Colors.light.surface` |
-| Dark header red | `#A21D22` | `colorPrimitives.red[700]`, `Colors.light.header` |
+| App canvas       | `#FAFAFC` | `figmaColors.bg1`, `Colors.light.background`           |
+| Surface          | `#FFFFFF` | `figmaColors.bg2`, `Colors.light.surface`              |
+| Dark header red  | `#A21D22` | `colorPrimitives.red[700]`, `Colors.light.header`      |
 
 ### Gradient
 
@@ -87,15 +87,15 @@ Roboto is loaded by the Expo font config plugin from `@expo-google-fonts/roboto`
 
 ### Canonical Figma text styles
 
-| Semantic role | Family / weight | Size | Line height | Project token |
-|---|---|---:|---:|---|
-| Heading | Roboto Medium 500 | 20 | 28 | `typography.heading` |
-| Subtitle | Roboto ExtraBold 800 | 18 | 26 | `typography.subtitle` |
-| Title | Roboto SemiBold 600 | 17 | 26 | `typography.title` |
-| Body | Roboto Regular 400 | 18 | 24 | `typography.body` |
-| Body Small | Roboto Regular 400 | 15 | 20 | `typography.bodySmall` |
-| Caption | Roboto ExtraBold 800 | 10 | 16 | `typography.caption` |
-| Action | Roboto Medium 500 | 16 | 24 | `typography.action` |
+| Semantic role | Family / weight      | Size | Line height | Project token          |
+| ------------- | -------------------- | ---: | ----------: | ---------------------- |
+| Heading       | Roboto Medium 500    |   20 |          28 | `typography.heading`   |
+| Subtitle      | Roboto ExtraBold 800 |   18 |          26 | `typography.subtitle`  |
+| Title         | Roboto SemiBold 600  |   17 |          26 | `typography.title`     |
+| Body          | Roboto Regular 400   |   18 |          24 | `typography.body`      |
+| Body Small    | Roboto Regular 400   |   15 |          20 | `typography.bodySmall` |
+| Caption       | Roboto ExtraBold 800 |   10 |          16 | `typography.caption`   |
+| Action        | Roboto Medium 500    |   16 |          24 | `typography.action`    |
 
 Feature-grid labels in final Figma commonly appear as Roboto SemiBold around 13/20. The current generic `featureLabel` token is close but not exact; see `rule.md` and the audit notes below.
 

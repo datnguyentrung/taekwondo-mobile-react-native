@@ -57,7 +57,6 @@ function AuthRouter() {
       </Stack.Protected>
       <Stack.Protected guard={status === 'authenticated'} redirectTo={authenticatedHome}>
         <Stack.Screen name="(app)" />
-        <Stack.Screen name="(sparring)" />
       </Stack.Protected>
     </Stack>
     </ConnectivityBannerHost>

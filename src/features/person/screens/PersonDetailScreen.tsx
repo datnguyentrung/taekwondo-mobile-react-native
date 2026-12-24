@@ -33,9 +33,9 @@ import {
 } from "@/features/person/constants/person.constants";
 import {
   useDeletePerson,
-  useDeletePersonFaceEmbedding,
+  useDeletePersonAvatar,
   usePerson,
-  useUpdatePersonFaceEmbedding,
+  useUpdatePersonAvatar,
 } from "@/features/person/queries/personQueries";
 import { SurfaceCard } from "@/features/student-commerce/components/StudentCommercePrimitives";
 import type {
@@ -47,7 +47,10 @@ import {
   formatVnd,
 } from "@/features/student-commerce/utils/studentCommerceUtils";
 import { useWalletByPerson } from "@/features/wallet/queries/walletQueries";
-import { prepareAvatarImage } from "@/features/person/utils/prepareAvatarImage";
+import {
+  cleanupTempImageFile,
+  prepareAvatarImage,
+} from "@/features/person/utils/prepareAvatarImage";
 import { useScreenRefresh } from "@/infrastructure/query/useScreenRefresh";
 import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
@@ -103,8 +106,8 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
   const deleteController = useRef<AbortController | null>(null);
 
   const person = personQuery.data;
-  const updateFaceEmbedding = useUpdatePersonFaceEmbedding();
-  const deleteFaceEmbedding = useDeletePersonFaceEmbedding();
+  const updateAvatar = useUpdatePersonAvatar();
+  const deleteAvatar = useDeletePersonAvatar();
   const walletQuery = useWalletByPerson(canReadWallet ? person?.personId : undefined);
   const { refreshing, onRefresh } = useScreenRefresh([
     personQuery,
@@ -159,17 +162,18 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
   const handleUploadAvatar = async (asset: ImagePicker.ImagePickerAsset) => {
     if (!activeStudentId) return;
 
+    let tempUri: string | undefined;
     setIsAvatarProcessing(true);
     try {
       setOptimisticAvatarUri(asset.uri);
       setAvatarProcessingStep("Đang chuẩn bị ảnh");
       const file = await prepareAvatarImage(asset);
-      setAvatarProcessingStep("Đang xác thực khuôn mặt");
-      await updateFaceEmbedding.mutateAsync({
+      tempUri = file.uri !== asset.uri ? file.uri : undefined;
+      setAvatarProcessingStep("Đang lưu ảnh đại diện");
+      await updateAvatar.mutateAsync({
         personId: activeStudentId,
         file,
       });
-      setAvatarProcessingStep("Đang lưu ảnh");
       setOptimisticAvatarUri(null);
       toast.show({ message: "Đã cập nhật ảnh đại diện.", variant: "success" });
     } catch {
@@ -179,6 +183,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
         variant: "error",
       });
     } finally {
+      await cleanupTempImageFile(tempUri);
       setIsAvatarProcessing(false);
       setAvatarProcessingStep(null);
     }
@@ -205,14 +210,6 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
 
   const handlePickAvatarImage = async () => {
     setAvatarSheetVisible(false);
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      toast.show({
-        message: "Vui lòng cấp quyền thư viện để chọn ảnh đại diện.",
-        variant: "warning",
-      });
-      return;
-    }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: true,
@@ -228,7 +225,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
     if (!activeStudentId) return;
     setIsAvatarProcessing(true);
     try {
-      await deleteFaceEmbedding.mutateAsync(activeStudentId);
+      await deleteAvatar.mutateAsync(activeStudentId);
       toast.show({ message: "Đã xóa ảnh đại diện.", variant: "success" });
     } catch {
       toast.show({ message: "Không thể xóa ảnh đại diện.", variant: "error" });
@@ -405,7 +402,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
             <View style={styles.row}>
               <AppIcon icon={<Wallet />} size={22} color={Colors.light.surface} />
               <ThemedText type="action" style={styles.walletHeaderTitle}>
-                Ví điện tử
+                Số dư học phí
               </ThemedText>
             </View>
             <ThemedText selectable style={styles.walletBalanceText}>
@@ -417,7 +414,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
             </ThemedText>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Xem chi tiết ví"
+              accessibilityLabel="Xem chi tiết số dư"
               hitSlop={8}
               onPress={() =>
                 router.push(asHref(`/students/${activeStudentId}/wallet`))
@@ -428,7 +425,7 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
               ]}
             >
               <ThemedText style={styles.walletLinkText}>
-                Xem chi tiết ví
+                Xem chi tiết số dư
               </ThemedText>
               <AppIcon icon={<ChevronRight />} size={14} color={Colors.light.surface} />
             </Pressable>
@@ -469,6 +466,21 @@ export function PersonDetailScreen({ studentCode, personType = "student" }: Stud
               onPress={() => router.push(asHref("/wallet/top-up-requests"))}
             />
           ) : null}
+        </NavigationMenu>
+
+        <NavigationMenu>
+          <NavigationMenuItem
+            icon={<Camera />}
+            title="Dữ liệu khuôn mặt"
+            subtitle="Trạng thái đồng ý và dữ liệu điểm danh"
+            onPress={() =>
+              router.push(
+                asHref(
+                  `/account/face-biometrics?personId=${encodeURIComponent(activeStudentId)}`,
+                ),
+              )
+            }
+          />
         </NavigationMenu>
       <ConfirmationDialog requiresNetwork
           visible={confirmDelete}

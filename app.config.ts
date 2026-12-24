@@ -3,6 +3,10 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 const APP_ID = "com.dat.taekwondomobile";
 const ANDROID_GOOGLE_SERVICES_FILE = process.env.GOOGLE_SERVICES_JSON;
 
+// expo-camera and expo-image-picker both write NSCameraUsageDescription.
+const CAMERA_PERMISSION =
+  "TaekLink dùng camera để nhận diện khuôn mặt khi điểm danh, đăng ký dữ liệu khuôn mặt và chụp ảnh đại diện.";
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
 
@@ -22,12 +26,17 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
 
     googleServicesFile:
       process.env.GOOGLE_SERVICE_INFO_PLIST ??
-      "./ios/com.dat.taekwondomobile/GoogleService-Info.plist",
+      "./GoogleService-Info.plist",
+
+    // Only HTTPS/TLS and the system Keychain are used (exempt encryption).
+    config: { usesNonExemptEncryption: false },
 
     infoPlist: {
       UIBackgroundModes: ["remote-notification"],
+      // Giữ để template Expo không bật NSAllowsArbitraryLoads; NSAllowsLocalNetworking
+      // chỉ phục vụ backend HTTP trong mạng nội bộ khi phát triển.
       NSAppTransportSecurity: {
-        NSAllowsArbitraryLoads: true,
+        NSAllowsArbitraryLoads: false,
         NSAllowsLocalNetworking: true,
       },
     },
@@ -92,24 +101,25 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "expo-secure-store",
       {
         configureAndroidBackup: true,
+        faceIDPermission: false,
       },
     ],
 
     [
       "expo-camera",
       {
-        cameraPermission:
-          "Cho phép Taekwondo Văn Quán sử dụng camera để quét mã QR, chụp ảnh và thực hiện các chức năng điểm danh.",
+        cameraPermission: CAMERA_PERMISSION,
 
-        // Hiện tại app chưa có nhu cầu quay video kèm âm thanh.
+        // App không ghi âm và không xin quyền này. Giữ chuỗi vì thư viện camera
+        // tham chiếu API âm thanh, thiếu chuỗi thì App Store Connect có thể từ chối.
         microphonePermission:
-          "Cho phép Taekwondo Văn Quán sử dụng microphone khi quay video.",
+          "TaekLink không ghi âm. Quyền này chỉ được khai báo do thư viện camera yêu cầu.",
 
         // Không tự thêm RECORD_AUDIO Android nếu chưa cần quay video có tiếng.
         recordAudioAndroid: false,
 
-        // App có luồng QR/check-in nên giữ barcode scanner.
-        barcodeScannerEnabled: true,
+        // App không quét mã QR hay barcode.
+        barcodeScannerEnabled: false,
       },
     ],
 
@@ -117,10 +127,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       "expo-image-picker",
       {
         photosPermission:
-          "Cho phép Taekwondo Văn Quán truy cập thư viện ảnh để chọn ảnh đại diện.",
+          "TaekLink dùng ảnh bạn chọn để làm ảnh đại diện hoặc gửi ảnh chứng từ chuyển khoản.",
 
-        cameraPermission:
-          "Cho phép Taekwondo Văn Quán sử dụng camera để chụp ảnh đại diện.",
+        cameraPermission: CAMERA_PERMISSION,
 
         // Không cần microphone chỉ để chọn/chụp ảnh.
         microphonePermission: false,
@@ -149,7 +158,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     apiUrlJava:
       process.env.EXPO_PUBLIC_API_URL_JAVA ?? "http://localhost:8080/api/v1",
-    apiUrlFog: process.env.EXPO_PUBLIC_API_URL_FOG ?? "http://localhost:8000",
     apiUrlAgent:
       process.env.EXPO_PUBLIC_API_URL_AGENT ??
       process.env.EXPO_PUBLIC_API_URL_FOG ??

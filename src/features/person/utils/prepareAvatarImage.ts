@@ -55,3 +55,19 @@ export async function prepareAvatarImage(
     return fallback;
   }
 }
+
+/** Removes a temporary local image file created during upload/capture (best effort). */
+export async function cleanupTempImageFile(uri?: string | null): Promise<void> {
+  if (!uri) return;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const FileSystem = require("expo-file-system") as {
+      deleteAsync?: (fileUri: string, options?: { idempotent?: boolean }) => Promise<void>;
+    };
+    if (typeof FileSystem?.deleteAsync === "function") {
+      await FileSystem.deleteAsync(uri, { idempotent: true });
+    }
+  } catch {
+    // Best-effort cleanup; never block UI flow on temp file removal.
+  }
+}

@@ -20,7 +20,7 @@ type Tile = {
 
 /**
  * Push results. `ACCEPTED` means only that FCM accepted the message for
- * delivery — it is labelled "FCM tiếp nhận", never "đã nhận".
+ * delivery, not that the device received it. The label is "Đã nhận".
  */
 export function PushDeliveryTiles({ stats }: PushDeliveryTilesProps) {
   const tiles: Tile[] = [

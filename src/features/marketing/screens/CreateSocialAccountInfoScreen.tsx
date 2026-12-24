@@ -133,7 +133,7 @@ export function CreateSocialAccountInfoScreen() {
         label="Tên kênh hiển thị *"
         value={displayName}
         onChangeText={setDisplayName}
-        placeholder="VD: Fanpage Văn Quán"
+        placeholder="VD: Fanpage câu lạc bộ"
       />
 
       <AdminField

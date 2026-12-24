@@ -5,7 +5,7 @@ import { radii } from "@/theme";
 
 export function WalletDetailSkeleton() {
   return (
-    <View style={styles.container} accessibilityLabel="Đang tải thông tin ví">
+    <View style={styles.container} accessibilityLabel="Đang tải số dư học phí">
       <SkeletonCard padding={18} borderRadius={radii.lg}>
         <View style={styles.cardBody}>
           <SkeletonBlock width={110} height={14} borderRadius={6} />

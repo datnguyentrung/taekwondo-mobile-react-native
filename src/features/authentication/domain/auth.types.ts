@@ -101,4 +101,5 @@ export type SessionInvalidReason =
   | 'missing-refresh-token'
   | 'refresh-rejected'
   | 'logout'
-  | 'logout-all';
+  | 'logout-all'
+  | 'account-deleted';

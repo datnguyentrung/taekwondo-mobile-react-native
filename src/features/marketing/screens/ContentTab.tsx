@@ -31,6 +31,7 @@ import {
   SOCIAL_PLATFORM_ORDER,
   SocialPlatformBadge,
 } from "../components/SocialPlatformBadge";
+import { SOCIAL_TOKEN_ENTRY_ENABLED } from "../constants/socialTokenEntry";
 import {
   KpiMetricCard,
   MarketingProgressBar,
@@ -59,7 +60,8 @@ export function ContentTab({
   const weeklyContentDone = weeklyData?.content.contentCount ?? 0;
   const weeklyContentTarget = weeklyGoal?.target.targetValue ?? 0;
   const readableChannels = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
-  const canCreateChannel = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE);
+  const canCreateChannel =
+    useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE) && SOCIAL_TOKEN_ENTRY_ENABLED;
   const socialAccountsQuery = useSocialAccounts(undefined, readableChannels);
 
   const channelSummary = useMemo(() => {

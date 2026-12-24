@@ -22,7 +22,7 @@ export function WalletTransactionDetailSheet({ transactionId, onClose }: { trans
           <PrimaryActionButton title="Thử lại" onPress={() => void query.refetch()} />
         </> : <>
           <InfoRow label="Mã giao dịch" value={transaction.walletTransactionId} />
-          <InfoRow label="Người sở hữu ví" value={transaction.wallet.person.fullName} />
+          <InfoRow label="Học viên" value={transaction.wallet.person.fullName} />
           <InfoRow label="Loại giao dịch" value={WalletTransactionTypeLabel[transaction.type]} />
           <InfoRow label="Chiều giao dịch" value={WalletTransactionDirectionLabel[transaction.direction]} />
           <InfoRow label="Số tiền" value={formatVnd(transaction.amount)} />

@@ -40,7 +40,7 @@ describe("notificationNavigationRegistry", () => {
     });
   });
 
-  it("resolves finance, security, and device routes", () => {
+  it("resolves finance and security routes, and ignores device alerts", () => {
     expect(
       resolveNotificationHref({
         referenceType: "WALLET_TOP_UP_REQUEST",
@@ -63,7 +63,7 @@ describe("notificationNavigationRegistry", () => {
         referenceId: "dev-1",
         payload: "{}",
       }),
-    ).toBe("/(app)/admin/devices");
+    ).toBeNull();
   });
 
   it("resolves CRM, Marketing, and BeltExam deep links to domain screens", () => {

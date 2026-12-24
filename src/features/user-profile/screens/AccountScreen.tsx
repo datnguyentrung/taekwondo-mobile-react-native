@@ -1,12 +1,14 @@
 import { useRouter, type Href } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import {
   Bell,
   Bullhorn,
   Headphones,
+  InfoCircle,
   LockOpen,
   Logout,
+  SecuritySafe,
   Setting,
   Trash6,
   User,
@@ -21,14 +23,12 @@ import {
   useCan,
   useIsPlatformOwner,
 } from "@/features/authorization";
-import { deviceProvisioningStorage } from "@/features/device-management";
-import { mqttClient } from "@/infrastructure/mqtt/mqttClient";
 import SideDrawerWindow from "@/routes/navigation/layouts/SideDrawerWindow";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
-import { showComingSoon } from "@/shared/utils/comingSoon";
+import { openPrivacyPolicy } from "@/shared/utils/openPrivacyPolicy";
 import { Colors, activeEffect, effects, radii } from "@/theme";
 
 import {
@@ -64,32 +64,16 @@ export function AccountDrawer({
   const canSendAnnouncements = announcementAccess.canSend;
   const canReadNotificationPolicies = useCan(Permission.NOTIFICATION_READ);
   const canReadBeltExams = useCan(Permission.BELT_EXAM_READ);
+  const canReadKnowledge = useCan(Permission.KNOWLEDGE_READ);
   const isPlatformOwner = useIsPlatformOwner();
   const logout = useLogout();
   const [confirmingLogout, setConfirmingLogout] = useState(false);
-  const [confirmingKioskUnregister, setConfirmingKioskUnregister] =
-    useState(false);
-  const [hasRegisteredKiosk, setHasRegisteredKiosk] = useState(false);
-  const [isUnregisteringKiosk, setIsUnregisteringKiosk] = useState(false);
   const displayName = (
     activeContext?.displayName ??
     user?.phoneNumber ??
-    "NGUYỄN HOÀNG MINH QUÂN"
+    "Thành viên"
   ).toLocaleUpperCase("vi-VN");
   const profileLabel = contextRoleLabel(activeContext?.personCode);
-
-  useEffect(() => {
-    if (!visible) return undefined;
-
-    let disposed = false;
-    void deviceProvisioningStorage.read().then((profile) => {
-      if (!disposed) setHasRegisteredKiosk(Boolean(profile));
-    });
-
-    return () => {
-      disposed = true;
-    };
-  }, [visible]);
 
   const profileItems = useMemo<AccountMenuItem[]>(
     () => [
@@ -99,17 +83,12 @@ export function AccountDrawer({
         onPress: () => router.push("/account/general-info"),
       },
       {
-        label: "Ví điện tử",
+        label: "Số dư học phí",
         icon: <Wallet />,
         onPress: () => router.push("/account/wallet" as Href),
       },
-      {
-        label: "Thành tích",
-        icon: <Verified />,
-        onPress: () => showComingSoon(toast),
-      },
     ],
-    [router, toast],
+    [router],
   );
 
   const settingItems = useMemo<AccountMenuItem[]>(() => {
@@ -120,14 +99,9 @@ export function AccountDrawer({
         onPress: () => router.push("/account/change-password" as Href),
       },
       {
-        label: "Email khôi phục",
-        icon: <Verified />,
-        onPress: () => router.push("/account/recovery-email" as Href),
-      },
-      {
         label: "Liên hệ",
         icon: <Headphones />,
-        onPress: () => showComingSoon(toast),
+        onPress: () => router.push("/support" as Href),
       },
     ];
     if (canOpenNotifications) {
@@ -159,18 +133,37 @@ export function AccountDrawer({
         onPress: () => router.push("/admin/belt-exams" as Href),
       });
     }
+    if (canReadKnowledge) {
+      items.push({
+        label: "Thông tin trung tâm",
+        icon: <InfoCircle />,
+        onPress: () => router.push("/admin/knowledge" as Href),
+      });
+    }
     if (isPlatformOwner) {
       items.push({
-        label: "Tính năng phát triển",
+        label: "Quản lý tính năng",
         icon: <Setting />,
         onPress: () => router.push("/account/development-features" as Href),
       });
     }
+    items.push({
+      label: "Chính sách quyền riêng tư",
+      icon: <SecuritySafe />,
+      onPress: () => void openPrivacyPolicy(toast),
+    });
+    items.push({
+      label: "Xóa tài khoản",
+      icon: <Trash6 />,
+      variant: "danger",
+      onPress: () => router.push("/account/delete-account" as Href),
+    });
     return items;
   }, [
     canOpenAnnouncements,
     canOpenNotifications,
     canReadBeltExams,
+    canReadKnowledge,
     canReadNotificationPolicies,
     canSendAnnouncements,
     isPlatformOwner,
@@ -186,27 +179,6 @@ export function AccountDrawer({
     logout.mutate(undefined, {
       onSettled: () => setConfirmingLogout(false),
     });
-  };
-
-  const unregisterKiosk = async () => {
-    setIsUnregisteringKiosk(true);
-    try {
-      await deviceProvisioningStorage.clear();
-      mqttClient.disconnect();
-      setHasRegisteredKiosk(false);
-      setConfirmingKioskUnregister(false);
-      toast.show({
-        message: "Đã hủy đăng ký Kiosk trên thiết bị này",
-        variant: "success",
-      });
-    } catch {
-      toast.show({
-        message: "Không thể hủy đăng ký Kiosk trên thiết bị này",
-        variant: "error",
-      });
-    } finally {
-      setIsUnregisteringKiosk(false);
-    }
   };
 
   return (
@@ -229,29 +201,6 @@ export function AccountDrawer({
         <AccountMenuSection title="Hồ sơ cá nhân" items={profileItems} />
         <AccountMenuSection title="Cài đặt" items={settingItems} />
         <AccountRatingCard />
-
-        {hasRegisteredKiosk ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Hủy đăng ký Kiosk trên thiết bị này"
-            accessibilityState={{ busy: isUnregisteringKiosk }}
-            disabled={isUnregisteringKiosk}
-            onPress={() => setConfirmingKioskUnregister(true)}
-            style={({ pressed }) => [
-              styles.logoutButton,
-              styles.unregisterKioskButton,
-              activeEffect(pressed, "pressedScale"),
-              isUnregisteringKiosk ? styles.disabled : null,
-            ]}
-          >
-            <AppIcon icon={<Trash6 />} size={29} color={Colors.light.surface} />
-            <ThemedText type="body" style={styles.logoutText}>
-              {isUnregisteringKiosk
-                ? "Đang hủy đăng ký Kiosk…"
-                : "Hủy đăng ký Kiosk"}
-            </ThemedText>
-          </Pressable>
-        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -291,17 +240,6 @@ export function AccountDrawer({
           onCancel={() => setConfirmingLogout(false)}
           onConfirm={confirmLogout}
         />
-
-        <ConfirmationDialog requiresNetwork
-          visible={confirmingKioskUnregister}
-          title="Hủy đăng ký Kiosk?"
-          description="Thiết bị này sẽ không còn tự kết nối và nhận lệnh Kiosk cho đến khi được đăng ký lại."
-          confirmLabel="Hủy đăng ký"
-          pending={isUnregisteringKiosk}
-          confirmVariant="danger"
-          onCancel={() => setConfirmingKioskUnregister(false)}
-          onConfirm={() => void unregisterKiosk()}
-        />
       </View>
     </SideDrawerWindow>
   );
@@ -337,14 +275,56 @@ const styles = StyleSheet.create({
     gap: 10,
     ...effects.card,
   },
-  unregisterKioskButton: {
-    backgroundColor: Colors.light.error,
-  },
   logoutText: {
     flex: 1,
     color: Colors.light.surface,
   },
   disabled: {
     opacity: 0.5,
+  },
+  deleteIconCircle: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: "rgba(215, 17, 19, 0.1)",
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "center",
+    marginBottom: 4,
+  },
+  deleteBody: {
+    gap: 10,
+  },
+  deleteDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.light.divider,
+    marginVertical: 2,
+  },
+  deleteSectionTitle: {
+    color: Colors.light.text,
+  },
+  deleteList: {
+    gap: 8,
+  },
+  deleteListItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  deleteCheck: {
+    color: Colors.light.textSecondary,
+  },
+  deleteItemText: {
+    color: Colors.light.text,
+    flex: 1,
+  },
+  deleteLegalNote: {
+    color: Colors.light.text,
+    textAlign: "center",
+    marginTop: 4,
+  },
+  deleteEstimate: {
+    color: Colors.light.textSecondary,
+    textAlign: "center",
   },
 });

@@ -1,6 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { cleanupTempImageFile } from '@/features/person/utils/prepareAvatarImage';
+
 import {
   failureFromFaceCheckInResponse,
   faceCheckInApi,
@@ -156,6 +158,8 @@ export function useFaceCheckInSession() {
         });
         clearActiveScan(true);
         applyFailure(toCheckInFailure(error));
+      } finally {
+        void cleanupTempImageFile(photoFilePath);
       }
     },
     [applyFailure, clearActiveScan],

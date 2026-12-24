@@ -6,20 +6,20 @@ Sơ đồ điều hướng: [auth-navigation.svg](auth-navigation.svg)
 
 > Trạng thái thông tin: VERIFIED = đọc source có trích dẫn file:line; INFERRED = suy ra từ phân tích tĩnh; UNKNOWN = chưa xác định. Mọi đề xuất Notification là PROPOSED.
 
-| Screen ID | Tên | Route | Priority Notification |
-|---|---|---|---|
-| S-ROOT-ENTRY | Cổng khởi động (redirect theo trạng thái xác thực) | `/` | NOT_RECOMMENDED (0) |
-| S-AUTH-LOGIN | Đăng nhập | `/(auth)/login` | NOT_RECOMMENDED (0) |
-| S-AUTH-FORGOT | Quên mật khẩu | `/(auth)/forgot-password` | NOT_RECOMMENDED (0) |
-| S-AUTH-CONTEXT | Chọn ngữ cảnh người dùng | `/(context)/select` | NOT_RECOMMENDED (0) |
-| S-ACCOUNT-PWD | Đổi mật khẩu | `/account/change-password` | NOT_RECOMMENDED (26) |
-| S-ACCOUNT-RECOVERY | Email khôi phục | `/account/recovery-email` | NOT_RECOMMENDED (26) |
+| Screen ID          | Tên                                                | Route                      | Priority Notification |
+| ------------------ | -------------------------------------------------- | -------------------------- | --------------------- |
+| S-ROOT-ENTRY       | Cổng khởi động (redirect theo trạng thái xác thực) | `/`                        | NOT_RECOMMENDED (0)   |
+| S-AUTH-LOGIN       | Đăng nhập                                          | `/(auth)/login`            | NOT_RECOMMENDED (0)   |
+| S-AUTH-FORGOT      | Quên mật khẩu                                      | `/(auth)/forgot-password`  | NOT_RECOMMENDED (0)   |
+| S-AUTH-CONTEXT     | Chọn ngữ cảnh người dùng                           | `/(context)/select`        | NOT_RECOMMENDED (0)   |
+| S-ACCOUNT-PWD      | Đổi mật khẩu                                       | `/account/change-password` | NOT_RECOMMENDED (26)  |
+| S-ACCOUNT-RECOVERY | Email khôi phục                                    | `/account/recovery-email`  | NOT_RECOMMENDED (26)  |
 
 ## S-ROOT-ENTRY — Cổng khởi động (redirect theo trạng thái xác thực)
 
 - **Component**: `BootstrapScreen` — `src/features/authentication/screens/BootstrapScreen.tsx`
 - **Route file**: `src/app/index.tsx` · route `/` · params: —
-- **Navigator**: Root Stack: src/app/_layout.tsx · loại: Stack · cha: NAV-ROOT
+- **Navigator**: Root Stack: src/app/\_layout.tsx · loại: Stack · cha: NAV-ROOT
 - **Mục đích nghiệp vụ** (INFERRED): Route neo cho cold-start/deep link bị từ chối; redirect theo auth status
 - **Business Context**: Route neo cho cold-start/deep link bị từ chối; redirect theo auth status. Hồ sơ này sinh tự động từ route + component (INFERRED); chưa phân tích sâu từng dòng. Module: Xác thực & ngữ cảnh.
 - **Entity chính**: User, UserPerson, Tenant
@@ -31,9 +31,9 @@ Sơ đồ điều hướng: [auth-navigation.svg](auth-navigation.svg)
 
 **Action Context**
 
-| Action ID | Tên | Vị trí UI | Evidence | Điều kiện | Kết quả |
-|---|---|---|---|---|---|
-| A-ROOT-ENTRY-1 | Taekwondo Văn Quán | UNKNOWN (auto) | `src/features/authentication/screens/BootstrapScreen.tsx:13` | UNKNOWN | UNKNOWN |
+| Action ID      | Tên      | Vị trí UI      | Evidence                                                     | Điều kiện | Kết quả |
+| -------------- | -------- | -------------- | ------------------------------------------------------------ | --------- | ------- |
+| A-ROOT-ENTRY-1 | TaekLink | UNKNOWN (auto) | `src/features/authentication/screens/BootstrapScreen.tsx:13` | UNKNOWN   | UNKNOWN |
 
 **Authorization Context**: truy cập: Không thấy guard ở route; theo hành động: —; backend: BACKEND_VERIFICATION_REQUIRED
 
@@ -57,10 +57,10 @@ Sơ đồ điều hướng: [auth-navigation.svg](auth-navigation.svg)
 
 **Action Context**
 
-| Action ID | Tên | Vị trí UI | Evidence | Điều kiện | Kết quả |
-|---|---|---|---|---|---|
-| A-AUTH-LOGIN-1 | Số điện thoại | UNKNOWN (auto) | `src/features/authentication/screens/LoginScreen.tsx:89` | UNKNOWN | UNKNOWN |
-| A-AUTH-LOGIN-2 | Mật khẩu | UNKNOWN (auto) | `src/features/authentication/screens/LoginScreen.tsx:119` | UNKNOWN | UNKNOWN |
+| Action ID      | Tên           | Vị trí UI      | Evidence                                                  | Điều kiện | Kết quả |
+| -------------- | ------------- | -------------- | --------------------------------------------------------- | --------- | ------- |
+| A-AUTH-LOGIN-1 | Số điện thoại | UNKNOWN (auto) | `src/features/authentication/screens/LoginScreen.tsx:89`  | UNKNOWN   | UNKNOWN |
+| A-AUTH-LOGIN-2 | Mật khẩu      | UNKNOWN (auto) | `src/features/authentication/screens/LoginScreen.tsx:119` | UNKNOWN   | UNKNOWN |
 
 **Authorization Context**: truy cập: Không thấy guard ở route; theo hành động: —; backend: BACKEND_VERIFICATION_REQUIRED
 
@@ -84,9 +84,9 @@ Sơ đồ điều hướng: [auth-navigation.svg](auth-navigation.svg)
 
 **Action Context**
 
-| Action ID | Tên | Vị trí UI | Evidence | Điều kiện | Kết quả |
-|---|---|---|---|---|---|
-| A-AUTH-FORGOT-1 | Mã OTP 6 số | UNKNOWN (auto) | `src/features/authentication/screens/ForgotPasswordScreen.tsx:78` | UNKNOWN | UNKNOWN |
+| Action ID       | Tên         | Vị trí UI      | Evidence                                                          | Điều kiện | Kết quả |
+| --------------- | ----------- | -------------- | ----------------------------------------------------------------- | --------- | ------- |
+| A-AUTH-FORGOT-1 | Mã OTP 6 số | UNKNOWN (auto) | `src/features/authentication/screens/ForgotPasswordScreen.tsx:78` | UNKNOWN   | UNKNOWN |
 
 **Authorization Context**: truy cập: Không thấy guard ở route; theo hành động: —; backend: BACKEND_VERIFICATION_REQUIRED
 
@@ -153,4 +153,3 @@ Sơ đồ điều hướng: [auth-navigation.svg](auth-navigation.svg)
 **Notification (PROPOSED)** — NOT_RECOMMENDED 26/100: Không phù hợp — Màn thiết lập tài khoản cá nhân: người nhận sẽ chính là người dùng; thông báo bảo mật do hệ thống phát (SECURITY).
 
 ---
-

@@ -20,7 +20,9 @@ export function HistoryFilterContent({
   return (
     <MultiSelectFilterContent
       error={error}
-      groups={multiGroups.map((group) => ({
+      groups={multiGroups
+        .filter((group) => group.options.length > 0)
+        .map((group) => ({
         key: group.key,
         title: group.title,
         options: group.options,

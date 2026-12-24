@@ -17,6 +17,8 @@ type ConfirmationDialogProps = {
   confirmVariant?: "primary" | "danger";
   actionOrder?: "cancel-confirm" | "confirm-cancel";
   presentation?: "modal" | "inline";
+  /** Single-action dialog: no cancel button, and tapping the backdrop does nothing. */
+  hideCancel?: boolean;
   headerIcon?: ReactNode;
   children?: ReactNode;
   onCancel: () => void;
@@ -34,6 +36,7 @@ export function ConfirmationDialog({
   confirmVariant = "primary",
   actionOrder = "cancel-confirm",
   presentation = "modal",
+  hideCancel = false,
   headerIcon,
   children,
   onCancel,
@@ -86,8 +89,9 @@ export function ConfirmationDialog({
     </Pressable>
   );
 
-  const actions =
-    actionOrder === "confirm-cancel"
+  const actions = hideCancel
+    ? [confirmAction]
+    : actionOrder === "confirm-cancel"
       ? [confirmAction, cancelAction]
       : [cancelAction, confirmAction];
 
@@ -100,7 +104,7 @@ export function ConfirmationDialog({
       <Pressable
         testID="confirmation-dialog-backdrop"
         style={StyleSheet.absoluteFill}
-        onPress={pending ? undefined : onCancel}
+        onPress={pending || hideCancel ? undefined : onCancel}
       />
       <View
         style={styles.modalCard}

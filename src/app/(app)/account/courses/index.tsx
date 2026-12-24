@@ -1,5 +1,7 @@
+import { selectCurrentPersonId, useAuthStore } from '@/features/authentication';
 import { StudentCoursesScreen } from '@/features/student-enrollment';
 
 export default function AccountCoursesRoute() {
-  return <StudentCoursesScreen studentCode="VQ_00123" />;
+  const personId = useAuthStore(selectCurrentPersonId);
+  return <StudentCoursesScreen context="account" studentCode={personId ?? undefined} />;
 }

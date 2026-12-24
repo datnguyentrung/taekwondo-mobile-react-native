@@ -154,7 +154,7 @@ export function PolicyRuleForm({
           />
           <FormField
             label="Chủ tài khoản"
-            placeholder="VD: CLB TAEKWONDO VAN QUAN"
+            placeholder="VD: CLB TAEKWONDO ABC"
             value={accountName}
             onChangeText={setAccountName}
           />

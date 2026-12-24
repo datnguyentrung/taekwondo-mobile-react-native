@@ -9,6 +9,7 @@ import {
 } from "expo-router/ui";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 
+import { env } from "@/config/env";
 import { canAll, canAny, usePermissions } from "@/features/authorization";
 import { useNotificationStore } from "@/features/notification/store/notification.store";
 import { AppIcon } from "@/shared/ui/AppIcon";
@@ -51,7 +52,7 @@ export default function AppTabsLayout() {
           ))}
         </CustomTabList>
       </TabList>
-      {!isCheckInScreen ? (
+      {env.aiAssistantEnabled && !isCheckInScreen ? (
         <ChatbotFab
           draggable={true}
           onPress={() => router.push("/support")}

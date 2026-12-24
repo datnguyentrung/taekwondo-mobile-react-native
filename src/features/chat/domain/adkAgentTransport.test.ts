@@ -1,5 +1,7 @@
 import { fetch as expoFetch } from "expo/fetch";
 
+import { env } from "@/config/env";
+
 import { TBOT_PEER } from "../constants/chat.constants";
 import { COMPONENT_TYPES } from "../generative-ui/types";
 import {
@@ -8,6 +10,53 @@ import {
 } from "./adkAgentTransport";
 
 jest.mock("expo/fetch", () => ({ fetch: jest.fn() }));
+jest.mock("@/config/env", () => ({
+  env: { ...jest.requireActual("@/config/env").env, aiAssistantEnabled: true },
+}));
+
+describe("when the AI assistant is disabled", () => {
+  const flags = env as { aiAssistantEnabled: boolean };
+  beforeEach(() => {
+    jest.mocked(expoFetch).mockClear();
+    flags.aiAssistantEnabled = false;
+  });
+  afterEach(() => {
+    flags.aiAssistantEnabled = true;
+  });
+
+  it("fails every operation without touching the network", async () => {
+    const getAuthHeaders = jest.fn(() => ({}));
+    const transport = createAdkAgentTransport({ getAuthHeaders });
+    const callbacks = {
+      onAcknowledged: jest.fn(),
+      onFailed: jest.fn(),
+      onDeliveryCursorUpdated: jest.fn(),
+      onReadCursorUpdated: jest.fn(),
+      onPeerTyping: jest.fn(),
+      onPeerMessage: jest.fn(),
+      onError: jest.fn(),
+    };
+
+    transport.send(
+      { clientMessageId: "c-1", conversationId: "conv", senderId: "u-1", text: "Xin chào", createdAt: 1 },
+      TBOT_PEER,
+      callbacks,
+    );
+    await expect(
+      transport.sendAction!(
+        { eventType: "submit", surfaceId: "s-1", componentId: "b-1" } as never,
+        TBOT_PEER,
+        callbacks,
+      ),
+    ).rejects.toThrow("Trợ lý AI hiện không khả dụng.");
+    await expect(transport.fetchTemplate!("lead")).rejects.toThrow("Trợ lý AI hiện không khả dụng.");
+
+    expect(callbacks.onFailed).toHaveBeenCalledWith("c-1");
+    expect(callbacks.onError).toHaveBeenCalledTimes(1);
+    expect(getAuthHeaders).not.toHaveBeenCalled();
+    expect(expoFetch).not.toHaveBeenCalled();
+  });
+});
 
 function mockSseResponse(chunks: string[]) {
   const reader = {

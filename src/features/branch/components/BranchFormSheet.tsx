@@ -118,7 +118,7 @@ export function BranchFormSheet({
           label="Tên cơ sở"
           value={name}
           onChangeText={setName}
-          placeholder="VD: Cơ sở Văn Quán"
+          placeholder="VD: Cơ sở Trung tâm"
         />
         <AdminField
           label="Địa chỉ"

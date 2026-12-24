@@ -2,16 +2,16 @@
   "skills": {
     "app-store-audit": {
       "computedHash": "fb43a3294aae46b21db2a3b4f5a6ccce02c92ba12079a777c92ba70a795487ef",
-      "source": "../Project/app-store-compliance",
+      "source": "../app-store-compliance",
       "sourceType": "local"
     },
     "app-store-compliance": {
       "computedHash": "d274b4ae7086536b09d2267d4f32c833cea6532ae618e8d49025053c955a30ea",
-      "source": "../Project/app-store-compliance",
+      "source": "../app-store-compliance",
       "sourceType": "local"
     },
     "codebase-design": {
-      "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
       "computedHash": "d40f025dc1b0f2020663260f38f2bcb8d6ed3523afb11e5fda624b01238677e8",
       "skillPath": "skills/engineering/codebase-design/SKILL.md",
       "source": "mattpocock/skills",
@@ -67,10 +67,10 @@
       "sourceType": "github"
     },
     "senior-frontend": {
-      "commit": "f03154597224a79e3f1cc19b83858800702f60d2",
-      "computedHash": "8603db9fb27a39198a8fb78d22a073a26ca836b35764213bd34418628c670c11",
-      "skillPath": "cli-tool/components/skills/development/senior-frontend/SKILL.md",
-      "source": "davila7/claude-code-templates",
+      "commit": "40b19f35dbeb989f87fae219f700cbc7af635a61",
+      "computedHash": "7b1091cd95c928d8ef70b6b008eb7950e4e2f420734700d806735ffb8951a936",
+      "skillPath": "engineering-team/skills/senior-frontend/SKILL.md",
+      "source": "alirezarezvani/claude-skills",
       "sourceType": "github"
     },
     "vercel-react-native-skills": {

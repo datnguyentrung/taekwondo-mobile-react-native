@@ -14,9 +14,15 @@ jest.mock('@react-native-firebase/messaging', () => ({
   getMessaging: mockGetMessaging,
 }));
 
+import { Platform } from 'react-native';
 import { notificationService } from './notificationService.native';
 
 describe('native notification adapter without Firebase app initialization', () => {
+  // Token refresh is only wired on Android.
+  beforeAll(() => {
+    Platform.OS = 'android';
+  });
+
   it('returns a no-op token refresh subscription', () => {
     const unsubscribe = notificationService.subscribeToTokenRefresh(jest.fn());
 

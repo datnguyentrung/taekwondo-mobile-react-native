@@ -123,7 +123,7 @@ export function useFaceScanner({
     if (isCapturingRef.current) return;
     isCapturingRef.current = true;
 
-    console.log('[FaceScanner] 🎯 Khuôn mặt đạt chuẩn (Quality Gate Pass) -> Tiến hành chụp ảnh');
+    if (__DEV__) console.log('[FaceScanner] 🎯 Khuôn mặt đạt chuẩn (Quality Gate Pass) -> Tiến hành chụp ảnh');
     setScannerState('capturing');
     setFeedbackMessage('Đang chụp ảnh...');
 
@@ -137,7 +137,7 @@ export function useFaceScanner({
       if (!isMountedRef.current) return;
 
       if (photoFile?.filePath) {
-        console.log('[FaceScanner] 📸 Đã chụp ảnh gốc thành công:', photoFile.filePath);
+        if (__DEV__) console.log('[FaceScanner] 📸 Đã chụp ảnh gốc thành công:', photoFile.filePath);
 
         let finalPhotoPath = photoFile.filePath;
         try {
@@ -149,18 +149,18 @@ export function useFaceScanner({
           });
           finalPhotoPath = processed.uri;
         } catch (procError) {
-          console.warn('[FaceScanner] ⚠️ Lỗi khi resize ảnh, fallback dùng ảnh gốc:', procError);
+          if (__DEV__) console.warn('[FaceScanner] ⚠️ Lỗi khi resize ảnh, fallback dùng ảnh gốc:', procError);
         }
 
-        console.log('[FaceScanner] 🚀 Gửi ảnh điểm danh (đã xử lý/tối ưu):', finalPhotoPath);
+        if (__DEV__) console.log('[FaceScanner] 🚀 Gửi ảnh điểm danh (đã xử lý/tối ưu):', finalPhotoPath);
         await onFaceCapturedRef.current(finalPhotoPath);
       } else {
-        console.warn('[FaceScanner] ⚠️ Không nhận được đường dẫn ảnh sau khi chụp');
+        if (__DEV__) console.warn('[FaceScanner] ⚠️ Không nhận được đường dẫn ảnh sau khi chụp');
         resumeScanner();
       }
     } catch (error) {
       if (!isMountedRef.current) return;
-      console.warn('[FaceScanner] ❌ Lỗi khi chụp ảnh:', error);
+      if (__DEV__) console.warn('[FaceScanner] ❌ Lỗi khi chụp ảnh:', error);
       onScannerErrorRef.current?.('vision', error);
       resumeScanner();
     }
@@ -184,7 +184,7 @@ export function useFaceScanner({
 
     const primaryFace = faces[0];
     lastDetectedFaceRef.current = primaryFace;
-    console.log('[FaceScanner] 👤 Nhận diện khuôn mặt:', {
+    if (__DEV__) console.log('[FaceScanner] 👤 Nhận diện khuôn mặt:', {
       count: faces.length,
       bounds: primaryFace.bounds,
       angles: {
@@ -216,7 +216,7 @@ export function useFaceScanner({
   }, [handleCapture]);
 
   const onError = useCallback((error: Error) => {
-    console.warn('MLKit Face Detector encountered an error:', error);
+    if (__DEV__) console.warn('MLKit Face Detector encountered an error:', error);
     onScannerErrorRef.current?.('mlkit', error);
   }, []);
 

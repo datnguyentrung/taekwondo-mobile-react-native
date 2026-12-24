@@ -36,10 +36,6 @@ async function pickNativeFile({
   const maxBytes = num(node.props.maxSizeBytes, 0);
 
   if (kind === "image") {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      throw new Error("Ứng dụng chưa được cấp quyền truy cập thư viện ảnh.");
-    }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: false,

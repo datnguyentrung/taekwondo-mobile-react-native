@@ -6,12 +6,12 @@ Sơ đồ điều hướng: [home-navigation.svg](home-navigation.svg)
 
 > Trạng thái thông tin: VERIFIED = đọc source có trích dẫn file:line; INFERRED = suy ra từ phân tích tĩnh; UNKNOWN = chưa xác định. Mọi đề xuất Notification là PROPOSED.
 
-| Screen ID | Tên | Route | Priority Notification |
-|---|---|---|---|
-| S-HOME-DASH | Trang chủ | `/` | P3 (50) |
-| S-HOME-ACTIVITIES | Tính năng (lưới chức năng) | `/activities` | P2 (69) |
-| S-HOME-EXPLORE | Khám phá | `/explore` | NOT_RECOMMENDED (26) |
-| S-HOME-SUPPORT | Hỗ trợ khách hàng | `/support` | NOT_RECOMMENDED (26) |
+| Screen ID         | Tên                        | Route         | Priority Notification |
+| ----------------- | -------------------------- | ------------- | --------------------- |
+| S-HOME-DASH       | Trang chủ                  | `/`           | P3 (50)               |
+| S-HOME-ACTIVITIES | Tính năng (lưới chức năng) | `/activities` | P2 (69)               |
+| S-HOME-EXPLORE    | Khám phá                   | `/explore`    | NOT_RECOMMENDED (26)  |
+| S-HOME-SUPPORT    | Hỗ trợ khách hàng          | `/support`    | NOT_RECOMMENDED (26)  |
 
 ## S-HOME-DASH — Trang chủ
 
@@ -29,9 +29,9 @@ Sơ đồ điều hướng: [home-navigation.svg](home-navigation.svg)
 
 **Action Context**
 
-| Action ID | Tên | Vị trí UI | Evidence | Điều kiện | Kết quả |
-|---|---|---|---|---|---|
-| A-HOME-DASH-1 | Taekwondo Văn Quán | UNKNOWN (auto) | `src/features/home/screens/HomeScreen.tsx:24` | UNKNOWN | UNKNOWN |
+| Action ID     | Tên      | Vị trí UI      | Evidence                                      | Điều kiện | Kết quả |
+| ------------- | -------- | -------------- | --------------------------------------------- | --------- | ------- |
+| A-HOME-DASH-1 | TaekLink | UNKNOWN (auto) | `src/features/home/screens/HomeScreen.tsx:24` | UNKNOWN   | UNKNOWN |
 
 **Authorization Context**: truy cập: Không thấy guard ở route; theo hành động: —; backend: BACKEND_VERIFICATION_REQUIRED
 
@@ -55,7 +55,7 @@ Sơ đồ điều hướng: [home-navigation.svg](home-navigation.svg)
 
 **Authorization Context**: truy cập: Không thấy guard ở route; theo hành động: —; backend: BACKEND_VERIFICATION_REQUIRED
 
-**Notification (PROPOSED)** — P2 69/100 · REQUIRES_VERIFICATION: Thẻ "Gửi thông báo" trong nhóm Vận hành cho người có quyền. Người tạo: Người có capabilities.canSend. Người nhận: Tùy picker. Target: TENANT/mọi loại. Entry: Thẻ trong lưới ACTIVITIES_GROUPS (activities.constants.tsx) có requiredPermissions. API: BE sẵn sàng. Data gap: ACTIVITIES_GROUPS dùng requiredPermissions kiểu Permission; permission ANNOUNCEMENT_* chưa có trong permissions.ts. Security gap: Cần đồng bộ permission mới (permissions.ts:14-204 không có ANNOUNCEMENT_*). Người nhận điều hướng được: —. Rủi ro: Trùng với entry khác. Không nên tạo khi: —.
+**Notification (PROPOSED)** — P2 69/100 · REQUIRES*VERIFICATION: Thẻ "Gửi thông báo" trong nhóm Vận hành cho người có quyền. Người tạo: Người có capabilities.canSend. Người nhận: Tùy picker. Target: TENANT/mọi loại. Entry: Thẻ trong lưới ACTIVITIES_GROUPS (activities.constants.tsx) có requiredPermissions. API: BE sẵn sàng. Data gap: ACTIVITIES_GROUPS dùng requiredPermissions kiểu Permission; permission ANNOUNCEMENT*_ chưa có trong permissions.ts. Security gap: Cần đồng bộ permission mới (permissions.ts:14-204 không có ANNOUNCEMENT\__). Người nhận điều hướng được: —. Rủi ro: Trùng với entry khác. Không nên tạo khi: —.
 
 ---
 
@@ -98,4 +98,3 @@ Sơ đồ điều hướng: [home-navigation.svg](home-navigation.svg)
 **Notification (PROPOSED)** — NOT_RECOMMENDED 26/100: Không phù hợp — Màn điều hướng chung/hỗ trợ.
 
 ---
-

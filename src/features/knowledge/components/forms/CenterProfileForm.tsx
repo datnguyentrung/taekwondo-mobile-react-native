@@ -16,7 +16,12 @@ type Props = {
   onValidChange?: (valid: boolean) => void;
 };
 
-export function CenterProfileForm({ tenantId, onSubmit, submitRef, onValidChange }: Props) {
+export function CenterProfileForm({
+  tenantId,
+  onSubmit,
+  submitRef,
+  onValidChange,
+}: Props) {
   const [title, setTitle] = useState("");
   const [history, setHistory] = useState("");
   const [vision, setVision] = useState("");
@@ -61,7 +66,7 @@ export function CenterProfileForm({ tenantId, onSubmit, submitRef, onValidChange
       <KnowledgeSectionCard title="Thông tin giới thiệu">
         <FormField
           label="Tên trung tâm hiển thị *"
-          placeholder="VD: Taekwondo Văn Quán"
+          placeholder="VD: TaekLink"
           value={title}
           onChangeText={setTitle}
         />
@@ -94,7 +99,7 @@ export function CenterProfileForm({ tenantId, onSubmit, submitRef, onValidChange
       <KnowledgeSectionCard title="Kênh liên hệ mở rộng">
         <FormField
           label="Email liên hệ"
-          placeholder="contact@taekwondovanquan.vn"
+          placeholder="contact@example.com"
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"

@@ -17,14 +17,6 @@ export function getCommerceState() {
   return studentCommerceMock;
 }
 
-export function getEnrollment(enrollmentId?: string) {
-  const state = getCommerceState();
-  return (
-    state.enrollments.find((item) => item.enrollmentId === enrollmentId) ??
-    state.enrollments[0]
-  );
-}
-
 export function formatVnd(amount: number) {
   return `${new Intl.NumberFormat('vi-VN').format(amount)}đ`;
 }

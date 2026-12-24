@@ -88,7 +88,7 @@ export function CreateMarketingTeamSheet({
           label="Tên nhóm đội *"
           value={name}
           onChangeText={setName}
-          placeholder="VD: Nhóm Tuyển sinh Văn Quán"
+          placeholder="VD: Nhóm Tuyển sinh cơ sở 1"
           helper={nameTooLong ? "Tên nhóm tối đa 100 ký tự." : undefined}
         />
         <AdminField

@@ -1,8 +1,19 @@
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 
 import LoginScreen from './LoginScreen';
 
 const mockMutateAsync = jest.fn();
+const mockOpenPrivacyPolicy = jest.fn();
+
+jest.mock('@/shared/ui/BottomSheetWindow', () => ({
+  BottomSheetWindow: ({ visible, children }: { visible: boolean; children: React.ReactNode }) =>
+    visible ? children : null,
+}));
+jest.mock('@/shared/ui/Toast', () => ({ useToast: () => ({ show: jest.fn() }) }));
+jest.mock('@/shared/utils/openPrivacyPolicy', () => ({
+  openPrivacyPolicy: (...args: unknown[]) => mockOpenPrivacyPolicy(...args),
+}));
 
 jest.mock('../hooks/useAuthentication', () => ({
   useLogin: () => ({
@@ -39,5 +50,21 @@ describe('LoginScreen', () => {
         password: 'secret1',
       });
     });
+  });
+
+  it('offers working contact channels before signing in', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const view = await render(<LoginScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Liên hệ hỗ trợ' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Gọi điện' }));
+    expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/^tel:/));
+    await fireEvent.press(view.getByRole('button', { name: 'Gửi email' }));
+    expect(openURL).toHaveBeenCalledWith(expect.stringMatching(/^mailto:/));
+  });
+
+  it('links to the privacy policy before signing in', async () => {
+    const view = await render(<LoginScreen />);
+    await fireEvent.press(view.getByRole('link', { name: 'Chính sách quyền riêng tư' }));
+    expect(mockOpenPrivacyPolicy).toHaveBeenCalled();
   });
 });

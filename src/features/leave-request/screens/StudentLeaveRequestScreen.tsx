@@ -1,14 +1,9 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-import { LeaveRequestDetailSkeleton } from "../components/LeaveRequestSkeletons";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import { Check, ChevronRight, InfoCircle, Plus, X } from "reicon-react-native";
+import { LeaveRequestDetailSkeleton } from "../components/LeaveRequestSkeletons";
 
 import {
   selectCurrentPersonId,
@@ -312,7 +307,7 @@ export function StudentLeaveRequestScreen({
                         numberOfLines={1}
                         style={styles.secondaryText}
                       >
-                        {locationName || "Sân tập Taekwondo Văn Quán"}
+                        {locationName || "Sân tập TaekLink"}
                       </ThemedText>
                     </View>
                   </View>
@@ -408,7 +403,7 @@ export function StudentLeaveRequestScreen({
                         : ""}
                     </ThemedText>
                     <ThemedText type="bodySmall" style={styles.secondaryText}>
-                      {locationName || "Sân tập Taekwondo Văn Quán"}
+                      {locationName || "Sân tập TaekLink"}
                     </ThemedText>
                   </View>
                 </View>

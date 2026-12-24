@@ -13,14 +13,14 @@ const response: AuthResponse = {
   activeTenant: {
     tenantId: "tenant-1",
     code: "VAN_QUAN",
-    name: "Taekwondo Văn Quán",
+    name: "TaekLink",
     status: "ACTIVE",
   },
   availableTenants: [
     {
       tenantId: "tenant-1",
       code: "VAN_QUAN",
-      name: "Taekwondo Văn Quán",
+      name: "TaekLink",
       status: "ACTIVE",
     },
   ],

@@ -56,8 +56,6 @@ describe("getCheckInResultPresentation", () => {
     ["FILE_TOO_LARGE", "G05"],
     ["UNSUPPORTED_IMAGE_TYPE", "G05"],
     ["IMAGE_DECODE_FAILED", "G05"],
-    ["FACE_CHECK_IN_EXPIRED", "G06"],
-    ["EXPIRED", "G06"],
     ["MODEL_NOT_INITIALIZED", "G07"],
     ["PYTHON_BACKEND_UNAVAILABLE", "G07"],
     ["PYTHON_BACKEND_ERROR", "G07"],

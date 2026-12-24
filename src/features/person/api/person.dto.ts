@@ -38,6 +38,42 @@ export interface FaceImageUrlResponse {
   avatarUrl?: string;
 }
 
+export interface AvatarUpdateResponse {
+  personId: string;
+  avatarImagePath: string;
+  avatarUrl: string;
+  updatedAt: string;
+}
+
+export type FaceConsentStatus =
+  | "NOT_GRANTED"
+  | "LEGACY_PENDING"
+  | "GRANTED"
+  | "WITHDRAWN";
+
+export interface FaceConsentResponse {
+  personId: string;
+  status: FaceConsentStatus;
+  hasFaceData: boolean;
+  isMinor: boolean;
+  policyVersion: string | null;
+  grantedAt: string | null;
+  withdrawnAt: string | null;
+  grantedByRelationship: string | null;
+  canGrantConsent: boolean;
+  canWithdrawOrDelete: boolean;
+}
+
+export interface GrantFaceConsentRequest {
+  policyVersion: string;
+  accepted: boolean;
+  source?: string;
+}
+
+export interface WithdrawFaceConsentRequest {
+  deleteFaceData?: boolean;
+}
+
 export type {
   PersonBriefResponse,
   PersonResponse,

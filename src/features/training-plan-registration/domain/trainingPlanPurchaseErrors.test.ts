@@ -7,7 +7,7 @@ describe("training plan purchase error messages", () => {
     ).toContain("trùng giờ");
     expect(
       getTrainingPlanPurchaseErrorMessage("INSUFFICIENT_BALANCE"),
-    ).toContain("Số dư ví không đủ");
+    ).toContain("Số dư học phí không đủ");
   });
 
   it("returns null for an unrelated error code", () => {

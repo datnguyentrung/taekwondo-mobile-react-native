@@ -4,7 +4,7 @@ This file is the compact, enforceable rule set for building UI in `taekwondo-mob
 
 ## 1. Design identity
 
-The app is **Taekwondo Văn Quán**, not a stock Material demo. Use Material/native principles for interaction quality, accessibility, touch targets and platform behavior, while preserving the existing TKD visual language from Figma.
+The app is **TaekLink**, not a stock Material demo. Use Material/native principles for interaction quality, accessibility, touch targets and platform behavior, while preserving the existing TKD visual language from Figma.
 
 Core visual identity:
 

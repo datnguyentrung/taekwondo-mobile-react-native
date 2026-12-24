@@ -205,6 +205,13 @@ export type AdkAgentTransportOptions = {
   getAuthHeaders?: () => Record<string, string> | Promise<Record<string, string>>;
 };
 
+const AI_DISABLED_MESSAGE = "Trợ lý AI hiện không khả dụng.";
+
+/** Last line of defence: no request leaves the app while the assistant is off. */
+function assertAiAssistantEnabled() {
+  if (!env.aiAssistantEnabled) throw new Error(AI_DISABLED_MESSAGE);
+}
+
 /**
  * Connects TBot chat directly to be-py SSE router:
  * - POST /api/v1/agent/chat/stream (JSON)
@@ -407,10 +414,16 @@ export function createAdkAgentTransport(
 
   return {
     send(payload, peer, callbacks) {
+      if (!env.aiAssistantEnabled) {
+        callbacks.onFailed(payload.clientMessageId);
+        callbacks.onError?.(AI_DISABLED_MESSAGE);
+        return;
+      }
       void runStream(payload, peer, callbacks);
     },
     // API non-SSE bổ trợ A2UI (1/2): gửi tương tác nút bấm/submit form lên `POST /api/v1/agent/actions`.
     async sendAction(event, peer, callbacks): Promise<ActionDispatchResult> {
+      assertAiAssistantEnabled();
       const isBusinessSubmit =
         event.eventType === "submit" ||
         event.actionContext?.actionKind === "BUSINESS_ACTION";
@@ -535,6 +548,7 @@ export function createAdkAgentTransport(
       templateId: string,
       version?: string,
     ): Promise<CompiledTemplateBundle> {
+      assertAiAssistantEnabled();
       const authHeaders = options.getAuthHeaders
         ? await options.getAuthHeaders()
         : {};

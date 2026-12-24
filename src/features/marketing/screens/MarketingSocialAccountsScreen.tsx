@@ -31,13 +31,15 @@ import {
   SOCIAL_PLATFORM_ORDER,
   SocialPlatformBadge,
 } from "../components/SocialPlatformBadge";
+import { SOCIAL_TOKEN_ENTRY_ENABLED } from "../constants/socialTokenEntry";
 import { useSocialAccounts } from "../queries/socialAccountQueries";
 
 export function MarketingSocialAccountsScreen() {
   const router = useRouter();
 
   const readable = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
-  const canCreate = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE);
+  const canCreate =
+    useCan(Permission.MARKETING_SOCIAL_ACCOUNT_CREATE) && SOCIAL_TOKEN_ENTRY_ENABLED;
 
   const list = useSocialAccounts(undefined, readable);
 

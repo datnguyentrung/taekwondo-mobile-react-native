@@ -10,7 +10,7 @@ import {
 import { AttendanceListSkeleton } from "@/features/session-attendance/components/SessionAttendanceSkeletons";
 import { Calendar, Tuning, X } from "reicon-react-native";
 
-import { useFeatureFlag } from "@/features/activities";
+import { useNetworkState } from "expo-network";
 import { usePermissions } from "@/features/authorization";
 import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHeaderActions";
 import { HeaderActionButton } from "@/routes/navigation/components/HeaderActionButton";
@@ -27,9 +27,6 @@ import { Colors, radii } from "@/theme";
 
 import { HistoryRecordCard } from "../components/HistoryRecordCard";
 import { HistorySelectSheet } from "../components/HistorySelectSheet";
-import { TrainingScoreFloatingButton } from "../components/TrainingScoreFloatingButton";
-import { TrainingScoreSheet } from "../components/TrainingScoreSheet";
-import { getMockHistoryRecords } from "../data/history.mock";
 import {
   getAvailableAttendanceHistoryModes,
   type AttendanceHistoryMode,
@@ -151,7 +148,9 @@ export default function AttendanceHistoryScreen({
   initialTo,
 }: AttendanceHistoryScreenProps) {
   const permissions = usePermissions();
-  const trainingScoreEnabled = useFeatureFlag("training-score") !== false;
+  const network = useNetworkState();
+  const isOnline =
+    network.isConnected !== false && network.isInternetReachable !== false;
   const [activeMode, setActiveMode] = useState<AttendanceHistoryMode>(mode);
   const availableModes = useMemo(
     () => getAvailableAttendanceHistoryModes(permissions),
@@ -212,19 +211,10 @@ export default function AttendanceHistoryScreen({
   );
   const [hasSearched, setHasSearched] = useState(hasInitialServerFilter);
   const historyActive = hasSearched || hasInitialServerFilter;
-  const [scoreVisible, setScoreVisible] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const handoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const records = useMemo(
-    () => getMockHistoryRecords(activeMode === 'coach' ? 'coach' : 'student'),
-    [activeMode],
-  );
-  const filterGroups = useMemo(
-    () => getHistoryFilterGroups(records),
-    [records],
-  );
   const appliedCount =
     filters.branchIds.length +
     filters.shifts.length +
@@ -236,8 +226,11 @@ export default function AttendanceHistoryScreen({
 
   const {
     records: visibleRecords,
+    rawRecords,
     isLoading,
     isError,
+    isOfflineWithoutData,
+    hasData,
     strategy,
     refetch,
   } = useAttendanceHistoryQuery({
@@ -252,6 +245,11 @@ export default function AttendanceHistoryScreen({
     dateRangeOverride: routeDateRange,
     enabled: historyActive,
   });
+
+  const filterGroups = useMemo(
+    () => getHistoryFilterGroups(rawRecords),
+    [rawRecords],
+  );
 
   const handleClearCourseScope = () => {
     setActiveCourseId(undefined);
@@ -283,7 +281,6 @@ export default function AttendanceHistoryScreen({
     setFilterError(null);
     setQuarterError(null);
     setPicker(null);
-    setScoreVisible(false);
     setExpandedGroups({});
   };
 
@@ -442,13 +439,6 @@ export default function AttendanceHistoryScreen({
             <DefaultHeaderActions />
           </>
         }
-        floatingContent={
-          historyActive && activeMode === "student" && trainingScoreEnabled ? (
-            <TrainingScoreFloatingButton
-              onPress={() => setScoreVisible(true)}
-            />
-          ) : undefined
-        }
       >
         {modeTabs.length > 1 ? (
           <View style={styles.stickyTabs}>
@@ -518,8 +508,35 @@ export default function AttendanceHistoryScreen({
                   onQuarterPress={handleQuarterPress}
                   onSearch={handleSearch}
                 />
+                {historyActive && !isOnline && hasData ? (
+                  <View style={styles.offlineBanner}>
+                    <ThemedText type="bodySmall" style={styles.offlineBannerText}>
+                      Đang ngoại tuyến — hiển thị dữ liệu đã lưu
+                    </ThemedText>
+                  </View>
+                ) : null}
                 {historyActive && isLoading ? (
                   <AttendanceListSkeleton count={4} />
+                ) : historyActive && isOfflineWithoutData ? (
+                  <View style={styles.centerContainer}>
+                    <ThemedText type="body" style={styles.emptyTitle}>
+                      Không có kết nối mạng
+                    </ThemedText>
+                    <ThemedText
+                      type="bodySmall"
+                      style={styles.emptyDescription}
+                    >
+                      Chưa có dữ liệu đã lưu cho kỳ lọc này. Vui lòng kết nối mạng và thử lại.
+                    </ThemedText>
+                    <Pressable
+                      style={styles.retryButton}
+                      onPress={() => refetch()}
+                    >
+                      <ThemedText type="bodySmall" style={styles.retryText}>
+                        Thử lại
+                      </ThemedText>
+                    </Pressable>
+                  </View>
                 ) : historyActive && isError ? (
                   <View style={styles.centerContainer}>
                     <ThemedText type="body" style={styles.emptyTitle}>
@@ -589,7 +606,7 @@ export default function AttendanceHistoryScreen({
               </View>
             )}
             ListEmptyComponent={
-              historyActive && !isLoading && !isError ? (
+              historyActive && !isLoading && !isError && !isOfflineWithoutData ? (
                 <View style={styles.emptyState}>
                   <ThemedText type="body" style={styles.emptyTitle}>
                     Không có lịch sử phù hợp
@@ -627,9 +644,34 @@ export default function AttendanceHistoryScreen({
               onSearch={handleSearch}
             />
 
+            {historyActive && !isOnline && hasData ? (
+              <View style={styles.offlineBanner}>
+                <ThemedText type="bodySmall" style={styles.offlineBannerText}>
+                  Đang ngoại tuyến — hiển thị dữ liệu đã lưu
+                </ThemedText>
+              </View>
+            ) : null}
+
             {historyActive ? (
               isLoading ? (
                 <AttendanceListSkeleton count={4} />
+              ) : isOfflineWithoutData ? (
+                <View style={styles.centerContainer}>
+                  <ThemedText type="body" style={styles.emptyTitle}>
+                    Không có kết nối mạng
+                  </ThemedText>
+                  <ThemedText type="bodySmall" style={styles.emptyDescription}>
+                    Chưa có dữ liệu đã lưu cho kỳ lọc này. Vui lòng kết nối mạng và thử lại.
+                  </ThemedText>
+                  <Pressable
+                    style={styles.retryButton}
+                    onPress={() => refetch()}
+                  >
+                    <ThemedText type="bodySmall" style={styles.retryText}>
+                      Thử lại
+                    </ThemedText>
+                  </Pressable>
+                </View>
               ) : isError ? (
                 <View style={styles.centerContainer}>
                   <ThemedText type="body" style={styles.emptyTitle}>
@@ -785,11 +827,6 @@ export default function AttendanceHistoryScreen({
           }}
         />
       </BottomSheetWindow>
-
-      <TrainingScoreSheet
-        visible={scoreVisible && trainingScoreEnabled}
-        onClose={() => setScoreVisible(false)}
-      />
     </>
   );
 }
@@ -804,13 +841,23 @@ const styles = StyleSheet.create({
   content: {
     paddingHorizontal: 16,
     paddingTop: 24,
-    paddingBottom: 96,
+    paddingBottom: 32,
     gap: 20,
   },
   sectionListContent: {
     paddingHorizontal: 16,
     paddingTop: 24,
-    paddingBottom: 96,
+    paddingBottom: 32,
+  },
+  offlineBanner: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radii.md,
+    backgroundColor: Colors.light.backgroundSelected,
+    marginBottom: 12,
+  },
+  offlineBannerText: {
+    color: Colors.light.textSecondary,
   },
   formContainer: {
     marginBottom: 16,

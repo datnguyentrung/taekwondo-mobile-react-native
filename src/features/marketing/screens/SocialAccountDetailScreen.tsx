@@ -23,6 +23,7 @@ import { DefaultHeaderActions } from "@/routes/navigation/components/DefaultHead
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { SegmentedControl } from "@/shared/ui/SegmentedControl";
 import { ThemedText } from "@/shared/ui/ThemedText";
@@ -51,6 +52,10 @@ import {
   SOCIAL_PLATFORM_META,
   SocialPlatformBadge,
 } from "../components/SocialPlatformBadge";
+import {
+  SOCIAL_TOKEN_ENTRY_ENABLED,
+  SOCIAL_TOKEN_ENTRY_UNAVAILABLE_MESSAGE,
+} from "../constants/socialTokenEntry";
 import { TIME_PERIOD_OPTIONS } from "../constants/marketing.constants";
 import type { MarketingTimePeriod } from "../domain/marketing.types";
 import { sumKnown } from "../domain/marketingMetrics";
@@ -95,6 +100,7 @@ export function SocialAccountDetailScreen({
 
   const readable = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_READ);
   const canManageConnection = useCan(Permission.MARKETING_SOCIAL_ACCOUNT_UPDATE);
+  const canEnterToken = canManageConnection && SOCIAL_TOKEN_ENTRY_ENABLED;
   const canReadContents = useCan(Permission.MARKETING_CONTENT_READ);
   const canReadTeams = useCan(Permission.MARKETING_TEAM_READ);
   const isReadOnly = useIsReadOnly();
@@ -121,6 +127,7 @@ export function SocialAccountDetailScreen({
   const [periodSheetOpen, setPeriodSheetOpen] = useState(false);
   const [addTeamSheetOpen, setAddTeamSheetOpen] = useState(false);
   const [reconnectSheetOpen, setReconnectSheetOpen] = useState(false);
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
   const [verifyStatus, setVerifyStatus] = useState<
     "idle" | "verified" | "disconnected"
   >("idle");
@@ -325,6 +332,19 @@ export function SocialAccountDetailScreen({
     }
   };
 
+  const handleDisconnect = async () => {
+    if (!account || actions.busy) return;
+    try {
+      await actions.token(account.marketingSocialAccountId, null);
+      setVerifyStatus("idle");
+      toast.show({ message: "Đã ngắt kết nối kênh", variant: "success" });
+    } catch {
+      toast.show({ message: "Không thể ngắt kết nối kênh", variant: "error" });
+    } finally {
+      setConfirmingDisconnect(false);
+    }
+  };
+
   if (!readable) {
     return (
       <StackScreenLayout title="Chi tiết kênh">
@@ -455,7 +475,7 @@ export function SocialAccountDetailScreen({
             Hệ thống không thể tiếp tục đồng bộ số liệu. Các dữ liệu đã thu thập
             trước đó vẫn được giữ nguyên.
           </ThemedText>
-          {canManageConnection ? (
+          {canEnterToken ? (
             <AdminButton
               requiresNetwork
               label="Kết nối lại"
@@ -698,13 +718,19 @@ export function SocialAccountDetailScreen({
 
             {canManageConnection ? (
               <View style={styles.configActions}>
-                <AdminButton
-                  requiresNetwork
-                  label={isDisconnected ? "Kết nối lại" : "Cập nhật token"}
-                  variant="primary"
-                  disabled={actions.busy}
-                  onPress={() => setReconnectSheetOpen(true)}
-                />
+                {canEnterToken ? (
+                  <AdminButton
+                    requiresNetwork
+                    label={isDisconnected ? "Kết nối lại" : "Cập nhật token"}
+                    variant="primary"
+                    disabled={actions.busy}
+                    onPress={() => setReconnectSheetOpen(true)}
+                  />
+                ) : (
+                  <AdminInfoBanner tone="info">
+                    {SOCIAL_TOKEN_ENTRY_UNAVAILABLE_MESSAGE}
+                  </AdminInfoBanner>
+                )}
                 <View style={styles.quickActionsRow}>
                   <AdminButton requiresNetwork
                     label="Kiểm tra kết nối"
@@ -721,6 +747,15 @@ export function SocialAccountDetailScreen({
                     style={styles.quickActionBtn}
                   />
                 </View>
+                {account.hasToken ? (
+                  <AdminButton
+                    requiresNetwork
+                    label="Ngắt kết nối"
+                    variant="danger"
+                    disabled={actions.busy}
+                    onPress={() => setConfirmingDisconnect(true)}
+                  />
+                ) : null}
               </View>
             ) : (
               <AdminInfoBanner tone="info">
@@ -788,8 +823,24 @@ export function SocialAccountDetailScreen({
         onClose={() => setAddTeamSheetOpen(false)}
       />
 
+      <ConfirmationDialog
+        requiresNetwork
+        visible={confirmingDisconnect}
+        title="Ngắt kết nối kênh?"
+        description={
+          SOCIAL_TOKEN_ENTRY_ENABLED
+            ? "Token đã lưu sẽ bị xóa và kênh ngừng đồng bộ. Số liệu đã thu thập vẫn được giữ. Muốn kết nối lại, bạn cần nhập token mới."
+            : "Token đã lưu sẽ bị xóa và kênh ngừng đồng bộ. Số liệu đã thu thập vẫn được giữ. Bạn không thể kết nối lại trên thiết bị này."
+        }
+        confirmLabel="Ngắt kết nối"
+        confirmVariant="danger"
+        pending={actions.busy}
+        onCancel={() => setConfirmingDisconnect(false)}
+        onConfirm={() => void handleDisconnect()}
+      />
+
       {/* BottomSheet cập nhật token */}
-      {canManageConnection ? (
+      {canEnterToken ? (
         <ReconnectChannelTokenSheet
           visible={reconnectSheetOpen}
           account={account}

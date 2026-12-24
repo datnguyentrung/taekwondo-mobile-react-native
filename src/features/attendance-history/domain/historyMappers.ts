@@ -66,9 +66,9 @@ export type HistoryRecordViewModel = {
 };
 
 export type StudentAttendanceDisplayMeta = {
-  branchLabel: string;
+  branchLabel?: string;
   branchId?: number;
-  shiftLabel: string;
+  shiftLabel?: string;
   weekday?: Weekday;
   scheduleLevel?: ScheduleLevel;
   location?: ScheduleLocation;
@@ -78,13 +78,21 @@ export type CoachTimesheetDisplayMeta = StudentAttendanceDisplayMeta & {
   statusLabel?: string;
 };
 
+function formatShiftRange(
+  startTime?: string | null,
+  endTime?: string | null,
+): string | undefined {
+  if (!startTime || !endTime) return undefined;
+  return `${startTime.slice(0, 5)}–${endTime.slice(0, 5)}`;
+}
+
 export function mapStudentAttendanceToHistoryRecord(
   attendance:
     | SessionAttendanceResponse
     | SessionAttendanceSimpleResponse
     | StudentAttendanceResponse
     | StudentAttendanceSimpleResponse,
-  meta: StudentAttendanceDisplayMeta,
+  meta: StudentAttendanceDisplayMeta = {},
 ): HistoryRecordViewModel {
   const evaluationStatus = attendance.evaluationStatus ?? "PENDING";
   const studentEnrollment = attendance.studentEnrollment;
@@ -93,6 +101,14 @@ export function mapStudentAttendanceToHistoryRecord(
   const courseSchedule =
     attendance.classSession?.course?.courseSchedules?.[0] ??
     studentEnrollment?.courseSchedules?.[0];
+  const sessionShift =
+    formatShiftRange(
+      attendance.classSession?.startTime,
+      attendance.classSession?.endTime,
+    ) ??
+    formatShiftRange(courseSchedule?.startTime, courseSchedule?.endTime);
+  const rawDate =
+    attendance.classSession?.sessionDate ?? attendance.createdAt;
 
   return {
     id:
@@ -104,10 +120,10 @@ export function mapStudentAttendanceToHistoryRecord(
     avatarUrl: studentPerson?.faceImagePath ?? null,
     gender: studentPerson?.gender ?? null,
     info: studentEnrollment,
-    dateLabel: formatDateDMY(attendance.createdAt),
-    branchLabel: courseSchedule?.branch?.name ?? meta.branchLabel,
+    dateLabel: formatDateDMY(rawDate),
+    branchLabel: courseSchedule?.branch?.name ?? meta.branchLabel ?? "Chưa rõ cơ sở",
     branchId: courseSchedule?.branch?.branchId ?? meta.branchId,
-    shiftLabel: meta.shiftLabel,
+    shiftLabel: meta.shiftLabel ?? sessionShift ?? "Chưa rõ ca",
     weekday: courseSchedule?.weekday ?? meta.weekday,
     scheduleLevel: attendance.classSession?.scheduleLevel ?? meta.scheduleLevel,
     location: meta.location,
@@ -122,11 +138,19 @@ export function mapStudentAttendanceToHistoryRecord(
 
 export function mapCoachTimesheetToHistoryRecord(
   timesheet: CoachTimesheetResponse | CoachTimesheetSimpleResponse,
-  meta: CoachTimesheetDisplayMeta,
+  meta: CoachTimesheetDisplayMeta = {},
 ): HistoryRecordViewModel {
   const staffAssignment = timesheet.courseStaffAssignment;
   const staffPerson = staffAssignment?.staffPerson;
   const name = staffPerson?.fullName;
+  const classSession = timesheet.classSession;
+  const courseSchedule = staffAssignment?.courseSchedule;
+  const sessionBranch =
+    (classSession as { branch?: { branchId?: number; name?: string } } | undefined)?.branch ??
+    courseSchedule?.branch;
+  const sessionShift =
+    formatShiftRange(classSession?.startTime, classSession?.endTime) ??
+    formatShiftRange(courseSchedule?.startTime, courseSchedule?.endTime);
 
   return {
     id: timesheet.coachTimesheetId,
@@ -137,11 +161,14 @@ export function mapCoachTimesheetToHistoryRecord(
     info: staffAssignment,
     dateLabel: formatDisplayDate(
       timesheet.checkInTime ??
+        classSession?.sessionDate ??
         (timesheet as { createdAt?: string }).createdAt ??
         "",
     ),
-    branchLabel: meta.branchLabel,
-    shiftLabel: meta.shiftLabel,
+    branchLabel: sessionBranch?.name ?? meta.branchLabel ?? "Chưa rõ cơ sở",
+    branchId: sessionBranch?.branchId ?? meta.branchId,
+    shiftLabel: meta.shiftLabel ?? sessionShift ?? "Chưa rõ ca",
+    weekday: courseSchedule?.weekday ?? meta.weekday,
     statusLabel: meta.statusLabel ?? formatTimesheetStatus(timesheet),
     badgeLabel: formatTimesheetDuration(timesheet),
     noteTitle: "Ghi chú",

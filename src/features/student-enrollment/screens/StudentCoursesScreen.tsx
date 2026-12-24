@@ -173,8 +173,11 @@ function toCoachCourseView(
 export function StudentCoursesScreen({
   studentCode,
   personType = "student",
-}: StudentRouteProps) {
+  context = "admin-student",
+}: StudentRouteProps & { context?: "admin-student" | "account" }) {
   const router = useRouter();
+  // Account routes stay outside /students, which is gated for staff.
+  const basePath = context === "account" ? "/account" : `/students/${studentCode}`;
   const canPurchaseCourse = useCan(Permission.COURSE_PURCHASE_CREATE);
   const [tab, setTab] = useState<StudentCourseTab>("current");
   const [searchQuery, setSearchQuery] = useState("");
@@ -395,7 +398,7 @@ export function StudentCoursesScreen({
               enrollment={item}
               onPress={() =>
                 router.push(
-                  asHref(`/students/${studentCode}/courses/${item.enrollmentId}`),
+                  asHref(`${basePath}/courses/${item.enrollmentId}`),
                 )
               }
             />
@@ -432,12 +435,12 @@ export function StudentCoursesScreen({
                     placeholder="Tìm theo tên khóa học, chi nhánh..."
                   />
                 </View>
-                {personType === "student" && canPurchaseCourse ? (
+                {studentCode && personType === "student" && canPurchaseCourse ? (
                   <AdminAddIconButton
                     accessibilityLabel="Đăng ký khóa học mới"
                     onPress={() =>
                       router.push(
-                        asHref(`/students/${studentCode}/course-registration`),
+                        asHref(`${basePath}/course-registration`),
                       )
                     }
                   />
@@ -449,7 +452,7 @@ export function StudentCoursesScreen({
             </>
           }
           ListEmptyComponent={
-            query.isInitialLoading ? (
+            studentCode && query.isInitialLoading ? (
               <CourseScheduleListSkeleton count={4} />
             ) : (
               <AdminEmptyState

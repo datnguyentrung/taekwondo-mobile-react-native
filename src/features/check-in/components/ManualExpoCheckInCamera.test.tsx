@@ -84,7 +84,6 @@ describe("ManualExpoCheckInCamera", () => {
     expect(mockProcessFaceImage).toHaveBeenCalledWith(
       expect.objectContaining({
         photoUri: "file:///raw.jpg",
-        face: null,
         maxDimension: 640,
         quality: 0.8,
       }),

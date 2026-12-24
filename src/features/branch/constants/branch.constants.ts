@@ -12,7 +12,7 @@ export const BranchLocationLabel: Record<BranchLocation, string> = {
 
 export function getBranchLocationLabel(
   location?: string | null,
-  fallback = 'Sân tập Văn Quán',
+  fallback = 'Chưa cập nhật địa điểm',
 ): string {
   if (!location) return fallback;
   return (BranchLocationLabel as Record<string, string>)[location] ?? location;

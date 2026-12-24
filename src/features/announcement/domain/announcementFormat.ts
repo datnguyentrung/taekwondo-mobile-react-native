@@ -97,7 +97,7 @@ export function isPublishInProgress(
   return status === "QUEUED" || status === "PROCESSING";
 }
 
-/** `ACCEPTED` only means FCM took the message; never "đã nhận". */
+/** `ACCEPTED` is shown as "Đã nhận", but only means FCM took the message. */
 export const PUSH_STATUS_LABELS: Readonly<
   Record<AnnouncementPushStatus, string>
 > = {

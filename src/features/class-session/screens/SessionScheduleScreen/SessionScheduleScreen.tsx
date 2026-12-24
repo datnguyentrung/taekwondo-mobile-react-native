@@ -341,7 +341,7 @@ export default function SessionScheduleScreen() {
             sessionDate: session.sessionDate,
             startTime: session.startTime,
             endTime: session.endTime,
-            locationName: "Sân tập Taekwondo Văn Quán",
+            locationName: "Sân tập TaekLink",
             ...(activePersonId ? { personId: activePersonId } : {}),
           });
           router.push(

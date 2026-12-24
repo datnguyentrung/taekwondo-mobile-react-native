@@ -162,7 +162,7 @@ async function invalidateSession(reason: SessionInvalidReason): Promise<void> {
     authSessionStorageService.clear(),
     useNotificationStore.getState().reset(),
     clearQueryCache(),
-    reason === 'logout' || reason === 'logout-all'
+    reason === 'logout' || reason === 'logout-all' || reason === 'account-deleted'
       ? notificationService.cleanup()
       : Promise.resolve(),
   ]);

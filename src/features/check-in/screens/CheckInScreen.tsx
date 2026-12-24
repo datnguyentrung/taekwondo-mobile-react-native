@@ -4,7 +4,7 @@ import { ForbiddenScreen } from "@/routes/navigation/ForbiddenScreen";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
 import { ThemedText } from "@/shared/ui/ThemedText";
-import { Colors, radii } from "@/theme";
+import { Colors, hexToRgba, radii } from "@/theme";
 import {
   router,
   useFocusEffect,
@@ -51,7 +51,7 @@ import { useCheckInCamera } from "../hooks/useCheckInCamera";
 import { useCheckInCameraLayout } from "../hooks/useCheckInCameraLayout";
 import { useFaceCheckInSession } from "../hooks/useFaceCheckInSession";
 import { attendanceContextActions } from "../services/attendanceContextActions";
-import { useKioskCameraStore } from "../store/kioskCamera.store";
+import { useCheckInCameraStore } from "../store/checkInCamera.store";
 import type {
   FaceQualityReason,
   ScannerState,
@@ -99,8 +99,8 @@ export default function CheckInScreen() {
   }, [rawReturnToClassSessionId]);
   const layout = useCheckInCameraLayout();
   const session = useFaceCheckInSession();
-  const isCameraEnabled = useKioskCameraStore((state) => state.isCameraEnabled);
-  const setCameraEnabled = useKioskCameraStore(
+  const isCameraEnabled = useCheckInCameraStore((state) => state.isCameraEnabled);
+  const setCameraEnabled = useCheckInCameraStore(
     (state) => state.setCameraEnabled,
   );
   const [initialVisionLoad] = useState(loadVisionCamera);
@@ -490,6 +490,9 @@ export default function CheckInScreen() {
                 viên điểm danh nhanh chóng. Bấm nút bên dưới hoặc đứng trước cảm
                 biến để bật camera.
               </ThemedText>
+              <ThemedText type="bodySmall" style={styles.welcomeDescription}>
+                Chỉ áp dụng khi đã có sự đồng ý của chủ sở hữu hoặc phụ huynh/người giám hộ. Nếu không dùng khuôn mặt, vui lòng liên hệ HLV để điểm danh thủ công.
+              </ThemedText>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Bật camera điểm danh"
@@ -503,6 +506,19 @@ export default function CheckInScreen() {
                   Bật camera
                 </ThemedText>
               </Pressable>
+            </View>
+          ) : null}
+
+          {isCameraActive && isCameraReady ? (
+            <View
+              accessibilityRole="text"
+              accessibilityLabel="Camera đang hoạt động để điểm danh khuôn mặt"
+              style={styles.cameraActiveBadge}
+            >
+              <View style={styles.cameraActiveDot} />
+              <ThemedText type="featureLabel" style={styles.cameraActiveText}>
+                Camera đang hoạt động
+              </ThemedText>
             </View>
           ) : null}
 
@@ -588,10 +604,12 @@ export default function CheckInScreen() {
 
       <ConfirmationDialog
         visible={shouldShowPermissionDialog}
-        title="Cho phép sử dụng Camera"
+        title="Sử dụng Camera để điểm danh"
         description={permissionDialogDescription}
-        cancelLabel="Để sau"
-        confirmLabel={canAskAgain ? "Cho phép" : "Chuyển hướng"}
+        // HIG: before the first system alert, offer one neutral action only.
+        hideCancel={isPermissionUndetermined && !permissionError}
+        cancelLabel="Quay lại"
+        confirmLabel={canAskAgain ? "Tiếp tục" : "Mở Cài đặt"}
         pending={isPermissionActionPending}
         actionOrder="confirm-cancel"
         onCancel={goHome}
@@ -699,6 +717,27 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.97 }],
   },
   enableCameraButtonText: {
+    color: Colors.light.surface,
+  },
+  cameraActiveBadge: {
+    position: "absolute",
+    top: 12,
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.pill,
+    backgroundColor: hexToRgba(Colors.light.text, 0.62),
+  },
+  cameraActiveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: radii.pill,
+    backgroundColor: Colors.light.error,
+  },
+  cameraActiveText: {
     color: Colors.light.surface,
   },
 });

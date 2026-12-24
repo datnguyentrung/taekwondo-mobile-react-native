@@ -43,7 +43,7 @@ function CheckInHeaderComponent({
           Điểm danh
         </ThemedText>
         <ThemedText type="caption" style={styles.subtitle}>
-          TAEKWONDO VĂN QUÁN
+          TAEKLINK
         </ThemedText>
       </View>
 

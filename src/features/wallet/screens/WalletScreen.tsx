@@ -82,7 +82,7 @@ function WalletOverview({ studentCode, context }: WalletOverviewProps) {
   if (personQuery.isLoading || walletQuery.isLoading) {
     return (
       <StackScreenLayout
-        title="Ví điện tử"
+        title="Số dư học phí"
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
@@ -96,13 +96,13 @@ function WalletOverview({ studentCode, context }: WalletOverviewProps) {
   if (!student || !walletQuery.data || personQuery.isError || walletQuery.isError) {
     return (
       <StackScreenLayout
-        title="Ví điện tử"
+        title="Số dư học phí"
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
         <View style={styles.center}>
           <ThemedText type="bodySmall" style={styles.errorText}>
-            Không thể tải thông tin ví học viên.
+            Không thể tải số dư học phí học viên.
           </ThemedText>
         </View>
       </StackScreenLayout>
@@ -111,7 +111,7 @@ function WalletOverview({ studentCode, context }: WalletOverviewProps) {
 
   return (
     <StackScreenLayout
-      title="Ví điện tử"
+      title="Số dư học phí"
       refreshing={refreshing}
       onRefresh={onRefresh}
     >
@@ -141,7 +141,7 @@ function WalletOverview({ studentCode, context }: WalletOverviewProps) {
             <NavigationMenuItem
               icon={<NoteText />}
               title="Giao dịch gần đây"
-              subtitle="Xem lịch sử thu chi của ví"
+              subtitle="Xem lịch sử thu chi của số dư"
               onPress={() => router.push(asHref(transactionListPath))}
             />
           ) : null}

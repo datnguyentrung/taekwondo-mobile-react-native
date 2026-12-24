@@ -6,29 +6,6 @@ import React from "react";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { CourseCatalogScreen } from "./CourseScreen";
-jest.mock("react-native-reanimated", () => {
-  const { View } = require("react-native");
-  return {
-    __esModule: true,
-    default: {
-      View,
-      createAnimatedComponent: (component: unknown) => component,
-    },
-    useSharedValue: (initial: number) => ({
-      value: initial,
-      set: jest.fn(),
-    }),
-    useAnimatedStyle: (fn: () => object) => fn(),
-    withRepeat: (val: unknown) => val,
-    withTiming: (val: unknown) => val,
-    cancelAnimation: jest.fn(),
-    useReducedMotion: () => false,
-    Easing: {
-      inOut: (fn: unknown) => fn,
-      ease: (t: number) => t,
-    },
-  };
-});
 jest.mock("react-native-gesture-handler", () => ({
   GestureDetector: ({ children }: { children: React.ReactNode }) => children,
 }));

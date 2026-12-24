@@ -42,10 +42,10 @@ export function DevelopmentFeaturesScreen() {
   };
 
   if (!isPlatformOwner) {
-    return <StackScreenLayout title="Tính năng phát triển"><AdminEmptyState message="Bạn không có quyền truy cập." /></StackScreenLayout>;
+    return <StackScreenLayout title="Quản lý tính năng"><AdminEmptyState message="Bạn không có quyền truy cập." /></StackScreenLayout>;
   }
   return (
-    <StackScreenLayout title={id ? "Chi tiết tính năng" : "Tính năng phát triển"} refreshEnabled={false}>
+    <StackScreenLayout title={id ? "Chi tiết tính năng" : "Quản lý tính năng"} refreshEnabled={false}>
       <View style={styles.content}>
         {!flags.data ? (
           flags.isSyncing ? (

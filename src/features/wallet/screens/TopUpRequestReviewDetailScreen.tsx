@@ -41,7 +41,7 @@ export function TopUpRequestReviewDetailScreen({ requestId }: { requestId?: stri
     if (!requestId) return;
     try {
       await approve.mutateAsync(requestId);
-      toast.show({ message: 'Đã duyệt và cộng tiền vào ví học viên.', variant: 'success' });
+      toast.show({ message: 'Đã duyệt và cộng vào số dư học phí của học viên.', variant: 'success' });
       router.back();
     } catch (error) {
       toast.show({ message: getApiErrorMessage(error, 'Không thể duyệt yêu cầu.'), variant: 'error' });
@@ -148,7 +148,7 @@ export function TopUpRequestReviewDetailScreen({ requestId }: { requestId?: stri
         <ConfirmationDialog requiresNetwork
           visible={confirmApprove}
           title="Xác nhận đã nhận tiền"
-          description={`Cộng ${formatVnd(request.amount)} vào ví ${request.studentName}. Thao tác này sẽ ghi sổ giao dịch.`}
+          description={`Cộng ${formatVnd(request.amount)} vào số dư học phí của ${request.studentName}. Thao tác này sẽ ghi sổ giao dịch.`}
           confirmLabel="Duyệt nạp tiền"
           pending={pending}
           onCancel={() => setConfirmApprove(false)}

@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { useRouter, type Href } from "expo-router";
 import { useIsReadOnly } from "@/infrastructure/query/connectivity";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
@@ -22,17 +23,22 @@ import {
 import { useAuthSession } from "@/features/authentication";
 import {
   BeltLabel,
-  useDeletePersonFaceEmbedding,
+  useDeletePersonAvatar,
   usePerson,
-  useUpdatePersonFaceEmbedding,
+  useUpdatePersonAvatar,
 } from "@/features/person";
-import { prepareAvatarImage } from "@/features/person/utils/prepareAvatarImage";
+import {
+  cleanupTempImageFile,
+  prepareAvatarImage,
+} from "@/features/person/utils/prepareAvatarImage";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { BottomSheetWindow } from "@/shared/ui/BottomSheetWindow";
+import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import { UserAvatar } from "@/shared/ui/UserAvatar";
+import { openSupportContact } from "@/shared/utils/openSupportContact";
 import { activeEffect, Colors, effects, figmaColors, radii, typography } from "@/theme";
 import type { AppIconElement } from "@/theme/icons";
 
@@ -53,6 +59,7 @@ function formatDisplayDate(dateStr?: string | null) {
 }
 
 export default function GeneralInfoScreen() {
+  const router = useRouter();
   const offline = useIsReadOnly();
   const toast = useToast();
   const { activeContext, user } = useAuthSession();
@@ -61,8 +68,8 @@ export default function GeneralInfoScreen() {
   const { data: person } = usePerson(personId);
   const avatarUrl = person?.faceImagePath;
 
-  const updateFaceEmbedding = useUpdatePersonFaceEmbedding();
-  const deleteFaceEmbedding = useDeletePersonFaceEmbedding();
+  const updateAvatar = useUpdatePersonAvatar();
+  const deleteAvatar = useDeletePersonAvatar();
 
   const [sheetVisible, setSheetVisible] = useState(false);
   const [previewVisible, setPreviewVisible] = useState(false);
@@ -127,14 +134,15 @@ export default function GeneralInfoScreen() {
       return;
     }
 
+    let tempUri: string | undefined;
     setIsProcessing(true);
     try {
       setOptimisticAvatarUri(asset.uri);
       setProcessingStep("Đang chuẩn bị ảnh");
       const file = await prepareAvatarImage(asset);
-      setProcessingStep("Đang xác thực khuôn mặt");
-      await updateFaceEmbedding.mutateAsync({ personId, file });
-      setProcessingStep("Đang lưu ảnh");
+      tempUri = file.uri !== asset.uri ? file.uri : undefined;
+      setProcessingStep("Đang lưu ảnh đại diện");
+      await updateAvatar.mutateAsync({ personId, file });
       setOptimisticAvatarUri(null);
       toast.show({
         message: "Cập nhật ảnh đại diện thành công.",
@@ -147,6 +155,7 @@ export default function GeneralInfoScreen() {
         variant: "error",
       });
     } finally {
+      await cleanupTempImageFile(tempUri);
       setIsProcessing(false);
       setProcessingStep(null);
     }
@@ -176,15 +185,6 @@ export default function GeneralInfoScreen() {
 
   const handlePickImage = async () => {
     setSheetVisible(false);
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      toast.show({
-        message: "Vui lòng cấp quyền truy cập thư viện để chọn ảnh đại diện.",
-        variant: "warning",
-      });
-      return;
-    }
-
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: true,
@@ -203,7 +203,7 @@ export default function GeneralInfoScreen() {
 
     setIsProcessing(true);
     try {
-      await deleteFaceEmbedding.mutateAsync(personId);
+      await deleteAvatar.mutateAsync(personId);
       toast.show({
         message: "Đã xóa ảnh đại diện.",
         variant: "success",
@@ -268,6 +268,21 @@ export default function GeneralInfoScreen() {
           ))}
         </View>
       </View>
+
+      <NavigationMenu style={{ width: "100%", marginTop: 16 }}>
+        <NavigationMenuItem
+          icon={<Camera />}
+          title="Dữ liệu khuôn mặt (Điểm danh)"
+          subtitle="Quản lý sự đồng ý và dữ liệu nhận diện"
+          onPress={() =>
+            router.push(
+              (personId
+                ? `/account/face-biometrics?personId=${encodeURIComponent(personId)}`
+                : "/account/face-biometrics") as Href,
+            )
+          }
+        />
+      </NavigationMenu>
 
       <BottomSheetWindow
         visible={sheetVisible}
@@ -413,21 +428,37 @@ function GeneralInfoRow({
 }
 
 function SupportButtons() {
+  const router = useRouter();
+  const toast = useToast();
   return (
     <View pointerEvents="box-none" style={styles.supportButtons}>
-      <View style={styles.supportButton}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Liên hệ hỗ trợ"
+        onPress={() => router.push("/support" as Href)}
+        style={({ pressed }) => [
+          styles.supportButton,
+          activeEffect(pressed, "pressedScale"),
+        ]}
+      >
         <AppIcon
           icon={<Headphones weight="Filled" />}
           size={35}
           color={Colors.light.accent}
         />
-      </View>
-      <Image
-        source={require("@/assets/images/zalo-support.png")}
-        style={styles.zaloButton}
-        contentFit="cover"
-        accessibilityLabel="Zalo"
-      />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Nhắn Zalo hỗ trợ"
+        onPress={() => void openSupportContact("zalo", toast)}
+        style={({ pressed }) => activeEffect(pressed, "pressedScale")}
+      >
+        <Image
+          source={require("@/assets/images/zalo-support.png")}
+          style={styles.zaloButton}
+          contentFit="cover"
+        />
+      </Pressable>
     </View>
   );
 }

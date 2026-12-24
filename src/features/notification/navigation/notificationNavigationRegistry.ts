@@ -159,8 +159,6 @@ export function resolveNotificationHref(
       return "/(app)/account/general-info" as Href;
     case "ACCOUNT_SECURITY":
       return "/(app)/account" as Href;
-    case "DEVICE_ALERT":
-      return "/(app)/admin/devices" as Href;
     case "ANNOUNCEMENT": {
       const recipientId = item.notificationRecipientId?.trim();
       return recipientId

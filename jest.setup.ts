@@ -68,3 +68,20 @@ jest.mock("drizzle-orm/expo-sqlite/migrator", () => ({
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+
+// Native modules that have no implementation under Jest. A suite can still
+// override any of these with its own jest.mock.
+jest.mock("react-native-worklets", () =>
+  require("react-native-worklets/src/mock"),
+);
+jest.mock("react-native-keyboard-controller", () =>
+  require("react-native-keyboard-controller/jest"),
+);
+jest.mock("react-native-reanimated", () => require("./jest/reanimatedMock"));
+// The real handler registration needs a native event subscription.
+jest.mock("expo-notifications", () => ({
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(async () => null),
+  AndroidImportance: { HIGH: 6 },
+}));
+require("react-native-gesture-handler/jestSetup");

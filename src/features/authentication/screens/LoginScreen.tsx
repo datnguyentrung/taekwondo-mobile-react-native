@@ -15,6 +15,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { BottomSheetWindow } from '@/shared/ui/BottomSheetWindow';
+import { SupportContactMenu } from '@/shared/ui/SupportContactMenu';
+import { useToast } from '@/shared/ui/Toast';
+import { openPrivacyPolicy } from '@/shared/utils/openPrivacyPolicy';
+
 import { useLogin } from '../hooks/useAuthentication';
 import { AuthBrand } from '../components/AuthBrand';
 import { normalizeAuthError } from '../utils/normalizeAuthError';
@@ -28,10 +33,12 @@ export default function LoginScreen() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [contactVisible, setContactVisible] = useState(false);
   const [errors, setErrors] = useState<LoginValidationErrors>({});
   const phoneRef = useRef<ComponentRef<typeof TextInput>>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const login = useLogin();
+  const toast = useToast();
 
   const submit = useCallback(async () => {
     if (login.isPending) return;
@@ -180,9 +187,43 @@ export default function LoginScreen() {
                 <Text style={styles.submitText}>Đăng nhập</Text>
               )}
             </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/(auth)/deletion-receipt' as never)}
+              accessibilityRole="button"
+              accessibilityLabel="Tra cứu yêu cầu xóa tài khoản"
+              style={styles.receiptLookupButton}>
+              <Text style={styles.receiptLookupText}>Tra cứu yêu cầu xóa</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Liên hệ hỗ trợ"
+              onPress={() => setContactVisible(true)}
+              style={({ pressed }) => [styles.receiptLookupButton, pressed && styles.linkPressed]}>
+              <Text style={styles.receiptLookupText}>Liên hệ hỗ trợ</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel="Chính sách quyền riêng tư"
+              accessibilityHint="Mở trang chính sách trong trình duyệt"
+              onPress={() => void openPrivacyPolicy(toast)}
+              style={({ pressed }) => [styles.receiptLookupButton, pressed && styles.linkPressed]}>
+              <Text style={styles.receiptLookupText}>Chính sách quyền riêng tư</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <BottomSheetWindow
+        visible={contactVisible}
+        title="Liên hệ hỗ trợ"
+        onClose={() => setContactVisible(false)}>
+        <View style={styles.contactSheet}>
+          <SupportContactMenu />
+        </View>
+      </BottomSheetWindow>
     </SafeAreaView>
   );
 }
@@ -197,6 +238,7 @@ const styles = StyleSheet.create({
     paddingVertical: 28,
     gap: 30,
   },
+  contactSheet: { paddingTop: 16, paddingBottom: 24 },
   form: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: 18 },
   field: { gap: 8 },
   label: { color: '#29292E', fontSize: 15, fontWeight: '700' },
@@ -253,4 +295,19 @@ const styles = StyleSheet.create({
   submitDisabled: { backgroundColor: '#C9A2A4' },
   submitPressed: { opacity: 0.84 },
   submitText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  receiptLookupButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 8,
+  },
+  receiptLookupText: {
+    color: '#6F6F6F',
+    fontSize: 14,
+    fontWeight: '500',
+    textDecorationLine: 'underline',
+  },
+  linkPressed: {
+    opacity: 0.6,
+  },
 });

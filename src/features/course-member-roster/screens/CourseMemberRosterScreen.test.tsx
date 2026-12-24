@@ -16,6 +16,7 @@ const mockRefetch = jest.fn();
 const mockFetchNextPage = jest.fn();
 const mockUseRoster = jest.fn();
 let mockCanAdd = true;
+const mockLayoutTitle = jest.fn();
 
 jest.mock('@/features/announcement', () => require('@/features/announcement/testing/announcementFeatureMock').announcementFeatureMock);
 jest.mock("@/shared/ui/InfiniteListFooter", () => ({
@@ -46,9 +47,15 @@ jest.mock("../queries/courseMemberRosterQueries", () => ({
   useStaffCandidates: () => ({ data: { content: [] }, isLoading: false, isError: false }),
 }));
 
+jest.mock("@/features/course-staff-assignment/queries/courseStaffAssignmentQueries", () => ({
+  useEndCourseScheduleStaffAssignment: () => ({ mutateAsync: jest.fn(), isPending: false }),
+  useDeleteCourseScheduleStaffAssignment: () => ({ mutateAsync: jest.fn(), isPending: false }),
+}));
+
 jest.mock("@/routes/navigation/layouts/StackScreenLayout", () => ({
   __esModule: true,
-  default: ({ children }: { children: React.ReactNode }) => {
+  default: ({ children, title }: { children: React.ReactNode; title: string }) => {
+    mockLayoutTitle(title);
     const { View } = require("react-native");
     return <View>{children}</View>;
   },
@@ -174,7 +181,7 @@ describe("CourseMemberRosterScreen", () => {
     mockUseRoster.mockReturnValue(rosterResult({ members: [], isError: true }));
     const view = await render(<CourseMemberRosterScreen courseId="course-1" memberKind="teaching-assistants" />);
 
-    expect(view.getByText("Danh sách trợ giảng")).toBeTruthy();
+    expect(mockLayoutTitle).toHaveBeenLastCalledWith("Trợ giảng");
     fireEvent.press(view.getByLabelText("Thử lại"));
 
     expect(mockRefetch).toHaveBeenCalledTimes(1);

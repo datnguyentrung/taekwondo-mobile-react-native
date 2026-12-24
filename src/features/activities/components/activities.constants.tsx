@@ -15,7 +15,6 @@ import {
   Setting,
   ShieldUser,
   SignalStream,
-  Target,
   TrendUp,
   Users2,
   VideoPlay,
@@ -36,22 +35,6 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
           Permission.COACH_TIMESHEET_READ,
           Permission.TRIAL_REGISTRATION_READ,
         ],
-      },
-      {
-        id: "ranking",
-        label: "Bảng xếp hạng",
-        icon: <Ranking />,
-        defaultQuick: true,
-        requiredPermissions: [
-          Permission.FITNESS_READ,
-          Permission.FITNESS_RECORD_READ,
-        ],
-      },
-      {
-        id: "sparring",
-        label: "Đối kháng",
-        icon: <Target />,
-        requiredPermissions: [Permission.SPARRING_OPERATE],
       },
       {
         id: "student-list",
@@ -88,12 +71,6 @@ export const ACTIVITIES_GROUPS: ActivitiesActionGroup[] = [
         label: "Quản lý thông báo",
         icon: <Bullhorn />,
         requiredPermissions: ANNOUNCEMENT_ANY_PERMISSIONS,
-      },
-      {
-        id: "device-management",
-        label: "Thiết bị & cảnh báo",
-        icon: <SignalStream />,
-        requiredPermissions: [Permission.DEVICE_READ],
       },
     ],
   },

@@ -131,7 +131,8 @@ describe('screen layout refresh control', () => {
 
     expect(refreshControl.type).toBe(RefreshControl);
     expect(refreshControl.props.refreshing).toBe(false);
-    expect(refreshControl.props.onRefresh).toBe(mockRefreshState.onRefresh);
+    await refreshControl.props.onRefresh();
+    expect(mockRefreshState.onRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('can disable pull-to-refresh for bottom tab screens', async () => {
@@ -148,9 +149,10 @@ describe('screen layout refresh control', () => {
     expect(getRefreshControl()).toBeUndefined();
   });
 
-  it('enables pull-to-refresh for scrollable stack screens by default', async () => {
+  it('enables pull-to-refresh for stack screens that provide onRefresh', async () => {
+    const onRefresh = jest.fn();
     await render(
-      <StackScreenLayout title="Ví điện tử">
+      <StackScreenLayout title="Ví điện tử" onRefresh={onRefresh}>
         <Text>Content</Text>
       </StackScreenLayout>,
     );
@@ -159,12 +161,23 @@ describe('screen layout refresh control', () => {
 
     expect(refreshControl.type).toBe(RefreshControl);
     expect(refreshControl.props.refreshing).toBe(false);
-    expect(refreshControl.props.onRefresh).toBe(mockRefreshState.onRefresh);
+    await refreshControl.props.onRefresh();
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('omits pull-to-refresh for stack screens without onRefresh', async () => {
+    await render(
+      <StackScreenLayout title="Ví điện tử">
+        <Text>Content</Text>
+      </StackScreenLayout>,
+    );
+
+    expect(getRefreshControl()).toBeUndefined();
   });
 
   it('can disable pull-to-refresh for stack screens', async () => {
     await render(
-      <StackScreenLayout title="Ví điện tử" refreshEnabled={false}>
+      <StackScreenLayout title="Ví điện tử" refreshEnabled={false} onRefresh={jest.fn()}>
         <Text>Content</Text>
       </StackScreenLayout>,
     );

@@ -20,7 +20,7 @@ export function mapCourseApiToView(
 ): CourseView {
   const apiSchedules = item.courseSchedules ?? [];
   const firstSchedule = apiSchedules[0];
-  const branchName = firstSchedule?.branch?.name ?? "Cơ sở Văn Quán";
+  const branchName = firstSchedule?.branch?.name;
   const weekdayText = firstSchedule?.weekday
     ? typeof firstSchedule.weekday === "number"
       ? (WeekdayCodeToLabel[firstSchedule.weekday] ?? `Thứ ${firstSchedule.weekday}`)
@@ -82,11 +82,13 @@ export function mapCourseApiToView(
   return {
     courseId: item.courseId,
     courseName: item.name,
-    subtitle: `Lớp ${levelText || "Taekwondo"} · Cơ sở ${branchName}`,
-    description: `Khóa học ${item.name} tại cơ sở ${branchName}. Sức chứa ${item.capacity} học viên.`,
+    subtitle: [`Lớp ${levelText || "Taekwondo"}`, branchName ? `Cơ sở ${branchName}` : null]
+      .filter(Boolean)
+      .join(" · "),
+    description: `Khóa học ${item.name}${branchName ? ` tại cơ sở ${branchName}` : ""}. Sức chứa ${item.capacity} học viên.`,
     benefits: "Rèn luyện thể chất, nâng cao kỹ thuật Taekwondo, kỷ luật võ đạo và tác phong tự giác.",
     curriculum: "Khởi động, tấn cơ bản, đòn đá căn bản & nâng cao, bài quyền và đối luyện kiểm soát.",
-    branchName,
+    branchName: branchName ?? "Chưa cập nhật",
     levelLabel: levelText || "Cơ bản",
     scheduleLabel,
     statusLabel: CourseStatusLabel[item.status] ?? "Đang mở đăng ký",

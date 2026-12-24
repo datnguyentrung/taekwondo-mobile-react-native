@@ -9,6 +9,7 @@ import { ThemedText } from "@/shared/ui/ThemedText";
 import { AdminEmptyState } from "@/shared/ui/admin/AdministrationPrimitives";
 import { Colors, activeEffect, hexToRgba } from "@/theme";
 import type { SocialAccount } from "../api/socialAccounts.api";
+import { SOCIAL_TOKEN_ENTRY_ENABLED } from "../constants/socialTokenEntry";
 import {
   SOCIAL_PLATFORM_META,
   SocialPlatformBadge,
@@ -83,7 +84,13 @@ export function AttachTeamChannelsSheet({
         </ThemedText>
 
         {allChannels.length === 0 ? (
-          <AdminEmptyState message="Chưa có kênh nào được kết nối trong trung tâm. Hãy thêm kênh ở mục Quản lý kênh trước." />
+          <AdminEmptyState
+            message={
+              SOCIAL_TOKEN_ENTRY_ENABLED
+                ? "Chưa có kênh nào được kết nối trong trung tâm. Hãy thêm kênh ở mục Quản lý kênh trước."
+                : "Chưa có kênh nào được kết nối trong trung tâm."
+            }
+          />
         ) : (
           <View style={styles.list}>
             {allChannels.map((channel, idx) => {

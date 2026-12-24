@@ -1,34 +1,30 @@
 import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
 
+import { useQueryPersistence } from '@/features/authentication/hooks/useQueryPersistence';
 import { usePermissions } from '@/features/authorization';
 import { coachTimesheetApi } from '@/features/coach-timesheet/api/coachTimesheetApi';
 import { fetchTrialRegistrations } from '@/features/crm/api/crm.api';
 import { useCrmTenantId } from '@/features/crm/queries/crm.queries';
 import { sessionAttendanceApi } from '@/features/session-attendance/api/sessionAttendanceApi';
+import { useCachedQuery } from '@/infrastructure/query/persistedQuery';
 
-import { getMockHistoryRecords } from '../data/history.mock';
 import type { AttendanceHistoryMode } from '../domain/historyAccess';
-
+import type { HistoryDateRange } from '../domain/historyDateRange';
 import {
   determineFilterStrategy,
   type FilterStrategy,
 } from '../domain/historyFilterStrategy';
-
 import {
   mapCoachTimesheetToHistoryRecord,
   mapStudentAttendanceToHistoryRecord,
   mapTrialRegistrationToHistoryRecord,
   type HistoryRecordViewModel,
 } from '../domain/historyMappers';
-
 import {
   filterHistoryRecords,
   getHistoryFilterDateRange,
 } from '../screens/AttendanceHistoryScreen/historyFilter.logic';
-
 import type { HistoryFilterState } from '../screens/AttendanceHistoryScreen/historyFilter.types';
-import type { HistoryDateRange } from '../domain/historyDateRange';
 
 export type UseAttendanceHistoryQueryParams = {
   mode: AttendanceHistoryMode;
@@ -43,8 +39,11 @@ export type UseAttendanceHistoryQueryParams = {
 
 export type UseAttendanceHistoryQueryResult = {
   records: HistoryRecordViewModel[];
+  rawRecords: HistoryRecordViewModel[];
   isLoading: boolean;
   isError: boolean;
+  isOfflineWithoutData: boolean;
+  hasData: boolean;
   strategy: FilterStrategy;
   refetch: () => void;
 };
@@ -61,6 +60,12 @@ export function useAttendanceHistoryQuery({
 }: UseAttendanceHistoryQueryParams): UseAttendanceHistoryQueryResult {
   const permissions = usePermissions();
   const tenantId = useCrmTenantId();
+  const persistence = useQueryPersistence('STANDARD', 'person');
+  const scopeKey =
+    persistence.scope.personCacheScope ??
+    persistence.scope.scopeKey ??
+    tenantId ??
+    'anon';
 
   const permissionStrategy = useMemo(
     () =>
@@ -70,17 +75,13 @@ export function useAttendanceHistoryQuery({
     [mode, permissions],
   );
   const strategy =
-    mode === 'trial' || courseId || studentPersonId ? 'server-filter' : permissionStrategy;
+    mode === 'trial' || courseId || studentPersonId
+      ? 'server-filter'
+      : permissionStrategy;
 
   const dateRange = useMemo(
     () => dateRangeOverride ?? getHistoryFilterDateRange(filters),
     [dateRangeOverride, filters],
-  );
-
-  // Fallback / initial mock base records if API returns empty during dev
-  const baseMockRecords = useMemo(
-    () => getMockHistoryRecords(mode === 'coach' ? 'coach' : 'student'),
-    [mode],
   );
 
   const queryKey = useMemo(() => {
@@ -88,6 +89,7 @@ export function useAttendanceHistoryQuery({
       return [
         'crm',
         tenantId,
+        scopeKey,
         'trials',
         'history',
         dateRange,
@@ -98,18 +100,30 @@ export function useAttendanceHistoryQuery({
       ];
     }
     if (courseId || studentPersonId) {
-      return ['session-attendances', 'course', courseId ?? '', 'student', studentPersonId ?? '', dateRange, filters];
+      return [
+        'session-attendances',
+        scopeKey,
+        'course',
+        courseId ?? '',
+        'student',
+        studentPersonId ?? '',
+        dateRange,
+        filters,
+      ];
     }
     if (strategy === 'client-filter') {
       return [
         mode === 'student' ? 'session-attendances' : 'coach-timesheets',
+        scopeKey,
         'client-all',
         dateRange,
       ];
     }
     return [
       mode === 'student' ? 'session-attendances' : 'coach-timesheets',
+      scopeKey,
       'server-filter',
+      dateRange,
       filters,
     ];
   }, [
@@ -120,6 +134,7 @@ export function useAttendanceHistoryQuery({
     strategy,
     filters,
     tenantId,
+    scopeKey,
     leadId,
     trialRegistrationId,
   ]);
@@ -147,6 +162,7 @@ export function useAttendanceHistoryQuery({
         : items;
       return filtered.map(mapTrialRegistrationToHistoryRecord);
     }
+
     if (mode === 'student') {
       if (courseId || studentPersonId) {
         const res = await sessionAttendanceApi.list({
@@ -159,10 +175,7 @@ export function useAttendanceHistoryQuery({
         });
 
         return (res?.content ?? []).map((item) =>
-          mapStudentAttendanceToHistoryRecord(item, {
-            branchLabel: 'Cơ sở 2',
-            shiftLabel: 'Ca 1',
-          }),
+          mapStudentAttendanceToHistoryRecord(item),
         );
       }
 
@@ -173,15 +186,9 @@ export function useAttendanceHistoryQuery({
           page: 0,
           size: 50,
         });
-        if (res?.content && res.content.length > 0) {
-          return res.content.map((item) =>
-            mapStudentAttendanceToHistoryRecord(item, {
-              branchLabel: 'Cơ sở 2',
-              shiftLabel: 'Ca 1',
-            }),
-          );
-        }
-        return baseMockRecords;
+        return (res?.content ?? []).map((item) =>
+          mapStudentAttendanceToHistoryRecord(item),
+        );
       }
 
       // Server filter mode
@@ -202,32 +209,12 @@ export function useAttendanceHistoryQuery({
         size: 50,
       });
 
-      if (res?.content && res.content.length > 0) {
-        return res.content.map((item) =>
-          mapStudentAttendanceToHistoryRecord(item, {
-            branchLabel: 'Cơ sở 2',
-            shiftLabel: 'Ca 1',
-          }),
-        );
-      }
-      return baseMockRecords;
+      return (res?.content ?? []).map((item) =>
+        mapStudentAttendanceToHistoryRecord(item),
+      );
     }
 
     // Coach mode
-    if (strategy === 'client-filter') {
-      const res = await coachTimesheetApi.list({ from: '', to: '' });
-      if (res?.content && res.content.length > 0) {
-        return res.content.map((item) =>
-          mapCoachTimesheetToHistoryRecord(item, {
-            branchLabel: 'Cơ sở 2',
-            shiftLabel: 'Ca 1',
-          }),
-        );
-      }
-      return baseMockRecords;
-    }
-
-    // Coach server-filter mode
     const res = await coachTimesheetApi.list({
       from: dateRange?.from ?? '',
       to: dateRange?.to ?? '',
@@ -235,37 +222,34 @@ export function useAttendanceHistoryQuery({
       size: 50,
     });
 
-    if (res?.content && res.content.length > 0) {
-      return res.content.map((item) =>
-        mapCoachTimesheetToHistoryRecord(item, {
-          branchLabel: 'Cơ sở 2',
-          shiftLabel: 'Ca 1',
-        }),
-      );
-    }
-    return baseMockRecords;
+    return (res?.content ?? []).map((item) =>
+      mapCoachTimesheetToHistoryRecord(item),
+    );
   };
 
-  const query = useQuery({
+  const query = useCachedQuery<HistoryRecordViewModel[]>({
+    persistence,
     queryKey,
     queryFn,
     enabled,
     staleTime: 30_000,
   });
 
-  const rawRecords = query.data ?? [];
+  const rawRecords = useMemo(() => query.data ?? [], [query.data]);
 
   const visibleRecords = useMemo(() => {
     if (!enabled) return [];
     if (mode === 'trial') return rawRecords;
-    // Apply filterHistoryRecords to filter by client UI parameters (year, quarter, branch, shift)
     return filterHistoryRecords(rawRecords, filters);
   }, [rawRecords, filters, enabled, mode]);
 
   return {
     records: visibleRecords,
-    isLoading: query.isLoading,
+    rawRecords,
+    isLoading: query.isInitialLoading,
     isError: query.isError,
+    isOfflineWithoutData: query.isOfflineWithoutData,
+    hasData: query.data !== undefined,
     strategy,
     refetch: query.refetch,
   };

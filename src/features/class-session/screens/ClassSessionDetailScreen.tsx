@@ -1,23 +1,32 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { ClassSessionDetailSkeleton } from "../components/ClassSessionSkeletons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Bullhorn, Pause, Trash6 } from "reicon-react-native";
+import { ClassSessionDetailSkeleton } from "../components/ClassSessionSkeletons";
 
 import {
   AnnouncementHistoryMenuItem,
   classSessionTarget,
   useAnnouncementAction,
 } from "@/features/announcement";
-import { selectCurrentPersonId, useAuthStore } from "@/features/authentication/store/auth.store";
-import { Permission, usePermissions } from "@/features/authorization";
-import { isLeaveRequestExpired, formatLeaveDeadlineMessage } from "@/features/leave-request/domain/leaveDeadline";
+import {
+  selectCurrentPersonId,
+  useAuthStore,
+} from "@/features/authentication/store/auth.store";
+import { usePermissions } from "@/features/authorization";
+import {
+  formatLeaveDeadlineMessage,
+  isLeaveRequestExpired,
+} from "@/features/leave-request/domain/leaveDeadline";
+import { asHref } from "@/features/student-commerce/utils/studentCommerceUtils";
 import { getApiErrorMessage } from "@/infrastructure/http/httpError";
 import StackScreenLayout from "@/routes/navigation/layouts/StackScreenLayout";
-import { asHref } from "@/features/student-commerce/utils/studentCommerceUtils";
 import { AppIcon } from "@/shared/ui/AppIcon";
 import { ConfirmationDialog } from "@/shared/ui/ConfirmationDialog";
-import { FloatingActionBar, type FloatingActionItem } from "@/shared/ui/FloatingActionBar";
+import {
+  FloatingActionBar,
+  type FloatingActionItem,
+} from "@/shared/ui/FloatingActionBar";
 import { FloatingActionButton } from "@/shared/ui/FloatingActionButton";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
@@ -60,7 +69,10 @@ function StateCard({
           accessibilityRole="button"
           accessibilityLabel="Thử lại"
           onPress={onRetry}
-          style={({ pressed }) => [styles.retryButton, pressed ? styles.pressed : null]}
+          style={({ pressed }) => [
+            styles.retryButton,
+            pressed ? styles.pressed : null,
+          ]}
         >
           <ThemedText type="bodySmall" style={styles.retryText}>
             Thử lại
@@ -71,7 +83,11 @@ function StateCard({
   );
 }
 
-export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: string }) {
+export function ClassSessionDetailScreen({
+  classSessionId,
+}: {
+  classSessionId?: string;
+}) {
   const router = useRouter();
   const toast = useToast();
   const permissions = usePermissions();
@@ -83,8 +99,15 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const session = sessionQuery.data;
-  const view = useMemo(() => (session ? buildSessionDetailView(session) : null), [session]);
-  const access = getSessionDetailAccess(permissions, session?.capabilities, session?.status);
+  const view = useMemo(
+    () => (session ? buildSessionDetailView(session) : null),
+    [session],
+  );
+  const access = getSessionDetailAccess(
+    permissions,
+    session?.capabilities,
+    session?.status,
+  );
   const announcementTargets = useMemo(
     () =>
       session && classSessionId
@@ -117,7 +140,8 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
         key: "evaluate",
         label: "Đánh giá",
         variant: "outline",
-        onPress: () => router.push(asHref(`/class-sessions/${classSessionId}/attendance`)),
+        onPress: () =>
+          router.push(asHref(`/class-sessions/${classSessionId}/attendance`)),
       });
     }
     if (access.canRequestLeave) {
@@ -133,7 +157,10 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
         textStyle: expired ? { color: Colors.light.textSecondary } : undefined,
         onPress: () => {
           if (expired) {
-            toast.show({ message: formatLeaveDeadlineMessage(session.sessionDate), variant: "warning" });
+            toast.show({
+              message: formatLeaveDeadlineMessage(session.sessionDate),
+              variant: "warning",
+            });
             return;
           }
           const query = new URLSearchParams({
@@ -142,10 +169,12 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
             sessionDate: session.sessionDate,
             startTime: session.startTime,
             endTime: session.endTime,
-            locationName: "Sân tập Taekwondo Văn Quán",
+            locationName: "Sân tập TaekLink",
             ...(personId ? { personId } : {}),
           });
-          router.push(asHref(`/account/leave-requests/new?${query.toString()}`));
+          router.push(
+            asHref(`/account/leave-requests/new?${query.toString()}`),
+          );
         },
       });
     }
@@ -157,13 +186,32 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
         requiresNetwork: true,
         variant: "ghost",
         flex: 0,
-        icon: <AppIcon icon={<Pause />} size={28} color={Colors.light.warning} />,
-        style: { width: 44, minWidth: 44, paddingHorizontal: 0, backgroundColor: "transparent", borderWidth: 0 },
+        icon: (
+          <AppIcon icon={<Pause />} size={28} color={Colors.light.warning} />
+        ),
+        style: {
+          width: 44,
+          minWidth: 44,
+          paddingHorizontal: 0,
+          backgroundColor: "transparent",
+          borderWidth: 0,
+        },
         onPress: () => setConfirmCancel(true),
       });
     }
     return items;
-  }, [access.canCancel, access.canEvaluate, access.canRequestLeave, canAnnounce, announceOpen, classSessionId, personId, router, session, toast]);
+  }, [
+    access.canCancel,
+    access.canEvaluate,
+    access.canRequestLeave,
+    canAnnounce,
+    announceOpen,
+    classSessionId,
+    personId,
+    router,
+    session,
+    toast,
+  ]);
 
   const handleCancel = () => {
     if (!classSessionId) return;
@@ -192,116 +240,148 @@ export function ClassSessionDetailScreen({ classSessionId }: { classSessionId?: 
       },
       onError: () => {
         setConfirmDelete(false);
-        toast.show({ message: "Không thể xóa buổi tập. Vui lòng thử lại.", variant: "error" });
+        toast.show({
+          message: "Không thể xóa buổi tập. Vui lòng thử lại.",
+          variant: "error",
+        });
       },
     });
   };
 
   return (
     <>
-    <StackScreenLayout
-      title="Chi tiết buổi tập"
-      refreshing={sessionQuery.isRefetching}
-      onRefresh={() => void sessionQuery.refetch()}
-      floatingContent={
-        view && actions.length > 0 ? <FloatingActionBar actions={actions} /> : undefined
-      }
-    >
-      <View style={[styles.content, actions.length === 0 ? styles.contentNoBar : null]}>
-        {!classSessionId ? (
-          <StateCard title="Không tìm thấy buổi tập" description="Thiếu mã buổi tập để tải chi tiết." />
-        ) : sessionQuery.isLoading ? (
-          <ClassSessionDetailSkeleton />
-        ) : sessionQuery.isError ? (
-          <StateCard
-            title="Không thể tải chi tiết buổi tập"
-            description="Đã xảy ra lỗi trong quá trình tải dữ liệu. Vui lòng thử lại."
-            onRetry={() => void sessionQuery.refetch()}
-          />
-        ) : !view ? (
-          <StateCard
-            title="Không tìm thấy buổi tập"
-            description="Buổi tập này không còn tồn tại hoặc bạn không có quyền truy cập."
-          />
-        ) : (
-          <>
-            <SessionSummaryCard view={view} />
-            <SessionInfoSection view={view} />
-            <LearningProgressSection view={view} />
-            <CourseCapacityCard view={view} />
-            <AnnouncementHistoryMenuItem
-              standalone
-              targetType="CLASS_SESSION"
-              targetId={classSessionId}
-              title="Thông báo của buổi tập"
-            />
-          </>
-        )}
-      </View>
-      <ConfirmationDialog requiresNetwork
-        visible={confirmCancel}
-        title="Tạm dừng buổi tập"
-        description="Buổi tập sẽ chuyển sang trạng thái tạm dừng (CANCELLED). Bạn có chắc chắn muốn tiếp tục?"
-        confirmLabel="Tạm dừng"
-        confirmVariant="primary"
-        pending={cancelSession.isPending}
-        onCancel={() => setConfirmCancel(false)}
-        onConfirm={handleCancel}
-      />
-      <ConfirmationDialog requiresNetwork
-        visible={confirmDelete}
-        title="Xóa buổi tập"
-        description="Buổi tập sẽ bị xóa và không thể khôi phục. Bạn có chắc chắn muốn tiếp tục?"
-        confirmLabel="Xóa"
-        confirmVariant="danger"
-        pending={deleteSession.isPending}
-        onCancel={() => setConfirmDelete(false)}
-        onConfirm={handleDelete}
-      />
-    </StackScreenLayout>
-    {session && (access.canDelete || canAnnounce) ? (
-      <FloatingActionButton
-        accessibilityLabel="Thao tác buổi tập"
-        icon={
-          <View style={styles.fabInfoIcon}>
-            <View style={styles.fabInfoDot} />
-            <View style={styles.fabInfoStem} />
-          </View>
+      <StackScreenLayout
+        title="Chi tiết buổi tập"
+        refreshing={sessionQuery.isRefetching}
+        onRefresh={() => void sessionQuery.refetch()}
+        floatingContent={
+          view && actions.length > 0 ? (
+            <FloatingActionBar actions={actions} />
+          ) : undefined
         }
-        bottomOffset={actions.length > 0 ? 108 : 24}
-        actions={[
-          ...(canAnnounce
-            ? [
-                {
-                  id: "announce",
-                  requiresNetwork: true,
-                  label: "Gửi thông báo",
-                  icon: <AppIcon icon={<Bullhorn />} size={22} color={Colors.light.primary} />,
-                  onPress: announceOpen,
-                },
-              ]
-            : []),
-          ...(access.canDelete
-            ? [
-                {
-                  id: "delete",
-                  requiresNetwork: true,
-                  label: "Xóa hẳn buổi tập",
-                  destructive: true,
-                  icon: <AppIcon icon={<Trash6 />} size={22} color={Colors.light.error} />,
-                  onPress: () => setConfirmDelete(true),
-                },
-              ]
-            : []),
-        ]}
-      />
-    ) : null}
+      >
+        <View
+          style={[
+            styles.content,
+            actions.length === 0 ? styles.contentNoBar : null,
+          ]}
+        >
+          {!classSessionId ? (
+            <StateCard
+              title="Không tìm thấy buổi tập"
+              description="Thiếu mã buổi tập để tải chi tiết."
+            />
+          ) : sessionQuery.isLoading ? (
+            <ClassSessionDetailSkeleton />
+          ) : sessionQuery.isError ? (
+            <StateCard
+              title="Không thể tải chi tiết buổi tập"
+              description="Đã xảy ra lỗi trong quá trình tải dữ liệu. Vui lòng thử lại."
+              onRetry={() => void sessionQuery.refetch()}
+            />
+          ) : !view ? (
+            <StateCard
+              title="Không tìm thấy buổi tập"
+              description="Buổi tập này không còn tồn tại hoặc bạn không có quyền truy cập."
+            />
+          ) : (
+            <>
+              <SessionSummaryCard view={view} />
+              <SessionInfoSection view={view} />
+              <LearningProgressSection view={view} />
+              <CourseCapacityCard view={view} />
+              <AnnouncementHistoryMenuItem
+                standalone
+                targetType="CLASS_SESSION"
+                targetId={classSessionId}
+                title="Thông báo của buổi tập"
+              />
+            </>
+          )}
+        </View>
+        <ConfirmationDialog
+          requiresNetwork
+          visible={confirmCancel}
+          title="Tạm dừng buổi tập"
+          description="Buổi tập sẽ chuyển sang trạng thái tạm dừng (CANCELLED). Bạn có chắc chắn muốn tiếp tục?"
+          confirmLabel="Tạm dừng"
+          confirmVariant="primary"
+          pending={cancelSession.isPending}
+          onCancel={() => setConfirmCancel(false)}
+          onConfirm={handleCancel}
+        />
+        <ConfirmationDialog
+          requiresNetwork
+          visible={confirmDelete}
+          title="Xóa buổi tập"
+          description="Buổi tập sẽ bị xóa và không thể khôi phục. Bạn có chắc chắn muốn tiếp tục?"
+          confirmLabel="Xóa"
+          confirmVariant="danger"
+          pending={deleteSession.isPending}
+          onCancel={() => setConfirmDelete(false)}
+          onConfirm={handleDelete}
+        />
+      </StackScreenLayout>
+      {session && (access.canDelete || canAnnounce) ? (
+        <FloatingActionButton
+          accessibilityLabel="Thao tác buổi tập"
+          icon={
+            <View style={styles.fabInfoIcon}>
+              <View style={styles.fabInfoDot} />
+              <View style={styles.fabInfoStem} />
+            </View>
+          }
+          bottomOffset={actions.length > 0 ? 108 : 24}
+          actions={[
+            ...(canAnnounce
+              ? [
+                  {
+                    id: "announce",
+                    requiresNetwork: true,
+                    label: "Gửi thông báo",
+                    icon: (
+                      <AppIcon
+                        icon={<Bullhorn />}
+                        size={22}
+                        color={Colors.light.primary}
+                      />
+                    ),
+                    onPress: announceOpen,
+                  },
+                ]
+              : []),
+            ...(access.canDelete
+              ? [
+                  {
+                    id: "delete",
+                    requiresNetwork: true,
+                    label: "Xóa hẳn buổi tập",
+                    destructive: true,
+                    icon: (
+                      <AppIcon
+                        icon={<Trash6 />}
+                        size={22}
+                        color={Colors.light.error}
+                      />
+                    ),
+                    onPress: () => setConfirmDelete(true),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: 16, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 140 },
+  content: {
+    gap: 16,
+    paddingTop: 12,
+    paddingHorizontal: 16,
+    paddingBottom: 140,
+  },
   contentNoBar: { paddingBottom: 32 },
   fabInfoIcon: { alignItems: "center", justifyContent: "center", gap: 3 },
   fabInfoDot: {

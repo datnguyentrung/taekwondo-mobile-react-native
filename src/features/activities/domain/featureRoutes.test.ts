@@ -15,8 +15,6 @@ describe("featureForPath", () => {
     ["/marketing/leads/12", undefined, "marketing-leads"],
     ["/marketing/staff/12", undefined, "marketing-team"],
     ["/marketing", undefined, "marketing-overview"],
-    ["/tkd/practice/123", undefined, "sparring"],
-    ["/practice/123", undefined, "sparring"],
   ])("maps %s to its feature", (path, personType, expected) => {
     expect(featureForPath(path, personType)).toBe(expected);
   });

@@ -54,6 +54,25 @@ describe("ConfirmationDialog", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  it("shows a single action when cancel is hidden", async () => {
+    const onCancel = jest.fn();
+    const screen = await render(
+      <ConfirmationDialog
+        visible
+        title="Sử dụng Camera"
+        description="Camera được dùng để điểm danh."
+        confirmLabel="Tiếp tục"
+        hideCancel
+        onCancel={onCancel}
+        onConfirm={jest.fn()}
+      />,
+    );
+
+    expect(screen.queryByText("Hủy")).toBeNull();
+    await fireEvent.press(screen.getByTestId("confirmation-dialog-backdrop", { includeHiddenElements: true }));
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
   it("renders inline without a native modal and dismisses", async () => {
     const onCancel = jest.fn();
     const screen = await render(

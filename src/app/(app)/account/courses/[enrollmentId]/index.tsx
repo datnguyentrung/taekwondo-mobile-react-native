@@ -7,8 +7,7 @@ export default function AccountCourseDetailRoute() {
   return (
     <CourseDetailScreen
       context="account"
-      studentCode="VQ_00123"
-      enrollmentId={enrollmentId ?? 'basic-current'}
+      enrollmentId={enrollmentId}
     />
   );
 }

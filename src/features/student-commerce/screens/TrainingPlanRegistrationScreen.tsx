@@ -259,7 +259,7 @@ export function TrainingPlanRegistrationScreen({
   );
   const walletErrorMessage = wallet.isError
     ? getTrainingPlanPurchaseErrorMessage(getApiErrorCode(wallet.error)) ??
-      "Không thể kiểm tra số dư ví. Vui lòng thử lại."
+      "Không thể kiểm tra số dư học phí. Vui lòng thử lại."
     : null;
   const canConfirm = Boolean(
     canCreateCoursePurchase &&
@@ -502,7 +502,7 @@ export function TrainingPlanRegistrationScreen({
             </ThemedText>
           ) : selectedPlan && wallet.isPending ? (
             <ThemedText type="bodySmall" style={styles.helper}>
-              Đang kiểm tra số dư ví…
+              Đang kiểm tra số dư học phí…
             </ThemedText>
           ) : selectedPlan && wallet.isError ? (
             <ThemedText type="bodySmall" style={styles.error}>
@@ -510,7 +510,7 @@ export function TrainingPlanRegistrationScreen({
             </ThemedText>
           ) : selectedPlan && hasInsufficientBalance ? (
             <ThemedText type="bodySmall" style={styles.error}>
-              Số dư ví không đủ. Cần nạp thêm{" "}
+              Số dư học phí không đủ. Cần nạp thêm{" "}
               {money(selectedPlan.finalPrice - (wallet.data?.balance ?? 0))}.
             </ThemedText>
           ) : null}
@@ -1044,7 +1044,7 @@ function PaymentDetails({
     <SurfaceCard style={styles.paymentDetails}>
       <View style={styles.paymentLine}>
         <ThemedText type="bodySmall" style={styles.helper}>
-          Số dư ví
+          Số dư học phí
         </ThemedText>
         <ThemedText type="bodySmall">
           {walletBalance === undefined ? "Đang tải…" : money(walletBalance)}

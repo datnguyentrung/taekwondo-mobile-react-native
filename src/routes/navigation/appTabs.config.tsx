@@ -2,11 +2,10 @@ import type { Href } from "expo-router";
 import {
   Bell,
   Calendar,
+  Camera,
   Database,
   Home,
-  Qr,
   User,
-  Widget,
 } from "reicon-react-native";
 
 import { Permission, type PermissionValue } from "@/features/authorization";
@@ -18,8 +17,7 @@ export type AppTabName =
   | "check-in"
   | "notifications"
   | "activities"
-  | "account"
-  | "explore";
+  | "account";
 
 export interface AppTabConfig {
   name: AppTabName;
@@ -62,9 +60,9 @@ export const APP_TABS: AppTabConfig[] = [
   },
   {
     name: "check-in",
-    label: "Quét mã",
+    label: "Điểm danh",
     href: "/check-in",
-    icon: <Qr />,
+    icon: <Camera />,
     requiredPermissions: [],
     requiredAnyPermissions: [
       Permission.SESSION_ATTENDANCE_CREATE,
@@ -97,15 +95,6 @@ export const APP_TABS: AppTabConfig[] = [
     href: "/account",
     icon: <User />,
     activeIcon: <User weight="Filled" />,
-    requiredPermissions: [],
-    display: false,
-  },
-  {
-    name: "explore",
-    label: "Khám phá",
-    href: "/explore",
-    icon: <Widget />,
-    activeIcon: <Widget weight="Filled" />,
     requiredPermissions: [],
     display: false,
   },

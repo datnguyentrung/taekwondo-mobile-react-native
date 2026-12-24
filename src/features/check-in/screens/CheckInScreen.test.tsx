@@ -3,7 +3,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import { AppState, Pressable, View } from "react-native";
 
 import CheckInScreen from "./CheckInScreen";
-import { useKioskCameraStore } from "../store/kioskCamera.store";
+import { useCheckInCameraStore } from "../store/checkInCamera.store";
 
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
@@ -52,6 +52,7 @@ jest.mock("expo-router", () => {
       React.useLayoutEffect(effect, [effect]);
     },
     useLocalSearchParams: () => mockUseLocalSearchParams(),
+    useRouter: () => ({ back: mockBack, replace: mockReplace, push: jest.fn(), canGoBack: () => true }),
   };
 });
 
@@ -60,6 +61,7 @@ jest.mock("../camera/visionCameraLoader", () => ({
 }));
 jest.mock("expo-status-bar", () => ({ StatusBar: () => null }));
 jest.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: jest.requireActual("react-native").View,
   useSafeAreaInsets: () => ({ top: 24, right: 0, bottom: 20, left: 0 }),
 }));
 jest.mock("../hooks/useCheckInCamera", () => ({
@@ -176,7 +178,7 @@ describe("CheckInScreen camera fallback", () => {
     mockHandlePermissionAction.mockResolvedValue({ granted: true });
     mockUseCheckInCamera.mockReturnValue(cameraState());
     mockUseFaceCheckInSession.mockReturnValue(sessionState);
-    useKioskCameraStore.setState({ isCameraEnabled: false });
+    useCheckInCameraStore.setState({ isCameraEnabled: false });
     mockUseLocalSearchParams.mockReturnValue({});
     mockLoadVisionCamera.mockReturnValue({
       available: true,
@@ -192,7 +194,7 @@ describe("CheckInScreen camera fallback", () => {
   it("starts with the welcome state while the camera is off", async () => {
     const screen = await render(<CheckInScreen />);
 
-    expect(screen.getByText("WELCOME")).toBeTruthy();
+    expect(screen.getByText(/Hệ thống nhận diện khuôn mặt tự động/)).toBeTruthy();
     expect(screen.getByLabelText("Bật camera điểm danh")).toBeTruthy();
   });
 
@@ -238,9 +240,27 @@ describe("CheckInScreen camera fallback", () => {
 
     fireEvent.press(await screen.findByLabelText("Bật camera điểm danh"));
 
-    expect(await screen.findByText("Cho phép sử dụng Camera")).toBeTruthy();
-    fireEvent.press(screen.getByText("Cho phép"));
+    expect(await screen.findByText("Sử dụng Camera để điểm danh")).toBeTruthy();
+    expect(screen.getByText("Quay lại")).toBeTruthy();
+    fireEvent.press(screen.getByText("Tiếp tục"));
     await waitFor(() => expect(mockHandlePermissionAction).toHaveBeenCalled());
+  });
+
+  it("offers only a neutral continue action before the first system prompt", async () => {
+    mockUseCheckInCamera.mockReturnValue(
+      cameraState({
+        isPermissionGranted: false,
+        isPermissionDenied: true,
+        isPermissionUndetermined: true,
+      }),
+    );
+    mockRefreshPermission.mockResolvedValue({ granted: false });
+    const screen = await render(<CheckInScreen />);
+
+    fireEvent.press(await screen.findByLabelText("Bật camera điểm danh"));
+
+    expect(await screen.findByText("Tiếp tục")).toBeTruthy();
+    expect(screen.queryByText("Quay lại")).toBeNull();
   });
 
   it("uses the shared cancellation action while processing", async () => {

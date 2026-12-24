@@ -18,20 +18,11 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 ### Face check-in configuration
 
-All mobile clients can scan faces using the shared Fog endpoint. Kiosks can
-optionally be provisioned to receive device-specific Fog and MQTT settings:
+All mobile clients scan faces through the Java API:
 
 ```dotenv
 EXPO_PUBLIC_API_URL_JAVA=http://localhost:8080/api/v1
-EXPO_PUBLIC_API_URL_FOG=http://localhost:8000
-EXPO_PUBLIC_MQTT_ENABLED=true
-EXPO_PUBLIC_MQTT_BROKER_URL=ws://localhost:9001
-# Optional; defaults to taekwondo/kiosks/<deviceId>/commands
-EXPO_PUBLIC_MQTT_COMMAND_TOPIC=taekwondo/kiosks/kiosk-01/commands
 ```
-
-The sensor screen accepts only `CHECK_IN_OPEN` commands whose `deviceId`
-matches a provisioned kiosk.
 
 In the output, you'll find options to open the app in a
 
@@ -89,7 +80,6 @@ taekwondo-mobile-react-native/
 │   │   └── figma/
 │   ├── images/
 │   │   ├── attendance/
-│   │   ├── sparring/
 │   │   └── tabIcons/
 │   └── logo/
 │       ├── android/
@@ -122,9 +112,6 @@ taekwondo-mobile-react-native/
 │   │   │   └── wallet/
 │   │   ├── (auth)/
 │   │   ├── (context)/
-│   │   └── (sparring)/
-│   │       ├── practice/
-│   │       └── tkd/
 │   ├── config/
 │   ├── features/
 │   │   ├── activities/
@@ -148,7 +135,6 @@ taekwondo-mobile-react-native/
 │   │   ├── course-price/
 │   │   ├── course-purchase/
 │   │   ├── course-staff-assignment/
-│   │   ├── device-management/
 │   │   ├── enrollment-addon-purchase/
 │   │   ├── enrollment-schedule-change-request/
 │   │   ├── explore/
@@ -158,8 +144,6 @@ taekwondo-mobile-react-native/
 │   │   ├── leaderboard/
 │   │   ├── notification/
 │   │   ├── permissions/
-│   │   ├── sparring/
-│   │   ├── sparring-practice/
 │   │   ├── student/
 │   │   ├── training-plan/
 │   │   ├── training-plan-registration/
@@ -171,7 +155,6 @@ taekwondo-mobile-react-native/
 │   ├── infrastructure/
 │   │   ├── database/
 │   │   ├── http/
-│   │   ├── mqtt/
 │   │   ├── notifications/
 │   │   ├── query/
 │   │   └── storage/
@@ -220,7 +203,6 @@ taekwondo-mobile-react-native/
 │   │   └── figma/
 │   ├── images/
 │   │   ├── attendance/
-│   │   ├── sparring/
 │   │   └── tabIcons/
 │   └── logo/
 │       ├── android/
@@ -254,9 +236,6 @@ taekwondo-mobile-react-native/
     │   │   └── wallet/
     │   ├── (auth)/
     │   ├── (context)/
-    │   └── (sparring)/
-    │       ├── practice/
-    │       └── tkd/
     ├── config/
     ├── features/
     │   ├── activities/
@@ -373,12 +352,6 @@ taekwondo-mobile-react-native/
     │   │   ├── constants/
     │   │   ├── domain/
     │   │   └── queries/
-    │   ├── device-management/
-    │   │   ├── api/
-    │   │   ├── components/
-    │   │   ├── domain/
-    │   │   ├── screens/
-    │   │   └── services/
     │   ├── enrollment-addon-purchase/
     │   │   ├── api/
     │   │   └── queries/
@@ -463,10 +436,6 @@ taekwondo-mobile-react-native/
     │   │   ├── queries/
     │   │   ├── schemas/
     │   │   └── screens/
-    │   ├── sensor/
-    │   │   ├── domain/
-    │   │   ├── hooks/
-    │   │   └── screens/
     │   ├── session-attendance/
     │   │   ├── api/
     │   │   ├── components/
@@ -476,19 +445,6 @@ taekwondo-mobile-react-native/
     │   │   ├── schemas/
     │   │   ├── screens/
     │   │   └── services/
-    │   ├── sparring/
-    │   │   ├── data/
-    │   │   ├── domain/
-    │   │   ├── hooks/
-    │   │   ├── infrastructure/
-    │   │   ├── screens/
-    │   │   └── services/
-    │   ├── sparring-practice/
-    │   │   ├── data/
-    │   │   ├── domain/
-    │   │   ├── hooks/
-    │   │   ├── infrastructure/
-    │   │   └── screens/
     │   ├── student/
     │   │   ├── api/
     │   │   ├── components/
@@ -571,7 +527,6 @@ taekwondo-mobile-react-native/
     │   │   ├── repositories/
     │   │   └── schema/
     │   ├── http/
-    │   ├── mqtt/
     │   ├── notifications/
     │   ├── query/
     │   └── storage/

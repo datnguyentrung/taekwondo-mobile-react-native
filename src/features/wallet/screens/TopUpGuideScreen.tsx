@@ -16,11 +16,11 @@ export function TopUpGuideScreen() {
           </ThemedText>
           <ThemedText type="bodySmall" style={styles.blackText}>
             Vui lòng chuyển khoản theo thông tin trung tâm cung cấp, sau đó gửi
-            ảnh giao dịch cho quản trị viên để được cộng tiền vào ví.
+            ảnh giao dịch cho quản trị viên để được cộng vào số dư học phí.
           </ThemedText>
         </SurfaceCard>
         <SurfaceCard soft>
-          <InfoRow label="Nội dung" value="VQ_00123 Nguyen Van An" />
+          <InfoRow label="Nội dung" value="Mã học viên và họ tên" />
           <InfoRow label="Trạng thái" value="Chờ xác nhận thủ công" />
         </SurfaceCard>
       </View>

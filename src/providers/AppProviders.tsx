@@ -5,8 +5,6 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useFeatureFlagRuntime } from '@/features/activities';
 import { useAuthenticationRuntime } from '@/features/authentication';
 import { initializeDatabase } from '@/infrastructure/database/database';
-import { useMqttRuntime } from '@/infrastructure/mqtt';
-import { useKioskCheckInCommand } from '@/features/sensor';
 import { useBackendProbeRuntime, useNetworkStatusRuntime } from '@/infrastructure/query/networkStatus';
 import { queryClient } from '@/infrastructure/query/queryClient';
 import { purgeQueryCache } from '@/infrastructure/query/queryCacheStore';
@@ -30,8 +28,6 @@ function AuthRuntime({ children }: PropsWithChildren) {
   useBackendProbeRuntime();
   useAuthenticationRuntime();
   useFeatureFlagRuntime();
-  useMqttRuntime();
-  useKioskCheckInCommand();
   return children;
 }
 

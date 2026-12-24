@@ -17,6 +17,7 @@ export type AccountMenuItem = {
   label: string;
   icon: AppIconElement;
   onPress?: () => void;
+  variant?: "default" | "danger";
 };
 
 export function AccountMenuSection({
@@ -34,29 +35,37 @@ export function AccountMenuSection({
         </ThemedText>
       </View>
       <View style={styles.sectionBody}>
-        {items.map((item, index) => (
-          <Pressable
-            key={item.label}
-            accessibilityRole="button"
-            accessibilityLabel={item.label}
-            onPress={item.onPress}
-            style={({ pressed }) => [
-              styles.menuRow,
-              activeEffect(pressed, "pressedHighlight"),
-            ]}
-          >
-            <AppIcon icon={item.icon} size={29} color={Colors.light.icon} />
-            <ThemedText type="body" style={styles.menuText}>
-              {item.label}
-            </ThemedText>
-            <AppIcon icon={<ChevronRight />}
-              width={9}
-              height={15}
-              color={Colors.light.icon}
-            />
-            {index < items.length - 1 ? <View style={styles.divider} /> : null}
-          </Pressable>
-        ))}
+        {items.map((item, index) => {
+          const isDanger = item.variant === "danger";
+          const iconColor = isDanger ? Colors.light.error : Colors.light.icon;
+          return (
+            <Pressable
+              key={item.label}
+              accessibilityRole="button"
+              accessibilityLabel={item.label}
+              onPress={item.onPress}
+              style={({ pressed }) => [
+                styles.menuRow,
+                activeEffect(pressed, "pressedHighlight"),
+              ]}
+            >
+              <AppIcon icon={item.icon} size={29} color={iconColor} />
+              <ThemedText
+                type="body"
+                style={[styles.menuText, isDanger ? styles.dangerText : null]}
+              >
+                {item.label}
+              </ThemedText>
+              <AppIcon
+                icon={<ChevronRight />}
+                width={9}
+                height={15}
+                color={iconColor}
+              />
+              {index < items.length - 1 ? <View style={styles.divider} /> : null}
+            </Pressable>
+          );
+        })}
       </View>
     </View>
   );
@@ -65,7 +74,6 @@ export function AccountMenuSection({
 const styles = StyleSheet.create({
   section: {
     marginTop: 20,
-    minHeight: 240,
     borderRadius: radii.md,
     backgroundColor: hexToRgba(figmaColors.color1, 0.3),
     overflow: "hidden",
@@ -79,7 +87,6 @@ const styles = StyleSheet.create({
     color: Colors.light.surface,
   },
   sectionBody: {
-    minHeight: 180,
     borderBottomLeftRadius: radii.md,
     borderBottomRightRadius: radii.md,
     backgroundColor: Colors.light.surface,
@@ -96,6 +103,9 @@ const styles = StyleSheet.create({
     flex: 1,
     color: Colors.light.text,
     ...typography.body,
+  },
+  dangerText: {
+    color: Colors.light.error,
   },
   divider: {
     position: "absolute",

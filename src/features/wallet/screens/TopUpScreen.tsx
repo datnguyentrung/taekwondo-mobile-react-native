@@ -101,11 +101,6 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
   );
 
   const pickTransferImage = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      toast.show({ message: "Vui lòng cấp quyền thư viện để chọn ảnh chuyển khoản.", variant: "warning" });
-      return;
-    }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
       allowsEditing: false,
@@ -144,7 +139,7 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
       setLastResult(result);
       toast.show({
         message: result.status === "APPROVED"
-          ? "Đã nạp tiền vào ví học viên."
+          ? "Đã nạp vào số dư học phí của học viên."
           : "Đã gửi yêu cầu nạp tiền để đối soát.",
         variant: "success",
       });
@@ -160,7 +155,7 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
         || errorCode === "SUPABASE_STORAGE_NOT_CONFIGURED";
       toast.show({
         message: proofUploadFailed
-          ? "Không thể tải ảnh chứng từ lên hệ thống. Yêu cầu đang ở bản nháp, chưa cộng tiền vào ví. Vui lòng thử lại."
+          ? "Không thể tải ảnh chứng từ lên hệ thống. Yêu cầu đang ở bản nháp, chưa cộng vào số dư học phí. Vui lòng thử lại."
           : status === null
           ? "Chưa xác định được kết quả. Yêu cầu đã được lưu để kiểm tra và thử lại cùng mã."
           : getApiErrorMessage(error, "Không thể gửi yêu cầu nạp tiền."),
@@ -198,11 +193,11 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
       <StackScreenLayout title="Nạp tiền" contentContainerStyle={styles.scrollCenter}>
         <View style={styles.center}>
           <ThemedText type="bodySmall" style={styles.blackText}>
-            Không thể tải thông tin ví học viên.
+            Không thể tải số dư học phí học viên.
           </ThemedText>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tải lại thông tin ví"
+            accessibilityLabel="Tải lại số dư học phí"
             onPress={() => {
               if (personQuery.personIdentifier) void personQuery.refetch();
               if (studentCode && personQuery.data) void walletQuery.refetch();
@@ -338,7 +333,7 @@ export function TopUpScreen({ studentCode, mode = "GUARDIAN_REQUEST" }: TopUpScr
           visible={confirmVisible}
           title={isDirect ? "Xác nhận đã đối soát" : "Gửi yêu cầu nạp tiền"}
           description={isDirect
-            ? `Xác nhận đã nhận ${formatVnd(amount)} và cộng tiền vào ví ${student.fullName}.`
+            ? `Xác nhận đã nhận ${formatVnd(amount)} và cộng vào số dư học phí của ${student.fullName}.`
             : `Gửi chứng từ ${formatVnd(amount)} để nhân viên tài chính đối soát. Số dư chưa thay đổi ở bước này.`}
           confirmLabel={isDirect ? "Đã đối soát" : "Gửi yêu cầu"}
           pending={submitTopUp.isPending}

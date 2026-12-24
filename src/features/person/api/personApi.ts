@@ -4,14 +4,18 @@ import { createFileMultipartFormData } from '@/infrastructure/http/multipart';
 import type { PageResponse } from '@/infrastructure/http/pagination.types';
 
 import type {
+  AvatarUpdateResponse,
+  FaceConsentResponse,
   FaceEmbeddingUpdateResponse,
   FaceImageUrlResponse,
+  GrantFaceConsentRequest,
   PersonCreateRequest,
   PersonResponse,
   PersonSimpleResponse,
   PersonSearchItem,
   PersonSearchParams,
   PersonUpdateRequest,
+  WithdrawFaceConsentRequest,
 } from './person.dto';
 
 const UUID_REGEX =
@@ -60,6 +64,42 @@ export const personApi = {
       '/persons/identify',
       createFileMultipartFormData(file),
       { params: personCode ? { personCode } : undefined },
+    );
+    return response.data;
+  },
+  async updateAvatar(personId: string, file: MobileUploadFile): Promise<AvatarUpdateResponse> {
+    const response = await javaApi.put<AvatarUpdateResponse>(
+      `/persons/${personId}/avatar`,
+      createFileMultipartFormData(file),
+    );
+    return response.data;
+  },
+  async deleteAvatar(personId: string): Promise<void> {
+    await javaApi.delete(`/persons/${personId}/avatar`);
+  },
+  async getFaceConsent(personId: string): Promise<FaceConsentResponse> {
+    const response = await javaApi.get<FaceConsentResponse>(
+      `/persons/${personId}/face-consent`,
+    );
+    return response.data;
+  },
+  async grantFaceConsent(
+    personId: string,
+    request: GrantFaceConsentRequest,
+  ): Promise<FaceConsentResponse> {
+    const response = await javaApi.post<FaceConsentResponse>(
+      `/persons/${personId}/face-consent`,
+      request,
+    );
+    return response.data;
+  },
+  async withdrawFaceConsent(
+    personId: string,
+    request?: WithdrawFaceConsentRequest,
+  ): Promise<FaceConsentResponse> {
+    const response = await javaApi.post<FaceConsentResponse>(
+      `/persons/${personId}/face-consent/withdraw`,
+      request ?? { deleteFaceData: true },
     );
     return response.data;
   },

@@ -5,9 +5,11 @@ import type { MobileUploadFile } from "@/infrastructure/http/http.types";
 import { useInfinitePageQuery } from "@/infrastructure/query/useInfinitePageQuery";
 
 import type {
+  GrantFaceConsentRequest,
   PersonCreateRequest,
   PersonSearchParams,
   PersonUpdateRequest,
+  WithdrawFaceConsentRequest,
 } from "../api/person.dto";
 import { personApi } from "../api/personApi";
 import type { UserPersonListParams } from "../api/user-person.dto";
@@ -23,6 +25,7 @@ export const personKeys = {
   details: () => [...personKeys.all, "details"] as const,
   detail: (id: string) => [...personKeys.details(), id] as const,
   faceImageUrl: (id: string) => [...personKeys.all, "face-image-url", id] as const,
+  faceConsent: (id: string) => [...personKeys.all, "face-consent", id] as const,
   userPersons: (params?: UserPersonListParams) =>
     [...personKeys.all, "user-persons", params] as const,
 };
@@ -202,6 +205,103 @@ export function useUpdatePersonFaceEmbedding() {
             ? { ...current, faceImagePath: data.avatarUrl, updatedAt: data.updatedAt }
             : current,
       );
+      queryClient.invalidateQueries({
+        queryKey: personKeys.detail(variables.personId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: personKeys.faceImageUrl(variables.personId),
+      });
+    },
+  });
+}
+
+export function useUpdatePersonAvatar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      personId,
+      file,
+    }: {
+      personId: string;
+      file: MobileUploadFile;
+    }) => personApi.updateAvatar(personId, file),
+    onSuccess: async (data, variables) => {
+      await authSessionService.persistPersonFaceImage(
+        variables.personId,
+        data.avatarUrl,
+      );
+      queryClient.setQueryData(
+        personKeys.detail(variables.personId),
+        (current: import("../domain/person.types").PersonResponse | undefined) =>
+          current
+            ? { ...current, faceImagePath: data.avatarUrl, updatedAt: data.updatedAt }
+            : current,
+      );
+      queryClient.invalidateQueries({
+        queryKey: personKeys.detail(variables.personId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: personKeys.faceImageUrl(variables.personId),
+      });
+    },
+  });
+}
+
+export function useDeletePersonAvatar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (personId: string) => personApi.deleteAvatar(personId),
+    onSuccess: async (_data, personId) => {
+      await authSessionService.persistPersonFaceImage(personId, null);
+      queryClient.invalidateQueries({
+        queryKey: personKeys.detail(personId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: personKeys.faceImageUrl(personId),
+      });
+    },
+  });
+}
+
+export function usePersonFaceConsent(personId?: string | null) {
+  return useQuery({
+    queryKey: personKeys.faceConsent(personId ?? ""),
+    queryFn: () => personApi.getFaceConsent(personId!),
+    enabled: Boolean(personId),
+  });
+}
+
+export function useGrantFaceConsent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      personId,
+      request,
+    }: {
+      personId: string;
+      request: GrantFaceConsentRequest;
+    }) => personApi.grantFaceConsent(personId, request),
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(personKeys.faceConsent(variables.personId), data);
+      queryClient.invalidateQueries({
+        queryKey: personKeys.detail(variables.personId),
+      });
+    },
+  });
+}
+
+export function useWithdrawFaceConsent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      personId,
+      request,
+    }: {
+      personId: string;
+      request?: WithdrawFaceConsentRequest;
+    }) => personApi.withdrawFaceConsent(personId, request),
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(personKeys.faceConsent(variables.personId), data);
       queryClient.invalidateQueries({
         queryKey: personKeys.detail(variables.personId),
       });

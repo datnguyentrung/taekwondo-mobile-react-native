@@ -290,7 +290,7 @@ export function StudentListScreen({
       }
       footerNoteText={
         isStudentTab
-          ? "Chọn học viên để xem hồ sơ, ví và khóa học."
+          ? "Chọn học viên để xem hồ sơ, số dư học phí và khóa học."
           : "Chọn huấn luyện viên để xem thông tin chi tiết."
       }
       extraData={announceSelection.ids}

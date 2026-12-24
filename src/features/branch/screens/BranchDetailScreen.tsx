@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Bullhorn, SignalStream, Trash6 } from "reicon-react-native";
+import { Bullhorn, Trash6 } from "reicon-react-native";
 
 import {
   AnnouncementHistoryMenuItem,
@@ -23,7 +23,6 @@ import {
   FloatingActionBar,
   type FloatingActionItem,
 } from "@/shared/ui/FloatingActionBar";
-import { NavigationMenu, NavigationMenuItem } from "@/shared/ui/NavigationMenu";
 import { ThemedText } from "@/shared/ui/ThemedText";
 import { useToast } from "@/shared/ui/Toast";
 import { BranchDetailSkeleton } from "../components/BranchSkeletons";
@@ -34,7 +33,6 @@ import {
   AdminLoadingState,
   AdminSectionHeader,
 } from "@/shared/ui/admin/AdministrationPrimitives";
-import { showComingSoon } from "@/shared/utils/comingSoon";
 import { Colors } from "@/theme";
 import type { BranchCreateRequest } from "../api/branch.dto";
 import { BranchFormSheet } from "../components/BranchFormSheet";
@@ -324,13 +322,6 @@ export function BranchDetailScreen({ branchId }: BranchDetailScreenProps) {
               </View>
             </AdminCard>
 
-            <NavigationMenu>
-              <NavigationMenuItem
-                icon={<SignalStream />}
-                title="Thiết bị"
-                onPress={() => showComingSoon(toast)}
-              />
-            </NavigationMenu>
             <AnnouncementHistoryMenuItem
               standalone
               targetType="BRANCH"

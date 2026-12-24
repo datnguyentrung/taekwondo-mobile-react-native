@@ -54,7 +54,7 @@ export async function getImageDimensions(uri: string): Promise<{ width: number; 
       uri,
       (width, height) => resolve({ width, height }),
       (error) => {
-        console.warn('[FaceImageProcessor] ⚠️ Không lấy được kích thước ảnh:', error);
+        if (__DEV__) console.warn('[FaceImageProcessor] ⚠️ Không lấy được kích thước ảnh:', error);
         resolve({ width: 1728, height: 2304 });
       },
     );
@@ -90,7 +90,7 @@ export async function processFaceImageForCheckIn({
   const manipulator = getImageManipulator();
 
   if (!manipulator) {
-    console.warn(
+    if (__DEV__) console.warn(
       "[FaceImageProcessor] ⚠️ Native module 'ExpoImageManipulator' chưa được build vào ứng dụng (Cần chạy 'npx expo run:android' để biên dịch native). Tạm thời gửi ảnh gốc.",
     );
     return {
@@ -103,7 +103,7 @@ export async function processFaceImageForCheckIn({
     };
   }
 
-  console.log('[FaceImageProcessor] 🖼️ Resize ảnh gốc, không crop:', {
+  if (__DEV__) console.log('[FaceImageProcessor] 🖼️ Resize ảnh gốc, không crop:', {
     original: { width: originalWidth, height: originalHeight },
     maxDimension,
     quality,
@@ -130,7 +130,7 @@ export async function processFaceImageForCheckIn({
     format: manipulator.SaveFormat.JPEG || 'jpeg',
   });
 
-  console.log('[FaceImageProcessor] ✅ Xử lý ảnh hoàn tất:', {
+  if (__DEV__) console.log('[FaceImageProcessor] ✅ Xử lý ảnh hoàn tất:', {
     resultUri: result.uri,
     width: result.width,
     height: result.height,

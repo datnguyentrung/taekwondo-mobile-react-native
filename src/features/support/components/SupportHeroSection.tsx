@@ -7,7 +7,8 @@ import { Colors, activeEffect, radii, Spacing } from "@/theme";
 
 type SupportHeroSectionProps = {
   displayName: string;
-  onPressChat: () => void;
+  /** Omitted while the AI assistant is off; contact rows below cover the hotline. */
+  onPressChat?: () => void;
   onPressHotline: () => void;
 };
 
@@ -22,40 +23,44 @@ export function SupportHeroSection({
         Xin chào {displayName}
       </ThemedText>
       <ThemedText type="heading" style={styles.heading}>
-        Trợ lý TKD có thể giúp gì cho bạn?
+        {onPressChat
+          ? "Trợ lý TKD có thể giúp gì cho bạn?"
+          : "Chúng tôi có thể giúp gì cho bạn?"}
       </ThemedText>
 
-      <View style={styles.actionsRow}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Chat Trợ lý"
-          onPress={onPressChat}
-          style={({ pressed }) => [
-            styles.primaryButton,
-            activeEffect(pressed, "pressedScale"),
-          ]}
-        >
-          <AppIcon icon={<Chat />} size={20} color={Colors.light.surface} />
-          <ThemedText type="action" style={styles.primaryButtonText}>
-            Chat Trợ lý
-          </ThemedText>
-        </Pressable>
+      {onPressChat ? (
+        <View style={styles.actionsRow}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Chat Trợ lý"
+            onPress={onPressChat}
+            style={({ pressed }) => [
+              styles.primaryButton,
+              activeEffect(pressed, "pressedScale"),
+            ]}
+          >
+            <AppIcon icon={<Chat />} size={20} color={Colors.light.surface} />
+            <ThemedText type="action" style={styles.primaryButtonText}>
+              Chat Trợ lý
+            </ThemedText>
+          </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Hotline TKD"
-          onPress={onPressHotline}
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            activeEffect(pressed, "pressedScale"),
-          ]}
-        >
-          <AppIcon icon={<Phone />} size={20} color={Colors.light.primary} />
-          <ThemedText type="action" style={styles.secondaryButtonText}>
-            Hotline TKD
-          </ThemedText>
-        </Pressable>
-      </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Hotline TKD"
+            onPress={onPressHotline}
+            style={({ pressed }) => [
+              styles.secondaryButton,
+              activeEffect(pressed, "pressedScale"),
+            ]}
+          >
+            <AppIcon icon={<Phone />} size={20} color={Colors.light.primary} />
+            <ThemedText type="action" style={styles.secondaryButtonText}>
+              Hotline TKD
+            </ThemedText>
+          </Pressable>
+        </View>
+      ) : null}
     </View>
   );
 }
